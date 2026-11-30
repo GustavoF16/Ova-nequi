@@ -33,13 +33,13 @@ pipeline {
 
         stage('Docker Compose Validation') {
             steps {
-                bat 'docker compose config'
+                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker.exe" compose config'
             }
         }
 
         stage('Docker Build') {
             steps {
-                bat 'docker build -t ova-nequi:latest .'
+                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker.exe" build -t ova-nequi:latest .'
             }
         }
 
@@ -62,7 +62,7 @@ pipeline {
         success {
             echo 'Pipeline ejecutado correctamente'
 
-            bat 'docker images | findstr ova-nequi'
+            bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker.exe" images | findstr ova-nequi'
         }
 
         failure {
