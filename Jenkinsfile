@@ -21,7 +21,7 @@ pipeline {
 
         stage('Test') {
             steps {
-                bat 'npm test -- --watch=false --browsers=ChromeHeadless'
+                bat 'npm test -- --watch=false --browsers=ChromeHeadless --code-coverage'
             }
         }
 
@@ -34,6 +34,8 @@ pipeline {
         stage('Archive Artifacts') {
             steps {
                 archiveArtifacts artifacts: 'www/**/*', fingerprint: true
+
+                archiveArtifacts artifacts: 'coverage/**/*', fingerprint: true
             }
         }
     }
@@ -45,6 +47,10 @@ pipeline {
 
         failure {
             echo 'Pipeline falló'
+        }
+
+        always {
+            echo 'Pipeline finalizado'
         }
     }
 }
