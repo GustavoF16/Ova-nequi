@@ -33,7 +33,7 @@ pipeline {
 
         stage('Docker Compose Validation') {
             steps {
-                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker.exe" compose config'
+                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker-compose.exe" config'
             }
         }
 
