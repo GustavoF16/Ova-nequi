@@ -31,8 +31,21 @@ pipeline {
             }
         }
 
+        stage('Docker Compose Validation') {
+            steps {
+                bat 'docker compose config'
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                bat 'docker build -t ova-nequi:latest .'
+            }
+        }
+
         stage('Archive Artifacts') {
             steps {
+
                 archiveArtifacts artifacts: 'www/**/*', fingerprint: true
 
                 archiveArtifacts artifacts: 'coverage/**/*', fingerprint: true
@@ -41,16 +54,19 @@ pipeline {
     }
 
     post {
+
+        always {
+            echo 'Pipeline finalizado'
+        }
+
         success {
             echo 'Pipeline ejecutado correctamente'
+
+            bat 'docker images | findstr ova-nequi'
         }
 
         failure {
             echo 'Pipeline falló'
-        }
-
-        always {
-            echo 'Pipeline finalizado'
         }
     }
 }
