@@ -27,7 +27,9 @@ Set-Location android
 .\gradlew.bat assembleDebug --no-daemon
 ```
 
-La suite esperada es de 14 pruebas exitosas. El build puede mostrar
+La última ejecución de Jenkins documentada reportó 17/17 pruebas exitosas.
+Revisa el resultado de la ejecución actual en lugar de asumir un conteo fijo.
+El build puede mostrar
 advertencias CommonJS de dependencias de generación PDF; no son fallos.
 
 ## Prueba manual Android

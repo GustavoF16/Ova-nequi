@@ -4,13 +4,14 @@
 
 Este documento es el punto de partida oficial para las siguientes fases de
 desarrollo. Describe el estado verificado del proyecto al 14 de noviembre de
-2026 y debe actualizarse cuando cambien el código, la configuración, la
-arquitectura o los resultados de validación.
+2026. El estado de CI/CD se complementa con la actualización del 5 de
+diciembre de 2026; los resultados anteriores conservan sus fechas y no deben
+interpretarse como una nueva ejecución.
 
 ## Identidad del proyecto
 
 - Nombre: OVA Nequi.
-- Rama de trabajo utilizada: `feature/entrega-semana3-docker`.
+- Rama de trabajo utilizada: `feature/entrega-semana5-jenkins`.
 - Tipo: aplicación educativa web, PWA y Android.
 - Público principal: personas adultas mayores con discapacidad auditiva.
 - Frontend: Angular 20 e Ionic 8.
@@ -20,6 +21,23 @@ arquitectura o los resultados de validación.
 - Persistencia sensible nativa: `@aparajita/capacitor-secure-storage` 8.0.1.
 - Pruebas: Jasmine, Karma y Angular TestBed.
 - Backend remoto: Supabase Free mediante API REST.
+
+## Estado CI/CD actualizado — 5 de diciembre de 2026
+
+- Jenkins tiene una pipeline CI configurada para checkout, lint, pruebas,
+  cobertura, análisis SonarQube, build Angular y build Docker.
+- Jenkins #8 confirmó checkout, lint, 17/17 pruebas, 44.85% de cobertura de
+  statements, build Angular y build Docker. Esa ejecución es anterior a la
+  incorporación de SonarQube y no valida el scanner.
+- El `Jenkinsfile` configura polling SCM cada cinco minutos; su disparo
+  automático aún debe comprobarse en un build posterior. El webhook de
+  GitHub queda pendiente hasta disponer de una URL HTTPS accesible desde
+  GitHub.
+- La configuración del análisis SonarQube está integrada, pero la primera
+  ejecución del scanner debe confirmarse. Jenkins no espera el webhook de
+  Quality Gate; el resultado es informativo.
+- No hay publicación de imagen en un registry ni despliegue automatizado
+  (CD). Son etapas separadas de la integración con GitHub.
 
 ## Estado funcional verificado
 
@@ -329,7 +347,7 @@ Set-Location android
 .\gradlew.bat assembleDebug --no-daemon
 ```
 
-Resultado de la última validación:
+Resultado de la validación del 14 de noviembre de 2026 (histórico):
 
 - Tests: 14/14 exitosos.
 - Lint: correcto.

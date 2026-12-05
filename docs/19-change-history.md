@@ -4,6 +4,19 @@
 
 \# Historial de Cambios
 
+## Actualización 5 de diciembre de 2026 — CI y sincronización documental
+
+- Se configuró Jenkins para ejecutar CI con polling SCM cada cinco minutos y
+  análisis SonarQube. La validación del scanner y del polling queda pendiente
+  de una ejecución posterior.
+- La ejecución Jenkins #8 previa a SonarQube confirmó lint, 17/17 pruebas,
+  cobertura, build Angular y build Docker.
+- El webhook de GitHub sigue pendiente hasta disponer de una URL HTTPS
+  accesible. Publicación en registry y despliegue automatizado (CD) no están
+  implementados.
+- Se alineó la documentación con la sincronización Supabase REST, el
+  almacenamiento seguro nativo y el estado actual de PWA.
+
 ## Actualización 14 de noviembre de 2026 — propuesta de contenido 3D
 
 Se documentó una iniciativa futura para incorporar modelos educativos creados

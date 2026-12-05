@@ -12,6 +12,11 @@
 
 OVA Nequi
 
+> Informe histórico de auditoría. Sus hallazgos reflejan el estado revisado en
+> noviembre de 2026 y no se deben leer como estado vigente. Para el estado
+> actual de CI/Sonar, Supabase, Secure Storage y PWA, consultar
+> [`26-current-state-baseline.md`](./26-current-state-baseline.md).
+
 
 
 \---

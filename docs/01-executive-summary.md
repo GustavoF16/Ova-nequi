@@ -121,7 +121,7 @@ La aplicación actualmente incluye:
 
 - LocalStorage para ejecución web.
 - SQLite para ejecución móvil.
-- Infraestructura preparada para Secure Storage.
+- Secure Storage nativo implementado para Android/iOS.
 
 ## Offline First
 
@@ -275,7 +275,7 @@ Supabase REST (Free, configurado y validado)
 
 ✅ Sincronización con un proyecto Supabase real.
 
-⚠️ CI/CD.
+✅ Jenkins CI configurado; polling SCM pendiente de verificación.
 
 ⚠️ Testing avanzado.
 
@@ -290,7 +290,7 @@ Supabase REST (Free, configurado y validado)
 - Seguridad basada en PBKDF2 y SHA-256.
 - Generación local de certificados PDF.
 - Arquitectura preparada para backend futuro.
-- Preparada para CI/CD y automatización futura.
+- Pipeline Jenkins configurada para CI; publicación y despliegue automatizados siguen pendientes.
 
 ---
 
@@ -308,7 +308,9 @@ Supabase REST (Free, configurado y validado)
 | Backend Supabase real | ✅ Configurado y validado |
 | Secure Storage | ✅ Operativo |
 | PWA | ✅ Habilitada |
-| CI/CD | ⚠️ Pendiente |
+| CI | ⚠️ Jenkins configurado; polling SCM pendiente de verificación |
+| SonarQube | ⚠️ Análisis configurado; primera ejecución pendiente |
+| CD | ⚠️ Sin publicación de imagen ni despliegue |
 
 ---
 

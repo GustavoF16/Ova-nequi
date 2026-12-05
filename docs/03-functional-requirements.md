@@ -535,18 +535,19 @@ Permitir instalación como aplicación web progresiva.
 
 Permitir sincronización con servicios remotos.
 
-## Endpoints Esperados
+## Recursos Remotos Implementados
 
 ```text
-/auth
-/survey
-/simulation
-/certificate
+POST /surveys
+POST /simulations
+POST /certificates
 ```
 
 ## Estado
 
-⚠️ Pendiente
+⚠️ Parcial: la sincronización de encuestas, simulaciones y certificados usa
+Supabase REST y la cola offline. Registro, login, autorización e identidad
+remota no están implementados.
 
 ---
 
@@ -573,7 +574,7 @@ Permitir sincronización con servicios remotos.
 | RF17 Android | ✅ |
 | RF18 Docker | ✅ |
 | RF19 PWA | ⚠️ Parcial |
-| RF20 Backend | ⚠️ Pendiente |
+| RF20 Backend | ⚠️ Parcial: sincronización remota implementada; autenticación remota pendiente |
 
 ---
 
@@ -600,8 +601,8 @@ OVA Nequi cumple actualmente la mayoría de los requisitos funcionales definidos
 
 Los requisitos pendientes se concentran principalmente en:
 
-- Backend remoto.
-- PWA completa.
-- Secure Storage.
-- Integración continua.
+- Autenticación y autorización remotas.
+- Validación de instalación PWA en HTTPS.
+- E2E y mejoras de cobertura funcional.
+- Publicación de imagen y despliegue (CD).
 - Seguridad avanzada.

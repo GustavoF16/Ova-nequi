@@ -982,7 +982,8 @@ ng build --configuration production
 
 
 
-Pendiente.
+Supabase REST sincroniza encuestas, simulaciones y certificados. La
+autenticación y autorización remotas siguen pendientes.
 
 
 
@@ -994,7 +995,7 @@ Pendiente.
 
 
 
-Pendiente.
+Operativo en Android/iOS con `@aparajita/capacitor-secure-storage` 8.0.1.
 
 
 
@@ -1018,7 +1019,9 @@ Parcial.
 
 
 
-Pendiente.
+CI configurada en Jenkins con lint, pruebas, cobertura, análisis SonarQube,
+build Angular y build Docker. Verificar polling y ejecución del scanner;
+publicación y despliegue automatizados siguen pendientes.
 
 
 

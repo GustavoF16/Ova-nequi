@@ -1,5 +1,16 @@
 \# 17 - Known Issues and Technical Debt
 
+> Estado CI vigente (5 de diciembre de 2026): Jenkins y el análisis SonarQube
+> están configurados; polling SCM y scanner deben validarse en la siguiente
+> ejecución. El webhook de GitHub, registry, CD y despliegue siguen pendientes.
+> Las incidencias 02, 03, 04 y 08 y el resumen final conservan hallazgos
+> históricos, no describen el estado actual. Consultar
+> [`26-current-state-baseline.md`](./26-current-state-baseline.md).
+> La ejecución Jenkins #8 también reportó vulnerabilidades de dependencias y
+> una discrepancia entre la versión Node del Dockerfile y el requisito de
+> Capacitor CLI; estos hallazgos deben revalidarse y no se consideran
+> corregidos por la integración de CI.
+
 
 
 \# Problemas Conocidos y Deuda Técnica

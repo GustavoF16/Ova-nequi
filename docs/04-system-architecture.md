@@ -491,17 +491,14 @@ ngsw-config.json
 Service Worker
 ```
 
-Estado actual:
-
-```text
-Parcialmente configurada
-```
-
-porque Angular tiene:
+Estado actual: Service Worker configurado para producción mediante
 
 ```json
-"serviceWorker": false
+"serviceWorker": "ngsw-config.json"
 ```
+
+La instalación y el comportamiento offline deben verificarse en un servidor
+HTTPS real.
 
 en producción.
 
@@ -520,11 +517,11 @@ La arquitectura de OVA Nequi se basa en:
 - Despliegue Docker.
 - Compatibilidad Android.
 
-La solución se encuentra preparada para futuras integraciones con:
+La solución cuenta con CI configurada en Jenkins, análisis SonarQube integrado
+en el `Jenkinsfile` y sincronización de encuestas, simulaciones y certificados
+mediante Supabase REST. La ejecución revisada de Jenkins confirmó los pasos
+anteriores al análisis SonarQube; falta confirmar el scanner en un build nuevo.
 
-- Backend.
-- Secure Storage real.
-- Jenkins.
-- SonarQube.
-- Pruebas E2E.
-- CI/CD.
+Permanecen pendientes la autenticación y autorización remotas, la verificación
+del polling SCM/webhooks, las pruebas E2E y CD (publicar la imagen en un
+registry y desplegarla).

@@ -30,6 +30,10 @@ OVA-NEQUI
 ├── ionic.config.json
 ├── tsconfig.json
 ├── karma.conf.js
+├── Jenkinsfile
+├── sonar-project.properties
+├── .dockerignore
+├── .gitignore
 │
 └── README.md
 ```
@@ -399,10 +403,9 @@ storage
 
 ## Estado
 
-```text
-Preparado
-Backend real pendiente
-```
+La sincronización remota de encuestas, simulaciones y certificados está
+implementada mediante Supabase REST. La autenticación y autorización remotas
+siguen pendientes; no existe un backend propio de aplicación.
 
 ---
 

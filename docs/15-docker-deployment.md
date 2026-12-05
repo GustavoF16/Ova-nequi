@@ -910,11 +910,8 @@ docker compose up -d
 
 Actualmente:
 
-
-
 ```text
-
-No existe Jenkinsfile
+Jenkinsfile con CI y análisis SonarQube configurados
 
 ```
 
@@ -934,13 +931,17 @@ La aplicación está:
 
 ```text
 
-Preparada para CI/CD
+Desplegable en Docker; CI configurada en Jenkins y CD pendiente
 
 ```
 
 
 
-pero aún no existe pipeline implementado.
+La pipeline ejecuta lint, pruebas, cobertura, análisis SonarQube, build
+Angular y build Docker. La ejecución #8 confirmó los pasos previos a
+SonarQube; el análisis añadido requiere confirmación en una ejecución
+posterior. La publicación de imagen en un registry y el despliegue
+automatizado no están implementados.
 
 
 
@@ -1108,7 +1109,8 @@ rate limiting
 
 
 
-No existe integración con backend productivo.
+Supabase REST sincroniza encuestas, simulaciones y certificados. La
+autenticación y autorización remotas siguen pendientes.
 
 
 
@@ -1124,7 +1126,7 @@ No existe integración con backend productivo.
 
 
 
-Implementar:
+Mantener y verificar:
 
 
 
@@ -1144,7 +1146,8 @@ Jenkinsfile
 
 
 
-Agregar análisis de calidad.
+El análisis está configurado en la pipeline. Confirmar su ejecución y el
+resultado del Quality Gate en Jenkins/SonarQube.
 
 
 
@@ -1240,11 +1243,12 @@ Traefik
 
 
 
-⚠️ Jenkins.
+⚠️ Verificación del polling SCM y de la ejecución Jenkins.
 
 
 
-⚠️ SonarQube.
+⚠️ Confirmar la ejecución del scanner SonarQube y configurar el webhook del
+Quality Gate si Jenkins debe recibir el resultado.
 
 
 
@@ -1256,7 +1260,7 @@ Traefik
 
 
 
-⚠️ Backend real.
+⚠️ Publicación y despliegue automatizados (CD).
 
 
 
@@ -1272,5 +1276,7 @@ La estrategia de despliegue de OVA Nequi está basada en una arquitectura modern
 
 
 
-La solución puede ejecutarse de forma consistente en diferentes entornos y constituye una base sólida para futuras implementaciones de integración continua y despliegue automatizado.
+La solución puede ejecutarse de forma consistente en diferentes entornos.
+La integración continua está configurada en Jenkins; la publicación en
+registry y el despliegue automatizado siguen pendientes.
 

@@ -312,19 +312,14 @@ La versión actual permite:
 
 La evolución de OVA Nequi contempla:
 
-
-
-\- Backend centralizado.
-
-\- Seguridad avanzada.
-
-\- Secure Storage.
-
-\- CI/CD.
-
-\- PWA completa.
-
-\- Despliegue productivo.
+- Completar autenticación y autorización remotas; Supabase REST ya sincroniza
+  encuestas, simulaciones y certificados.
+- Mejorar seguridad de identidad, gestión de sesiones y recuperación de
+  contraseñas.
+- Completar E2E y validar la instalación PWA en HTTPS.
+- Verificar polling SCM y ejecución SonarQube en Jenkins.
+- Incorporar publicación de imagen y despliegue automatizado (CD).
+- Preparar firma release y distribución Android si el proyecto lo requiere.
 
 
 

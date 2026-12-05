@@ -5,6 +5,10 @@ Project: ova-nequi
 Date: 2026-06-16
 Author: Automations
 
+Nota: este informe es una fotografía histórica del 16 de junio de 2026 y ha
+sido superado por el código y por [`26-current-state-baseline.md`](./26-current-state-baseline.md).
+No usar sus estados pendientes como descripción vigente.
+
 Overview
 --------
 Este informe compara el estado actual del repositorio contra la matriz de trazabilidad (RFs principales discutidas durante el desarrollo). Incluye qué se implementó, qué falta, riesgos y pasos sugeridos.

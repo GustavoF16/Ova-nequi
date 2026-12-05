@@ -1088,19 +1088,11 @@ Actualmente instaladas:
 
 
 
-⚠️ Secure Storage.
-
-
-
 ⚠️ Publicación Play Store.
-
-
 
 ⚠️ Package Name definitivo.
 
-
-
-⚠️ Backend real.
+⚠️ Autenticación y autorización remotas.
 
 
 

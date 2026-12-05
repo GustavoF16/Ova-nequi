@@ -4,11 +4,15 @@
 
 \# Roadmap de Evolución
 
-> **Revisión:** 13 de noviembre de 2026. Las fases históricas descritas más
+> **Revisión:** 5 de diciembre de 2026. Las fases históricas descritas más
 > abajo no deben interpretarse como pendientes actuales sin consultar
 > [`26-current-state-baseline.md`](./26-current-state-baseline.md). Las fases
 > completadas incluyen estabilización, aislamiento por usuario, cola offline,
-> PWA, seguridad nativa y validación Android.
+> PWA, seguridad nativa, validación Android y configuración inicial de CI.
+> Jenkins/SonarQube están configurados para CI; deben confirmarse en una
+> ejecución posterior. Publicación de imagen y despliegue permanecen como CD
+> pendiente. Las menciones antiguas de `serviceWorker=false` describen una
+> auditoría histórica y han sido superadas por la configuración actual.
 
 ## Fase de sincronización remota completada
 

@@ -592,7 +592,7 @@ Contiene:
 
 ```json
 
-"serviceWorker": false
+"serviceWorker": "ngsw-config.json"
 
 ```
 
@@ -616,9 +616,8 @@ Actualmente:
 
 ```text
 
-La infraestructura PWA existe
-
-pero no está completamente activa.
+El Service Worker está habilitado en el build de producción; falta validar la
+instalación desde un origen HTTPS real.
 
 ```
 
@@ -754,23 +753,13 @@ por lo que una PWA funcional complementaría perfectamente la estrategia Offline
 
 
 
-\## Activar Service Worker
+\## Validar despliegue PWA
 
 
 
-Modificar:
-
-
-
-```json
-
-"serviceWorker": true
-
-```
-
-
-
-en producción.
+No se requiere activar `serviceWorker`: `angular.json` ya usa
+`"serviceWorker": "ngsw-config.json"` en producción. La validación pendiente
+es instalar y actualizar la aplicación desde un origen HTTPS real.
 
 
 
@@ -870,7 +859,8 @@ Android
 
 
 
-OVA Nequi posee una arquitectura PWA parcialmente implementada.
+OVA Nequi tiene la infraestructura PWA habilitada en el build de producción;
+la instalación debe validarse en un servidor HTTPS real.
 
 
 
@@ -888,7 +878,8 @@ La base técnica necesaria ya existe:
 
 
 
-La activación completa requiere únicamente ajustes menores de configuración para convertir la aplicación en una PWA completamente funcional.
+La verificación restante corresponde al comportamiento de instalación y
+actualización del Service Worker en el entorno HTTPS de publicación.
 
 ## Estado operativo de producción
 

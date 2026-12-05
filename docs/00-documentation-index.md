@@ -6,9 +6,10 @@
 
 > **Línea base vigente:** consultar primero
 > [`26-current-state-baseline.md`](./26-current-state-baseline.md). Este
-> documento consolida el estado verificado al 14 de noviembre de 2026 y
-> prevalece sobre descripciones históricas que aún puedan aparecer en
-> documentos de auditoría o cambios anteriores.
+> documento consolida las verificaciones funcionales realizadas el 14 de
+> noviembre de 2026 y la actualización de CI del 5 de diciembre de 2026.
+> Los informes fechados conservan su fotografía histórica; para el estado
+> vigente, prevalecen esta línea base y los documentos técnicos actualizados.
 
 
 
@@ -823,7 +824,7 @@ docs/24-ci-cd-strategy.md
 
 
 
-Estrategia futura de integración continua.
+Estado de CI con Jenkins/SonarQube y pendientes de webhook, registry y despliegue.
 
 
 

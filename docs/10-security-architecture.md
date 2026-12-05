@@ -985,9 +985,10 @@ Persistencia local únicamente.
 
 \## Backend
 
-
-
-API real pendiente.
+Supabase REST recibe encuestas, simulaciones y certificados. La autenticación
+y autorización remotas, la gestión de tokens y la revocación remota siguen
+pendientes; los datos enviados como `user_email` no constituyen autorización
+por identidad.
 
 
 
@@ -1047,14 +1048,11 @@ Refresh Token
 
 \## Secure Storage
 
-
-
-Completar integración:
-
-
+La integración nativa ya está implementada mediante
+`@aparajita/capacitor-secure-storage` 8.0.1. Mantener la validación de
+permisos, ciclo de vida y manejo de errores al evolucionar el almacenamiento:
 
 ```text
-
 Android Keystore
 
 iOS Keychain
@@ -1135,7 +1133,7 @@ HttpOnly Cookies
 
 
 
-✅ Preparación Secure Storage
+✅ Secure Storage nativo
 
 
 
@@ -1147,11 +1145,7 @@ HttpOnly Cookies
 
 
 
-⚠️ Backend real
-
-
-
-⚠️ Secure Storage operativo
+⚠️ Autenticación y autorización remotas
 
 
 

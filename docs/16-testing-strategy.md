@@ -1141,7 +1141,9 @@ No im\*lementado.
 
 
 
-No implementada.
+CI configurada en Jenkins para lint, pruebas, cobertura, análisis SonarQube,
+build Angular y build Docker. La ejecución del scanner añadida a la pipeline
+debe confirmarse; E2E permanece pendiente.
 
 
 
@@ -1181,7 +1183,7 @@ Alternativa E2E.
 
 
 
-Análisis calidad.
+Análisis de calidad configurado en Jenkins; pendiente confirmar una ejecución.
 
 
 
@@ -1193,7 +1195,7 @@ Análisis calidad.
 
 
 
-Automatización.
+Pipeline CI configurada; webhook GitHub, registry y despliegue (CD) pendientes.
 
 
 

@@ -605,7 +605,7 @@ POST /survey
 ### Simulaciones
 
 ```text
-POST /simulation
+POST /simulations
 ```
 
 ---
@@ -613,16 +613,15 @@ POST /simulation
 ### Certificados
 
 ```text
-POST /certificate
+POST /certificates
 ```
 
 ---
 
 ## Estado Actual
 
-API preparada.
-
-Backend real pendiente.
+Sincronización remota operativa mediante Supabase REST para encuestas,
+simulaciones y certificados; autenticación y autorización remotas pendientes.
 
 ### Entorno actual
 
@@ -654,7 +653,9 @@ Preparado pero no instalado.
 
 ## Backend
 
-No existe entorno real.
+Supabase REST está configurado para sincronizar los tres recursos de la app.
+No existe autenticación remota y `user_email` aún se origina en el cliente, por
+lo que no equivale a autorización de identidad para producción.
 
 ---
 

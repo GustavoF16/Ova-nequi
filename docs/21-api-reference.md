@@ -959,19 +959,14 @@ AWS Lambda
 
 
 
-⚠️ Backend real.
-
-
-
 ⚠️ Autenticación remota.
-
-
 
 ⚠️ Gestión de tokens.
 
+⚠️ Autorización remota por identidad.
 
-
-⚠️ Endpoints productivos.
+✅ Sincronización de encuestas, simulaciones y certificados mediante Supabase
+REST (`POST /surveys`, `/simulations`, `/certificates`).
 
 
 

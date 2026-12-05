@@ -561,13 +561,17 @@ mediante Secure Storage.
 
 ## Secure Storage
 
-No instalado.
+En Android/iOS, las claves sensibles se gestionan mediante
+`@aparajita/capacitor-secure-storage` 8.0.1. En Web se usa `localStorage`;
+los datos funcionales nativos permanecen en SQLite.
 
 ---
 
-## Backend
+## Sincronización remota
 
-API real pendiente.
+Supabase REST sincroniza encuestas, simulaciones y certificados. El modo local
+y la cola offline se conservan; autenticación y autorización remotas siguen
+pendientes.
 
 ---
 

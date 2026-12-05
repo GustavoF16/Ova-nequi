@@ -473,9 +473,9 @@ npx cap open android
 
 ✅ PWA habilitada en build de producción
 
-⚠️ CI/CD
+✅ Jenkins CI configurada; polling SCM en verificación.
 
-⚠️ SonarQube
+⚠️ SonarQube configurado; análisis pendiente de primera ejecución en Jenkins.
 
 ⚠️ Pruebas E2E
 
@@ -486,6 +486,18 @@ npx cap open android
 ✅ Protección contra registros duplicados
 
 ---
+
+## CI/CD vigente
+
+Jenkins ejecuta lint, pruebas con generación LCOV, análisis SonarQube, build
+Angular, validación de Docker Compose y build Docker. El Quality Gate se
+consulta en SonarQube y no bloquea la pipeline. La imagen se construye de forma
+local; publicación en registry y despliegue siguen pendientes.
+
+El `Jenkinsfile` configura polling SCM cada cinco minutos; se debe confirmar en
+la siguiente ejecución. El webhook de GitHub queda pendiente hasta que Jenkins
+disponga de una URL HTTPS accesible desde GitHub. Jenkins tampoco espera el
+webhook de Quality Gate de SonarQube.
 
 # Autor
 
@@ -500,5 +512,5 @@ Proyecto Académico OVA Nequi
 # Rama de Referencia
 
 ```text
-feature/entrega-semana3-docker
+feature/entrega-semana5-jenkins
 ```
