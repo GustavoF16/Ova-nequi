@@ -826,11 +826,20 @@ docs/24-ci-cd-strategy.md
 
 Estado de CI con Jenkins/SonarQube y pendientes de webhook, registry y despliegue.
 
-
-
 \---
 
+### 27 - Informe de integración de CI y entrega académica
 
+```text
+docs/27-ci-platform-integration-report.md
+docs/27-ci-platform-integration-report.docx
+```
+
+Contrasta la consigna con la evidencia del repositorio, evalúa Travis y el fin
+de vida de CodeShip, y reúne el plan de acción, diagnóstico, registro de
+cambios y plantillas para responsabilidades, opiniones y sustentación.
+
+\---
 
 \# Auditoría
 

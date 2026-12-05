@@ -4,6 +4,25 @@
 
 \# Historial de Cambios
 
+## Actualización 5 de diciembre de 2026 — informe CI y entrega individual
+
+- Se contrastó la consigna y la guía de Travis con la configuración Jenkins,
+  Docker y la documentación de estado del repositorio.
+- Se documentó que Travis no está configurado y que CloudBees CodeShip llegó
+  al fin de vida en enero de 2026; no se afirmó una integración no ejecutada.
+- Se justificó GitHub Actions como reemplazo de CodeShip por su fin de vida y
+  por su gratuidad en runners estándar para repositorios públicos; se verificó
+  que Travis sigue soportado, pero sus planes regulares son pagos.
+- Se añadieron [`27-ci-platform-integration-report.md`](./27-ci-platform-integration-report.md)
+  y su versión Word, con el plan, evidencias, diagnóstico, checklist y
+  campos para completar la responsabilidad y opinión personal reales.
+- Se adaptaron la responsabilidad, opinión y sustentación del informe a una
+  entrega individual, sin inventar tareas u opiniones personales.
+- Se añadió `.github/workflows/ci.yml` para ejecutar lint, pruebas, build
+  Angular, validación Compose, build Docker y smoke test. La ejecución alojada
+  aún está pendiente; las limitaciones de validación local están documentadas
+  en el informe.
+
 ## Actualización 5 de diciembre de 2026 — CI y sincronización documental
 
 - Se configuró Jenkins para ejecutar CI con polling SCM cada cinco minutos y
