@@ -1,6 +1,10 @@
 pipeline {
     agent any
 
+    triggers {
+        pollSCM('H/5 * * * *')
+    }
+
     tools {
         nodejs 'NodeJS-LTS'
     }
@@ -22,6 +26,23 @@ pipeline {
         stage('Test') {
             steps {
                 bat 'npm test -- --watch=false --browsers=ChromeHeadless --code-coverage'
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            steps {
+                script {
+                    def scannerHome = tool 'instalaciones de SonarQube Scanner'
+                    withSonarQubeEnv('SonarQube') {
+                        bat "\"${scannerHome}\\bin\\sonar-scanner.bat\""
+                    }
+                }
+            }
+        }
+
+        stage('Quality Gate (informativo)') {
+            steps {
+                echo 'Consulta el Quality Gate en SonarQube. Jenkins no espera el webhook SonarQube -> Jenkins; el resultado no bloquea esta pipeline.'
             }
         }
 

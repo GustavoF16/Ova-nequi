@@ -14,7 +14,7 @@ Este documento describe la estrategia propuesta de CI/CD para OVA Nequi.
 
 
 
-Actualmente el proyecto no posee pipelines implementados, sin embargo la arquitectura existente fue diseñada para soportar integración continua y automatización futura.
+El proyecto cuenta con una pipeline Jenkins ejecutable desde SCM. La ejecución validada fue lanzada manualmente; el `Jenkinsfile` ahora configura polling SCM cada cinco minutos, pendiente de verificar en el siguiente build. El webhook de GitHub queda pendiente hasta disponer de una URL HTTPS accesible desde GitHub. SonarQube se incorpora después de las pruebas y la cobertura; el Quality Gate es informativo y no detiene la pipeline.
 
 
 
@@ -118,23 +118,13 @@ ESLint
 
 
 
-\## No Implementado
+\## Estado de Integraciones
 
 
 
 \### Jenkins
 
-
-
-No existe:
-
-
-
-```text
-
-Jenkinsfile
-
-```
+Existe un `Jenkinsfile` para un agente Windows. El checkout desde GitHub, lint, pruebas (17/17), cobertura, build Angular y build Docker completaron correctamente en la ejecución revisada. El disparo automático se configura mediante polling SCM; el webhook de GitHub queda pendiente.
 
 
 
@@ -144,17 +134,7 @@ Jenkinsfile
 
 \### GitHub Actions
 
-
-
-No existe:
-
-
-
-```text
-
-.github/workflows
-
-```
+No hay workflows de GitHub Actions; Jenkins es el ejecutor de CI.
 
 
 
@@ -164,9 +144,7 @@ No existe:
 
 \### SonarQube
 
-
-
-No existe integración.
+El `Jenkinsfile` queda configurado para ejecutar el análisis con la instalación `instalaciones de SonarQube Scanner` y la configuración/credencial del servidor `SonarQube` gestionadas por Jenkins. La ejecución del scanner debe confirmarse en el siguiente build. El Quality Gate se consulta en SonarQube y no bloquea el build; Jenkins no espera su resultado hasta configurar y verificar el webhook de SonarQube hacia Jenkins.
 
 
 
@@ -210,42 +188,23 @@ La estrategia busca:
 
 
 
-\# Flujo Propuesto
+\# Flujo actual de CI y evolución a CD
 
 
 
 ```text
-
-Git Commit
-
-&#x20;    │
-
-&#x20;    ▼
-
-Repositorio
-
-&#x20;    │
-
-&#x20;    ▼
-
-Pipeline Jenkins
-
-&#x20;    │
-
-&#x20;    ├── npm install
-
-&#x20;    ├── npm run lint
-
-&#x20;    ├── npm test
-
-&#x20;    ├── ng build
-
-&#x20;    ├── docker build
-
-&#x20;    ├── sonarqube
-
-&#x20;    └── deploy
-
+GitHub
+  -> Jenkins (checkout; polling SCM cada cinco minutos)
+  -> Install
+  -> Lint
+  -> Test + Coverage (LCOV)
+  -> SonarQube Analysis
+  -> Quality Gate informativo (resultado visible en SonarQube)
+  -> Angular Build
+  -> Docker Compose Validation
+  -> Docker Build
+  -> Archive Artifacts
+  -> Publicación en registry y despliegue (pendientes)
 ```
 
 
@@ -534,7 +493,7 @@ Imagen Docker generada.
 
 
 
-Pendiente implementación.
+Configurado en Jenkins después de Test + Coverage; la ejecución del scanner debe confirmarse. El Quality Gate no es bloqueante. Los archivos `*.spec.ts` se clasifican como pruebas, excepto `src/app/pages/configuracion/configuracion.page.spec.ts`, que actualmente contiene una implementación de componente y se excluye del análisis de pruebas hasta corregir ese archivo.
 
 
 
@@ -744,7 +703,7 @@ Android
 
 
 
-\# SonarQube Propuesto
+\# SonarQube Integrado
 
 
 
@@ -796,7 +755,7 @@ SCSS
 
 
 
-\# Jenkins Propuesto
+\# Jenkins Configurado
 
 
 
@@ -844,8 +803,10 @@ Rocky Linux
 
 
 
-\# Jenkinsfile Propuesto
+\# Jenkinsfile Implementado
 
+
+La fuente de verdad ejecutable es [`Jenkinsfile`](../Jenkinsfile). El ejemplo siguiente es una referencia histórica para agentes Linux; el pipeline actual usa comandos `bat` y herramientas configuradas en Jenkins.
 
 
 ```groovy
@@ -1021,8 +982,7 @@ expect(component).toBeTruthy()
 \## Corto Plazo
 
 
-
-Implementar Jenkins.
+Mantener la CI en Jenkins y validar el polling SCM automático.
 
 
 
@@ -1033,8 +993,7 @@ Implementar Jenkins.
 \## Mediano Plazo
 
 
-
-Integrar SonarQube.
+Verificar el webhook de Quality Gate de SonarQube hacia Jenkins y establecer una línea base de código nuevo.
 
 
 
@@ -1128,5 +1087,5 @@ La infraestructura actual ya dispone de:
 
 
 
-La incorporación de Jenkins y SonarQube representa el siguiente paso natural en la evolución del proyecto hacia una plataforma con procesos de integración continua y control de calidad automatizado.
+La pipeline Jenkins está configurada para ejecutar lint, pruebas, cobertura, análisis SonarQube, build Angular y build Docker. La ejecución #8 confirmó los pasos anteriores a SonarQube, pero no el análisis añadido después. La pipeline todavía no publica la imagen en un registry ni despliega la aplicación; esos pasos se definirán por separado cuando se seleccione el destino. El Quality Gate permanece informativo mientras se establece la línea base.
 
