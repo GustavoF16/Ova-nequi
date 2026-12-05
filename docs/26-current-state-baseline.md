@@ -33,9 +33,11 @@ interpretarse como una nueva ejecución.
   automático aún debe comprobarse en un build posterior. El webhook de
   GitHub queda pendiente hasta disponer de una URL HTTPS accesible desde
   GitHub.
-- La configuración del análisis SonarQube está integrada, pero la primera
-  ejecución del scanner debe confirmarse. Jenkins no espera el webhook de
-  Quality Gate; el resultado es informativo.
+- El último build falló al buscar el scanner porque el `Jenkinsfile` usaba el
+  nombre de la sección de Tools (`instalaciones de SonarQube Scanner`) en vez
+  de su campo **Name** (`SonarScanner`). La referencia ya está corregida; se
+  requiere otra ejecución para confirmar el análisis. Jenkins no espera el
+  webhook de Quality Gate; el resultado es informativo.
 - No hay publicación de imagen en un registry ni despliegue automatizado
   (CD). Son etapas separadas de la integración con GitHub.
 

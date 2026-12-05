@@ -144,7 +144,15 @@ No hay workflows de GitHub Actions; Jenkins es el ejecutor de CI.
 
 \### SonarQube
 
-El `Jenkinsfile` queda configurado para ejecutar el análisis con la instalación `instalaciones de SonarQube Scanner` y la configuración/credencial del servidor `SonarQube` gestionadas por Jenkins. La ejecución del scanner debe confirmarse en el siguiente build. El Quality Gate se consulta en SonarQube y no bloquea el build; Jenkins no espera su resultado hasta configurar y verificar el webhook de SonarQube hacia Jenkins.
+El `Jenkinsfile` invoca la instalación de scanner cuyo campo **Name** en
+Jenkins es `SonarScanner` (la sección de configuración de Tools puede aparecer
+como `instalaciones de SonarQube Scanner`). El servidor configurado se llama
+`SonarQube`. El último build falló antes de iniciar el scanner porque el
+`Jenkinsfile` solicitaba el nombre de la sección en vez del campo **Name**;
+se corrigió la referencia y debe repetirse el build para confirmar el análisis.
+El Quality Gate se consulta en SonarQube y no bloquea el build; Jenkins no
+espera su resultado hasta configurar y verificar el webhook de SonarQube hacia
+Jenkins.
 
 
 
