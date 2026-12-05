@@ -20,8 +20,9 @@
   entrega individual, sin inventar tareas u opiniones personales.
 - Se añadió `.github/workflows/ci.yml` para ejecutar lint, pruebas, build
   Angular, validación Compose, build Docker y smoke test. La ejecución alojada
-  aún está pendiente; las limitaciones de validación local están documentadas
-  en el informe.
+  pasó en las ramas `feature/entrega-semana5-jenkins` y
+  `entrega-integracion-continua` (runs 47579271233 y 47580627707). Las
+  limitaciones de validación local están documentadas en el informe.
 
 ## Actualización 5 de diciembre de 2026 — CI y sincronización documental
 

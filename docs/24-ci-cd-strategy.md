@@ -18,9 +18,10 @@ No se encontró configuración de Travis CI en el repositorio. CodeShip no debe
 presentarse como una integración activa: CloudBees anunció el fin de vida del
 servicio desde enero de 2026. Se seleccionó GitHub Actions para sustituir su
 función de CI alojada; la justificación, evidencia y verificación de costos de
-Travis CI están descritas en el informe. Esta decisión está documentada, pero
-el workflow `.github/workflows/ci.yml` está añadido y su primera ejecución
-alojada aún debe validarse.
+Travis CI están descritas en el informe. El workflow
+`.github/workflows/ci.yml` está añadido y pasó en dos ejecuciones alojadas:
+[47579271233](https://github.com/GustavoF16/Ova-nequi/actions/runs/47579271233)
+y [47580627707](https://github.com/GustavoF16/Ova-nequi/actions/runs/47580627707).
 
 El proyecto cuenta con una pipeline Jenkins ejecutable desde SCM. La ejecución validada fue lanzada manualmente; el `Jenkinsfile` ahora configura polling SCM cada cinco minutos, pendiente de verificar en el siguiente build. El webhook de GitHub queda pendiente hasta disponer de una URL HTTPS accesible desde GitHub. SonarQube se incorpora después de las pruebas y la cobertura; el Quality Gate es informativo y no detiene la pipeline.
 

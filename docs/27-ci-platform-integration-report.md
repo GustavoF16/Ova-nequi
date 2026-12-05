@@ -15,8 +15,8 @@ registrada en la documentación completó lint, 17/17 pruebas, cobertura,
 compilación Angular y construcción de la imagen Docker. El análisis SonarQube
 se añadió después y aún requiere una ejecución que lo confirme. El polling SCM
 está configurado, pero falta demostrar un disparo automático. No se encontró
-configuración de Travis CI ni de CodeShip; GitHub Actions se añadió después y
-todavía no tiene una ejecución remota registrada.
+configuración de Travis CI ni de CodeShip. GitHub Actions se añadió después y
+sus ejecuciones alojadas 47579271233 y 47580627707 terminaron correctamente.
 
 La limitación principal es que CloudBees anunció el fin de vida de CodeShip en
 enero de 2026 y ya no ofrece soporte para ese producto. En cambio, Travis CI
@@ -31,13 +31,17 @@ La decisión justificada es sustituir CodeShip por GitHub Actions: el código ya
 está en GitHub, el workflow de validación fue creado y los runners estándar son
 gratuitos para repositorios públicos. Jenkins se conserva como CI existente.
 Travis no se ha integrado; solo se consideraría si se confirman créditos OSS
-sin costo. La primera ejecución alojada de GitHub Actions sigue pendiente.
+sin costo. La primera ejecución alojada de GitHub Actions terminó correctamente
+(run [47579271233](https://github.com/GustavoF16/Ova-nequi/actions/runs/47579271233));
+también pasó en la rama `entrega-integracion-continua`
+(run [47580627707](https://github.com/GustavoF16/Ova-nequi/actions/runs/47580627707)).
 
 **Conclusión:** no se debe declarar que las cuatro tecnologías están
 implementadas. El estado demostrable es Jenkins + Docker configurados, con
 partes pendientes de verificación; GitHub Actions está configurado y su primera
-ejecución alojada está pendiente; Travis no está integrado y CodeShip está
-fuera de servicio. El plan separa tareas, evidencia y condiciones de costo.
+ejecución alojada fue exitosa; el workflow también pasó en la nueva rama de
+entrega. Travis no está integrado y CodeShip está fuera de servicio. El plan
+separa tareas, evidencia y condiciones de costo.
 
 ## 1. Alcance y fuentes revisadas
 
@@ -71,7 +75,7 @@ Angular, npm, las pruebas existentes y Docker.
 | Jenkins | `Jenkinsfile` con checkout, polling SCM, Node, lint, pruebas/cobertura, SonarQube, build web, validación Compose, build Docker y archivo de artefactos | Configurado; el scanner y polling requieren confirmación en una ejecución posterior |
 | Travis CI | No se encontró `.travis.yml` ni evidencia de build Travis en el repositorio | Pendiente |
 | CodeShip | No se encontró configuración ni evidencia; servicio con fin de vida anunciado en enero de 2026 | No viable como servicio activo |
-| GitHub Actions | `.github/workflows/ci.yml` ejecuta lint, pruebas/cobertura, build Angular, validación Compose, build Docker y smoke test HTTP | Configurado; primera ejecución alojada pendiente |
+| GitHub Actions | `.github/workflows/ci.yml` ejecuta lint, pruebas/cobertura, build Angular, validación Compose, build Docker y smoke test HTTP | Configurado y exitoso: runs 47579271233 y 47580627707 |
 | Historial de cambios y diagnóstico | `docs/19-change-history.md`, `docs/17-known-issues-and-tech-debt.md` y línea base `docs/26-current-state-baseline.md` | Existe información; consolidarla y distinguir hechos vigentes de hallazgos históricos |
 | Responsabilidades y opinión personal | El estudiante confirma que realiza la entrega sin grupo | Registrar una sola persona y completar su aporte/opinión en primera persona |
 | Sustentación | La transcripción solicita un único video con participación verificable y enlace accesible | Pendiente de grabación y revisión del acceso |
@@ -91,16 +95,17 @@ Angular, npm, las pruebas existentes y Docker.
 - El Jenkinsfile usa rutas absolutas locales de Docker Desktop. Esto limita la
   portabilidad del agente y debe corregirse antes de presentar la pipeline
   como reproducible en otro equipo.
-- Se añadió `.github/workflows/ci.yml`; todavía no hay una ejecución remota
-  registrada. No se encontró `.travis.yml` ni configuración de CodeShip. No hay
-  publicación de imagen en un registry ni despliegue automatizado.
+- Se añadió `.github/workflows/ci.yml`; las ejecuciones remotas 47579271233 y
+  47580627707 terminaron correctamente. No se encontró `.travis.yml` ni
+  configuración de CodeShip. No hay publicación de imagen en un registry ni
+  despliegue automatizado.
 - Validación local asociada: `npm run lint` y `npm run build
   -- --configuration=production` terminaron correctamente. Las pruebas
   finalizaron con código 1 porque ChromeHeadless no pudo iniciarse y no hay
   Chrome instalado en el entorno local. El acceso al daemon Docker fue
   denegado por el sandbox, así que no se pudo validar localmente Compose,
-  construir la imagen ni ejecutar el smoke test. GitHub-hosted CI aún debe
-  proporcionar esa evidencia.
+  construir la imagen ni ejecutar el smoke test. El runner alojado sí validó
+  Compose, construyó la imagen y completó el smoke test HTTP.
 - Existe `package-lock.json`; para una instalación reproducible, la propuesta
   debe preferir `npm ci` frente a `npm install`, después de confirmar que
   funciona con la versión de Node configurada en cada agente.
@@ -163,7 +168,7 @@ sí tiene soporte activo a la fecha de consulta.
 | 2. Reproducibilidad Jenkins | Reemplazar rutas absolutas locales por comandos disponibles en `PATH` o herramientas administradas por Jenkins. Alinear Node con el proyecto y usar instalación desde lockfile (`npm ci`) si pasa la validación. | Jenkins ejecuta desde checkout limpio sin depender de rutas del equipo; versiones visibles en logs |
 | 3. Verificación de Jenkins | Confirmar polling SCM con un commit de prueba. Verificar por separado SonarQube y registrar si el Quality Gate es informativo o bloqueante. | Build disparado por cambio y análisis visible con la rama/commit correcto |
 | 4. Selección de CI alojada | Ejecutar GitHub Actions en el repositorio público. Travis permanece opcional y no se integra sin confirmar créditos OSS gratuitos. | Enlace y logs del run alojado; si se solicita Travis, registrar la asignación de créditos |
-| 5. Sustitución de CodeShip | Ejecutar `.github/workflows/ci.yml` en GitHub Actions y guardar la evidencia. Documentar que sustituye la función porque CodeShip está fuera de soporte. | Workflow real asociado a un commit/PR, logs y capítulo de justificación |
+| 5. Sustitución de CodeShip | Ejecutar `.github/workflows/ci.yml` en GitHub Actions y guardar la evidencia. Documentar que sustituye la función porque CodeShip está fuera de soporte. | Runs exitosos 47579271233 y 47580627707, logs y capítulo de justificación |
 | 6. Informe y sustentación | Completar la responsabilidad y opinión personal del único estudiante. Grabar un video individual y comprobar permisos del enlace. | Documento final coherente, evidencia legible y video reproducible para el evaluador |
 
 ### Criterios de validación técnica
@@ -195,7 +200,7 @@ solo se dispone de una narración.
 |---|---|---|---|---|---|---|
 | Por completar | Por completar | Jenkins #8: lint, 17/17 pruebas, cobertura 44,85 %, build Angular y Docker | Evidencia histórica registrada en la documentación | Consultar el build #8 original; no prueba el scanner agregado después | Por completar | Histórico |
 | Por completar | Por completar | Scanner SonarQube configurado; requiere ejecución confirmatoria | Error anterior al iniciar scanner por nombre de herramienta | Build posterior y análisis visible en SonarQube | Por completar | Por verificar |
-| Por completar | Por completar | Crear `.github/workflows/ci.yml` para sustituir funcionalmente CodeShip | CodeShip llegó a fin de vida; se conserva una alternativa alojada sin costo en repositorios públicos | YAML parseado; primera ejecución alojada aún pendiente | Estudiante único | Configurado, pendiente de ejecución |
+| 5 de diciembre de 2026 | `6da45fa` | Crear y ejecutar `.github/workflows/ci.yml` para sustituir funcionalmente CodeShip | CodeShip llegó a fin de vida; se conserva una alternativa alojada sin costo en repositorios públicos | Runs exitosos: [47579271233](https://github.com/GustavoF16/Ova-nequi/actions/runs/47579271233) y [47580627707](https://github.com/GustavoF16/Ova-nequi/actions/runs/47580627707) | Estudiante único | Validado |
 
 ### Guía de diagnóstico rápido
 
@@ -268,8 +273,8 @@ secretos, datos personales de prueba o tokens en pantalla.
 - [ ] SonarQube se vuelve a ejecutar o queda declarado como pendiente.
 - [ ] No se afirma que Travis esté descontinuado o sin soporte; se documentan sus precios y créditos OSS.
 - [ ] CodeShip se documenta como EOL; no se declara integrado como servicio activo.
-- [ ] GitHub Actions sustituye la función CI de CodeShip; adjuntar el enlace de
-  la primera ejecución exitosa.
+- [x] GitHub Actions sustituye la función CI de CodeShip; se adjuntan los
+  enlaces de las ejecuciones exitosas.
 - [ ] Responsabilidad y opinión personal completadas por el estudiante.
 - [ ] Historial relaciona cambios con commits, pruebas y evidencia.
 - [ ] Video individual, duración conforme a indicación docente
