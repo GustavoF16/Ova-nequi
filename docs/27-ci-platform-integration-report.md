@@ -7,7 +7,7 @@
 **Rama de entrega:** `entrega-integracion-continua`
 **Estado documental:** revisión del 5 de diciembre de 2026
 
-> Este informe distingue resultados ejecutados de configuraciones y trabajo pendiente. La integración con SonarQube Cloud y la promoción a `main` aún no se han completado.
+> Este informe distingue resultados ejecutados de configuraciones y trabajo pendiente. El paso de SonarQube Cloud ya está configurado en el workflow, pero su activación requiere completar los secretos/variables de GitHub y obtener un primer run exitoso.
 
 ## Resumen ejecutivo
 
@@ -15,7 +15,7 @@ OVA Nequi cuenta con un flujo de integración continua ejecutado en GitHub Actio
 
 Jenkins se conserva como pipeline local de Windows, con análisis SonarQube Community en `http://localhost:9000`. Las capturas compartidas muestran un análisis local cuyo Quality Gate aparece como **Passed**; también muestran deuda técnica que debe priorizarse. El estado Passed indica que se cumplieron las condiciones configuradas para ese análisis, no que el código esté libre de hallazgos.
 
-SonarQube Cloud tiene plan Free y puede convivir con la instancia local, pero no está enlazado ni ejecutado en este repositorio. Antes de afirmarlo como resultado, faltan crear/importar el proyecto, elegir el plan, configurar la autenticación segura y completar un workflow exitoso. Se recomienda usar un pull request para evaluar la promoción de la rama de entrega a `main`: la diferencia actual abarca 62 commits y 173 archivos.
+SonarQube Cloud Free puede convivir con la instancia local. El workflow ya incluye análisis para pushes a `main`, después de generar cobertura; todavía faltan importar el proyecto, agregar `SONAR_TOKEN`, `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY`, y obtener un run exitoso. El plan Free no publica un Quality Gate de Sonar antes de fusionar un PR: los PR mantienen las verificaciones existentes de GitHub Actions y Sonar analiza `main` después del merge.
 
 ## 1. Objetivo y alcance
 
@@ -38,7 +38,7 @@ No incluye una ejecución real de Travis CI, una ejecución Cloud, el merge a `m
 | Jenkins | Configurado; ejecución reciente por confirmar | `Jenkinsfile` contiene lint, pruebas, análisis SonarQube, build Angular, Compose y Docker; Docker usa rutas absolutas locales |
 | GitHub Actions | Validado | Workflow CI y runs alojados exitosos 47579271233, 47580627707 y 47581742602 |
 | SonarQube Community local | Análisis visible y Quality Gate Passed en capturas | Resumen local muestra cobertura 33,6 %, duplicación 0,5 % y hallazgos; las capturas no identifican por sí solas Jenkins como origen del análisis |
-| SonarQube Cloud | Pendiente | No hay organización/proyecto Cloud configurados ni run Cloud verificado |
+| SonarQube Cloud Free | Workflow configurado; ejecución pendiente | `.github/workflows/ci.yml` analiza solo pushes a `main`. Faltan importar el proyecto y agregar `SONAR_TOKEN`, `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY`; Free no ofrece Quality Gate Sonar antes del merge del PR |
 | CodeShip | No integrado; fin de vida anunciado | CloudBees anunció su EOL desde enero de 2026 |
 | Travis CI | No integrado | Servicio activo; precios públicos desde USD 15/mes por uso y USD 78+/mes ilimitado. Créditos OSS sujetos a solicitud; el trial gratuito aparece como no disponible |
 | Promoción a `main` | Pendiente de PR y revisión | La rama de entrega está 62 commits adelante y 0 atrás; 173 archivos, +36.616/-512 líneas |
@@ -100,7 +100,7 @@ flowchart LR
     end
     subgraph Hosted["CI alojada"]
         Actions["GitHub Actions validado"]
-        Cloud["SonarQube Cloud pendiente"]
+        Cloud["SonarQube Cloud en main"]
     end
     subgraph Local["CI local"]
         Jenkins["Jenkins Windows"]
@@ -110,6 +110,7 @@ flowchart LR
 
     Branch -->|"push o pull request"| Actions
     Main -->|"validacion posterior al merge"| Actions
+    Actions -->|"push a main y token configurado"| Cloud
     Branch -->|"checkout en agente"| Jenkins
     Jenkins -->|"analisis local"| SonarLocal
     Jenkins -->|"no bloquea el build"| Gate
@@ -127,27 +128,26 @@ La arquitectura funcional de la aplicación se documenta con dos diagramas en [`
 | GitHub Actions | Runner estándar hospedado gratuito para repositorios públicos bajo las condiciones de GitHub | Mantenerlo como CI alojada y sustituto funcional de CodeShip |
 | Jenkins | Ya está configurado en Windows y contiene stages para pruebas, SonarQube y Docker | Conservarlo; hacer sus rutas portables y confirmar una ejecución completa |
 | SonarQube Community local | Está configurado en `localhost:9000`; se compartieron capturas con Quality Gate Passed | Mantenerlo; no cambiar `sonar.host.url` local |
-| SonarQube Cloud Free | La documentación oficial indica análisis ilimitado de proyectos públicos; solo rama principal y PR que apunten a ella | Viable para el repositorio público; crear/importar proyecto y confirmar límites en cuenta |
+| SonarQube Cloud Free | Análisis ilimitado de proyectos públicos; análisis de PR solo después de fusionar a `main` | Workflow añadido para `main`; el CI actual valida PR antes del merge, sin Quality Gate Sonar pre-merge |
 | SonarQube Cloud OSS | Plan gratuito con análisis de ramas/PR ilimitado para organizaciones de código abierto elegibles | Considerarlo solo tras confirmar elegibilidad; la visibilidad pública no basta por sí sola |
 | Travis CI | Sigue activo y ofrece soporte. Las tarifas publicadas incluyen planes pagos; créditos OSS requieren solicitud/confirmación | No integrar mientras no se confirme un costo cero |
 | CodeShip | CloudBees anunció fin de vida en enero de 2026 | No iniciar integración nueva; explicar reemplazo por GitHub Actions |
 
 Al consultar las páginas oficiales el 5 de diciembre de 2026, Travis CI también mostraba equivalentes anuales de USD 13,75/mes por uso y USD 72+/mes ilimitado. Su página de precios contempla soporte por tickets y soporte premium; esto no equivale a afirmar soporte gratuito ilimitado. GitHub Actions sustituye la función de CI alojada con runner estándar gratuito para este repositorio público, sujeto a las condiciones de GitHub.
 
-**Recomendación:** usar GitHub Actions + Jenkins local + SonarQube Community local, y añadir SonarQube Cloud Free en un job independiente después de crear la cuenta/proyecto. No migrar ni reemplazar el análisis local. No afirmar que Cloud está activo hasta que se vea el primer run exitoso.
+**Recomendación:** conservar GitHub Actions + Jenkins/SonarQube Community local y completar la habilitación del paso SonarQube Cloud Free ya añadido al workflow. No migrar ni reemplazar el análisis local. No afirmar que Cloud está activo hasta que se vea el primer run exitoso.
 
-### Habilitación propuesta de SonarQube Cloud
+### Habilitación de SonarQube Cloud
 
 1. Entrar a SonarQube Cloud con GitHub y vincular la organización/repo `GustavoF16/Ova-nequi`.
-2. Crear o importar el proyecto y guardar los valores de organización y project key indicados por el asistente.
-3. Confirmar el plan Free. Si se busca el plan OSS, revisar y completar los criterios de elegibilidad de SonarSource.
-4. Configurar autenticación con `SONAR_TOKEN` en **Settings → Secrets and variables → Actions**, o habilitar el método secretless. No compartir ni capturar el valor.
-5. Crear un workflow/job independiente para Cloud. Mantener [`sonar-project.properties`](../sonar-project.properties) para Jenkins local; usar configuración o parámetros separados para organización, project key y endpoint Cloud.
-6. En el análisis Cloud, generar primero `coverage/app/lcov.info`, desactivar shallow clone (`fetch-depth: 0`) y utilizar las acciones/versiones indicadas por el tutorial actual de SonarQube Cloud.
-7. Ejecutar sobre `main` o PR cuyo destino sea `main` en Free, guardar el enlace al run y comprobar que el proyecto/Quality Gate aparece en Cloud.
-8. Ejecutar Jenkins por separado y comprobar que sigue enviando su análisis a `http://localhost:9000`.
+2. Crear o importar el proyecto, seleccionar el plan Free y elegir **With GitHub Actions** como método de análisis.
+3. Guardar los valores de organización y project key indicados por el asistente.
+4. En **Settings → Secrets and variables → Actions**, crear el secreto `SONAR_TOKEN` y las variables `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY`. El workflow falla con un mensaje explícito si falta alguno al analizar `main`.
+5. Fusionar el cambio del workflow a `main` y ejecutar CI. El scanner usa `coverage/app/lcov.info` y los argumentos del workflow, sin modificar [`sonar-project.properties`](../sonar-project.properties).
+6. Verificar el análisis de `main` y el Quality Gate en SonarQube Cloud. El workflow no analiza eventos de PR; el CI existente valida los PR antes del merge.
+7. Ejecutar Jenkins por separado y comprobar que sigue enviando su análisis a `http://localhost:9000`.
 
-**No se ha añadido una credencial ni se ha declarado un run Cloud ficticio.** Hasta completar estos pasos, el estado del plan en checklist es “Pendiente”.
+**No se ha añadido una credencial ni se ha declarado un run Cloud ficticio.** Hasta completar la configuración en GitHub y registrar un run exitoso, la integración está configurada en código, pero su ejecución sigue pendiente.
 
 ## 5. Promoción controlada a `main`
 
@@ -168,7 +168,7 @@ Se recomienda abrir un pull request y revisar el diff completo, porque incluye e
 | `6da45fa` | Se creó `.github/workflows/ci.yml` y el informe inicial de integración | Ver runs alojados vinculados en este informe | Estudiante individual |
 | `0a9a813` | Se registró la validación exitosa de CI en la rama de entrega | Runs 47580627707 y 47581742602; consultar enlaces de Actions | Estudiante individual |
 | Capturas Sonar locales | Quality Gate Passed con cobertura de 33,6 % y hallazgos abiertos | Revisar seguridad, confiabilidad y mantenibilidad; las capturas no prueban el origen Jenkins | Estudiante individual |
-| Cloud pendiente | No existe todavía análisis Cloud verificado | Crear proyecto, autenticar de forma segura, ejecutar y guardar enlace; no modificar la URL local | Estudiante individual |
+| Cloud sin run verificado | Workflow configurado, pero faltan proyecto, credenciales y primera ejecución | Importar proyecto Free, completar secreto/variables, ejecutar y guardar enlace; no modificar la URL local | Estudiante individual |
 | Documentación de entrega | Se actualizaron estrategia, arquitectura, informe y checklist en esta revisión | Registrar el commit cuando el estudiante decida publicarlos | Estudiante individual |
 
 ### Guía de diagnóstico rápido
@@ -184,7 +184,7 @@ Se recomienda abrir un pull request y revisar el diff completo, porque incluye e
 | Quality Gate Jenkins no bloquea | El stage actual lo declara informativo y no espera webhook | No presentarlo como bloqueo; configurar webhook y espera solo tras decisión explícita |
 | SonarCloud apunta a `localhost` | `sonar-project.properties` local u overrides de scanner | Dar valores Cloud en configuración separada; no cambiar el archivo que usa Jenkins |
 | Cloud devuelve error de autorización | Secreto o método secretless, permisos y nombre del proyecto | Revisar el estado del secreto sin mostrar su contenido; rotarlo si se expuso |
-| No aparecen ramas/PR en plan Free | Rama destino y limitaciones del plan | Free analiza `main` y PR dirigidos a `main`; confirmar elegibilidad OSS si se requieren otras ramas |
+| No aparece Quality Gate Sonar antes del merge | Limitación del plan Free | Sonar Free no publica un Quality Gate previo al merge; el CI existente valida los PR y Cloud analiza `main` en su push |
 | Evaluador no puede abrir evidencias | Acceso al repo, enlaces de Actions, Sonar y video | Probar cada enlace en ventana sin sesión administrativa y ajustar permisos |
 
 ## 7. Guía detallada para capturar evidencias
@@ -215,12 +215,12 @@ Se recomienda abrir un pull request y revisar el diff completo, porque incluye e
 4. En SonarQube local, abrir el análisis correspondiente y confirmar que su hora coincide.
 5. Si el scanner falla, conservar la evidencia del fallo y corregirlo; no sustituirla por la captura de otro análisis.
 
-### D. SonarQube Cloud (solo cuando se habilite)
+### D. SonarQube Cloud (tras completar la configuración)
 
 1. Capturar que la organización y el proyecto Cloud están creados y enlazados con GitHub.
 2. Mostrar el nombre del plan y el proyecto público; no capturar el secreto/token.
-3. Ejecutar el workflow en `main` o en un PR hacia `main`, respetando los límites del plan Free.
-4. Capturar el run verde, el resultado del análisis en Cloud y el Quality Gate.
+3. Configurar el secreto y variables descritos en la sección de habilitación, y llevar el workflow a `main`.
+4. Capturar el run de `main`, el resultado del análisis en Cloud y el Quality Gate. El plan Free no ofrece resultado Sonar antes de fusionar el PR.
 5. Verificar por separado que Jenkins continúa mostrando la instancia local `localhost:9000`.
 
 ### E. Pull request de promoción
@@ -243,7 +243,7 @@ La entrega es individual. El estudiante responsable consolida el código y la do
 
 ### Reflexión personal - borrador para revisar
 
-> Como estudiante que desarrolla este proyecto de manera individual, comprobé que la integración continua ayuda a detectar fallos antes de compartir cambios y deja evidencia reproducible. GitHub Actions resulta conveniente para este repositorio público porque ya está integrado con GitHub y su flujo ejecuta pruebas, compilación y validación del contenedor. Jenkins sigue siendo útil para demostrar una pipeline local y conservar SonarQube Community. El análisis aprobado no significa que el proyecto esté libre de deuda: la cobertura de 33,6 % y los hallazgos abiertos muestran trabajo pendiente. Por eso propongo añadir SonarQube Cloud como complemento, después de confirmar el plan y la autenticación, y mejorar la cobertura y los issues prioritarios sin reemplazar el análisis local.
+> Como estudiante que desarrolla este proyecto de manera individual, comprobé que la integración continua ayuda a detectar fallos antes de compartir cambios y deja evidencia reproducible. GitHub Actions resulta conveniente para este repositorio público porque ya está integrado con GitHub y su flujo ejecuta pruebas, compilación y validación del contenedor. Jenkins sigue siendo útil para demostrar una pipeline local y conservar SonarQube Community. El análisis aprobado no significa que el proyecto esté libre de deuda: la cobertura de 33,6 % y los hallazgos abiertos muestran trabajo pendiente. Configuré el workflow para añadir SonarQube Cloud Free en `main`; la cuenta y sus variables aún deben habilitarse, y el plan no ofrece Quality Gate Sonar antes del merge. Mantengo el análisis local y priorizaré mejorar la cobertura y atender los issues existentes.
 
 El estudiante debe leer y ajustar este texto a su experiencia antes de entregarlo, especialmente si cambian los resultados o si la cuenta Cloud aún no está configurada.
 
@@ -262,7 +262,7 @@ El workbook [28 - Checklist de entrega](./28-entrega-checklist.xlsx) contiene el
 
 ## 10. Conclusión
 
-La idea de mantener Jenkins/SonarQube local y añadir SonarQube Cloud es viable sin reemplazar el análisis existente. La rama de entrega ya contiene un CI exitoso en GitHub Actions y evidencia local de SonarQube con Quality Gate Passed, aunque los hallazgos y la cobertura requieren seguimiento. SonarQube Cloud Free es una alternativa razonable para el repositorio público en análisis de `main` y PR hacia `main`; un plan OSS con ramas/PR ilimitados requiere confirmar elegibilidad. El paso más seguro para llevar el estado a la rama principal es revisar un pull request, ejecutar sus checks y fusionar solo tras entender el diff de 173 archivos.
+La idea de mantener Jenkins/SonarQube local y añadir SonarQube Cloud Free es viable sin reemplazar el análisis existente. El workflow queda configurado para analizar `main` después de que GitHub Actions genere cobertura; todavía requiere importar el proyecto y agregar el secreto/variables en GitHub antes de poder verificar un run. El CI actual valida los PR antes del merge, pero el plan Free no entrega un Quality Gate Sonar en esa etapa. La evidencia local muestra Quality Gate Passed, aunque los hallazgos y la cobertura requieren seguimiento. Un plan OSS con análisis previo y continuo de ramas/PR requiere elegibilidad independiente.
 
 ## Referencias del proyecto y fuentes oficiales
 

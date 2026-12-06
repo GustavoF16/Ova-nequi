@@ -21,6 +21,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -69,3 +71,36 @@ jobs:
           docker logs "$container"
           echo "Docker smoke test failed: /login did not become ready."
           exit 1
+
+      - name: Validate SonarQube Cloud configuration
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$SONAR_TOKEN" ]]; then
+            echo "::error::Add SONAR_TOKEN under repository Actions secrets."
+            exit 1
+          fi
+          if [[ -z "$SONAR_ORGANIZATION" ]]; then
+            echo "::error::Add SONAR_ORGANIZATION under repository Actions variables."
+            exit 1
+          fi
+          if [[ -z "$SONAR_PROJECT_KEY" ]]; then
+            echo "::error::Add SONAR_PROJECT_KEY under repository Actions variables."
+            exit 1
+          fi
+
+      - name: Analyze with SonarQube Cloud
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: SonarSource/sonarqube-scan-action@v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >-
+            -Dsonar.host.url=https://sonarcloud.io
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}

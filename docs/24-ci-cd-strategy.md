@@ -4,7 +4,7 @@
 
 ## Propósito
 
-Establecer una estrategia reproducible de integración continua para OVA Nequi, conservar la instancia local de Jenkins/SonarQube y documentar cómo se puede añadir SonarQube Cloud sin sobrescribir la configuración local. La publicación de imágenes y el despliegue continuo no forman parte del pipeline actual.
+Establecer una estrategia reproducible de integración continua para OVA Nequi, conservar la instancia local de Jenkins/SonarQube y documentar la integración de SonarQube Cloud sin sobrescribir la configuración local. La publicación de imágenes y el despliegue continuo no forman parte del pipeline actual.
 
 ## Estado vigente de las herramientas
 
@@ -13,7 +13,7 @@ Establecer una estrategia reproducible de integración continua para OVA Nequi, 
 | Jenkins | Configurado en agente Windows | `Jenkinsfile` ejecuta instalación, lint, pruebas, análisis SonarQube, build Angular, validación Compose y build Docker. Sus rutas Docker son específicas del equipo. El Quality Gate se informa, pero no bloquea la pipeline. |
 | SonarQube Community local | Configurado y con análisis visible | `sonar-project.properties` apunta a `http://localhost:9000`. Las capturas muestran Quality Gate Passed, cobertura de 33,6 % y hallazgos abiertos; no demuestran por sí solas que el análisis haya sido ejecutado desde Jenkins. |
 | GitHub Actions | Configurado y validado | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) ejecuta lint, pruebas con cobertura, build de producción, validación Compose, build Docker y smoke test HTTP. Runs exitosos: [47579271233](https://github.com/GustavoF16/Ova-nequi/actions/runs/47579271233), [47580627707](https://github.com/GustavoF16/Ova-nequi/actions/runs/47580627707) y [47581742602](https://github.com/GustavoF16/Ova-nequi/actions/runs/47581742602). |
-| SonarQube Cloud | Viable, pendiente de configurar | Requiere organización/proyecto en SonarQube Cloud, conexión con GitHub y autenticación mediante `SONAR_TOKEN` o análisis sin secretos. No se debe declarar como ejecutado hasta obtener un run exitoso. |
+| SonarQube Cloud Free | Workflow configurado en esta rama; primera ejecución pendiente | `.github/workflows/ci.yml` analiza solo los pushes a `main`, después de generar cobertura. Faltan importar el proyecto y agregar `SONAR_TOKEN`, `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY`; el plan Free no entrega un Quality Gate de Sonar antes del merge del PR. |
 | Docker | Construcción y prueba de contenedor en Actions | El smoke test consulta `/login` en el contenedor. No se publica una imagen a un registry ni se despliega la aplicación. |
 | Travis CI | No integrado | Servicio activo. La página oficial publica planes mensuales de USD 15 por uso y USD 78+ ilimitado; los créditos OSS requieren solicitud. La página de facturación indica que el trial gratuito no está disponible. |
 | CodeShip | No integrado; fuera de ciclo de vida activo | CloudBees anunció su fin de vida. GitHub Actions cubre la función de CI alojada que se necesitaba. |
@@ -30,6 +30,9 @@ El workflow de GitHub Actions se dispara en `push`, `pull_request` y `workflow_d
 6. Build Angular de producción.
 7. `docker compose config --quiet`.
 8. Build de la imagen y smoke test HTTP en `/login`.
+9. SonarQube Cloud en pushes a `main`, después del CI y solo cuando estén configurados los valores de GitHub.
+
+En PR, el workflow conserva sus verificaciones habituales de lint, pruebas y compilación. El plan Free no ejecuta un análisis Sonar con Quality Gate antes de fusionar; el análisis Cloud ocurre en el push a `main` generado por el merge.
 
 El pipeline de Jenkins permanece separado y está orientado al agente Windows del proyecto. Las diferencias de comandos, rutas absolutas Docker y uso de `npm install` deben tratarse como deuda de portabilidad; no son evidencia de que ambos pipelines sean idénticos.
 
@@ -38,24 +41,23 @@ El pipeline de Jenkins permanece separado y está orientado al agente Windows de
 La convivencia es técnicamente viable porque los dos análisis se ejecutan en servicios y contextos distintos:
 
 - Jenkins continúa usando [ `sonar-project.properties`](../sonar-project.properties), que conserva `sonar.host.url=http://localhost:9000`.
-- GitHub Actions no puede alcanzar el `localhost` del equipo. El análisis Cloud debe usar los parámetros de organización/proyecto de SonarQube Cloud y conectarse al servicio Cloud mediante configuración separada o parámetros propios del workflow.
+- El paso SonarQube Cloud de GitHub Actions establece `sonar.host.url=https://sonarcloud.io` y los parámetros de proyecto mediante argumentos del scanner; no modifica el archivo local.
 - No sustituir la URL local ni copiar tokens a `sonar-project.properties`, YAML, capturas o commits.
-- Para autenticar el workflow se puede guardar `SONAR_TOKEN` como secreto del repositorio, o configurar el método secretless que ofrece SonarQube Cloud para GitHub.
-- Ejecutar primero el pipeline de validación actual; añadir el análisis Cloud cuando el proyecto esté creado y las credenciales estén preparadas.
+- El workflow usa el secreto `SONAR_TOKEN` y las variables `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY`, que se obtienen al importar el proyecto a SonarQube Cloud.
+- El análisis Cloud se activa únicamente en pushes a `main`. Las PR siguen ejecutando CI, pero el plan Free no publica un Quality Gate Sonar antes de la fusión.
 
-Según la tabla oficial consultada, el plan Free permite análisis ilimitado de proyectos públicos, pero solo análisis de la rama principal y de pull requests cuyo destino sea esa rama; la organización Free permite hasta cinco miembros. El plan OSS ofrece análisis de ramas y PR sin ese límite cuando la organización cumple los criterios de código abierto. Que el repositorio sea público no demuestra por sí solo esa elegibilidad.
+Según la documentación oficial vigente, el plan Free permite análisis ilimitado de proyectos públicos y análisis de la rama principal. El análisis de PR en Free solo está disponible después de que el PR se fusiona a `main`; no ofrece Quality Gate Sonar previo a esa fusión. El plan OSS ofrece análisis de ramas y PR sin ese límite cuando el proyecto cumple los criterios OSS.
 
 La página de precios de Travis CI muestra, además de los importes mensuales, equivalentes anuales de USD 13,75/mes para el plan por uso y USD 72+/mes para el ilimitado. La documentación oficial dice que los trials gratis están actualmente no disponibles y describe opciones de soporte por tickets y soporte premium. Revisar la página de precios antes de contratar, ya que las tarifas y condiciones pueden cambiar.
 
 ### Requisitos para habilitar Cloud
 
-1. Crear o seleccionar una organización en SonarQube Cloud e importar `GustavoF16/Ova-nequi` desde GitHub.
-2. Confirmar el plan que se aplicará y los criterios de proyecto público/OSS; el nombre del plan y la elegibilidad deben quedar visibles en la cuenta.
-3. Obtener los valores de organización y project key desde el asistente de SonarQube Cloud.
-4. Configurar `SONAR_TOKEN` como GitHub Actions secret o completar el flujo secretless; nunca mostrar el valor del token.
-5. Usar historial Git completo para análisis de ramas/PR y generar `coverage/app/lcov.info` antes del scanner.
-6. Ejecutar contra `main` o un PR dirigido a `main`, abrir el resultado en SonarQube Cloud y guardar el run y el Quality Gate.
-7. Mantener el análisis local en Jenkins y validar de forma independiente que continúa usando `http://localhost:9000`.
+1. Crear o seleccionar una organización en SonarQube Cloud e importar `GustavoF16/Ova-nequi` desde GitHub bajo el plan Free.
+2. Elegir **With GitHub Actions** como método de análisis y obtener la organización y project key del asistente.
+3. En **Settings → Secrets and variables → Actions**, crear el secreto `SONAR_TOKEN` y las variables `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY`.
+4. Fusionar el workflow a `main`; después de una ejecución CI exitosa, el paso SonarQube Cloud analiza `main` con `coverage/app/lcov.info`.
+5. Revisar el resultado y Quality Gate en SonarQube Cloud. Los PR tienen CI antes del merge, pero no un análisis Sonar pre-merge en Free.
+6. Mantener el análisis local en Jenkins y validar de forma independiente que continúa usando `http://localhost:9000`.
 
 ## Promoción de la rama de entrega a `main`
 
@@ -67,8 +69,8 @@ La rama `entrega-integracion-continua` está 62 commits por delante y 0 por detr
 |---|---|---|
 | P0 | Revisar en un PR la diferencia entre `entrega-integracion-continua` y `main` | Diff entendido y CI aprobada antes del merge |
 | P0 | Conservar el workflow de Actions actual | Runs de lint, tests, build, Compose y Docker en verde |
-| P1 | Crear proyecto SonarQube Cloud y seleccionar Free u OSS elegible | Proyecto enlazado a GitHub y límites del plan comprobados |
-| P1 | Añadir análisis Cloud independiente del Sonar local | Run exitoso en `main` y Quality Gate visible en Cloud |
+| P1 | Crear proyecto Cloud Free y configurar secreto/variables del workflow | Proyecto enlazado y configuración de Actions completa |
+| P1 | Ejecutar el análisis Cloud en `main` | Run exitoso y Quality Gate visible; PR pre-merge continúa validado por CI |
 | P1 | Confirmar desde Jenkins la ejecución del scanner local | Log de scanner y análisis correspondiente visibles en `localhost:9000` |
 | P2 | Hacer portables Jenkins y su construcción Docker | Agente limpio sin rutas absolutas de una cuenta local |
 | P2 | Revisar el Quality Gate informativo | Decidir bloqueo solo después de acordar una línea base alcanzable |

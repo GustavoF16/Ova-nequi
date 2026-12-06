@@ -80,7 +80,7 @@ The application selects LocalStorage for web and SQLite for native functional da
 
 - Uses standalone Angular components, lazy-loaded routes, and an authentication guard for protected screens.
 - Centralizes local persistence and synchronization behavior in `StorageService`, with platform-specific backends.
-- Separates the local Jenkins/SonarQube workflow from GitHub Actions; SonarQube Cloud is a proposed additional analysis, not a currently verified integration.
+- Separates the local Jenkins/SonarQube workflow from GitHub Actions; the SonarQube Cloud Free scan is configured for pushes to `main`, but awaits repository variables, a token, and a successful run.
 
 ## Component Relationships
 

@@ -514,16 +514,22 @@ en producción.
 El proyecto utiliza dos flujos independientes:
 
 - **GitHub Actions:** pipeline alojado que valida lint, pruebas con cobertura,
-  build Angular, Compose, build Docker y smoke test de `/login`. Los runs
-  47579271233, 47580627707 y 47581742602 finalizaron correctamente.
+  análisis SonarQube Cloud en `main`, build Angular, Compose, build Docker y
+  smoke test de `/login`. El análisis Cloud está configurado, pero requiere
+  variables/secreto de GitHub y una primera ejecución para verificarse.
+  Los runs 47579271233, 47580627707 y 47581742602 finalizaron correctamente
+  antes de añadir el paso Cloud.
 - **Jenkins + SonarQube Community local:** el `Jenkinsfile` conserva el scanner
   apuntando a `http://localhost:9000`. Las capturas compartidas muestran un
   análisis local con Quality Gate Passed, cobertura de 33,6 % y hallazgos
   abiertos. Las capturas no demuestran por sí mismas que el análisis se haya
   iniciado desde Jenkins.
-- **SonarQube Cloud:** opción adicional pendiente de cuenta/proyecto y
-  autenticación. Su configuración debe ser independiente; no se debe reemplazar
-  `sonar.host.url` de [sonar-project.properties](../sonar-project.properties).
+- **SonarQube Cloud Free:** el workflow analiza `main` después de que el CI
+  genera cobertura. Requiere importar el proyecto y configurar `SONAR_TOKEN`,
+  `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY` en GitHub. Free no publica el
+  Quality Gate Sonar de un PR antes de fusionarlo. La configuración Cloud usa
+  argumentos propios y no reemplaza `sonar.host.url` de
+  [sonar-project.properties](../sonar-project.properties).
 
 La arquitectura funcional de dos capas (aplicación y relaciones entre
 componentes) está en
@@ -550,9 +556,10 @@ La arquitectura de OVA Nequi se basa en:
 
 La solución cuenta con CI configurada en Jenkins y GitHub Actions, además de
 sincronización de encuestas, simulaciones y certificados mediante Supabase
-REST. El `Jenkinsfile` contiene un stage SonarQube local, pero debe confirmarse
-con un build reciente. Las capturas de SonarQube prueban un análisis local
-aprobado, no una integración activa con SonarQube Cloud.
+REST. el `Jenkinsfile` contiene un stage SonarQube local, pero debe confirmarse
+con un build reciente. Las capturas prueban un análisis local aprobado. El
+workflow Cloud está configurado, pero todavía no hay una ejecución Cloud
+verificada.
 
 Permanecen pendientes la autenticación y autorización remotas, la verificación
 del polling SCM/webhooks, las pruebas E2E y CD (publicar la imagen en un
