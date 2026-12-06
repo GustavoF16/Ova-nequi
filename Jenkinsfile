@@ -72,6 +72,37 @@ pipeline {
                 archiveArtifacts artifacts: 'coverage/**/*', fingerprint: true
             }
         }
+
+        stage('Wait for GitHub Actions') {
+            when {
+                expression {
+                    def branch = env.BRANCH_NAME ?: env.GIT_BRANCH ?: ''
+                    return branch == 'main' ||
+                        branch == 'origin/main' ||
+                        branch == 'refs/heads/main' ||
+                        branch == 'refs/remotes/origin/main'
+                }
+            }
+            steps {
+                bat 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\wait-for-github-actions.ps1 -CommitSha "%GIT_COMMIT%" -Branch "main"'
+            }
+        }
+
+        stage('Deploy') {
+            when {
+                expression {
+                    def branch = env.BRANCH_NAME ?: env.GIT_BRANCH ?: ''
+                    return branch == 'main' ||
+                        branch == 'origin/main' ||
+                        branch == 'refs/heads/main' ||
+                        branch == 'refs/remotes/origin/main'
+                }
+            }
+            steps {
+                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker-compose.exe" up -d --no-build --force-recreate ova-nequi'
+                bat 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\verify-local-deployment.ps1'
+            }
+        }
     }
 
     post {

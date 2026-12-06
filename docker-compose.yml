@@ -1,5 +1,6 @@
 services:
   ova-nequi:
+    image: ova-nequi:latest
     build: .
     container_name: ova-nequi-app
     ports:
