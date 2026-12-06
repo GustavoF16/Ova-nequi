@@ -178,9 +178,10 @@ Actualmente utiliza:
 Supabase REST configurado mediante `environment.apiUrl`
 ```
 
-La configuración vigente apunta a `https://TU_PROYECTO.supabase.co/rest/v1`,
-con `remoteSyncEnabled: true`. La operación local/offline sigue disponible
-cuando el servidor no responde.
+La URL del endpoint y las credenciales cliente se suministran mediante el
+archivo de entorno de la aplicación; no se reproducen aquí. La sincronización
+remota está habilitada y la operación local/offline mantiene los datos
+pendientes cuando no hay conexión.
 
 ---
 
@@ -504,6 +505,36 @@ en producción.
 
 ---
 
+---
+
+# Arquitectura de integración continua
+
+![Arquitectura CI/CD y coexistencia de SonarQube local y Cloud](./evidencias/ci-cd-architecture.png)
+
+El proyecto utiliza dos flujos independientes:
+
+- **GitHub Actions:** pipeline alojado que valida lint, pruebas con cobertura,
+  build Angular, Compose, build Docker y smoke test de `/login`. Los runs
+  47579271233, 47580627707 y 47581742602 finalizaron correctamente.
+- **Jenkins + SonarQube Community local:** el `Jenkinsfile` conserva el scanner
+  apuntando a `http://localhost:9000`. Las capturas compartidas muestran un
+  análisis local con Quality Gate Passed, cobertura de 33,6 % y hallazgos
+  abiertos. Las capturas no demuestran por sí mismas que el análisis se haya
+  iniciado desde Jenkins.
+- **SonarQube Cloud:** opción adicional pendiente de cuenta/proyecto y
+  autenticación. Su configuración debe ser independiente; no se debe reemplazar
+  `sonar.host.url` de [sonar-project.properties](../sonar-project.properties).
+
+La arquitectura funcional de dos capas (aplicación y relaciones entre
+componentes) está en
+[architecture-diagram.md](../.github/modernize/assessment/engines/facts/architecture-diagram.md).
+La estrategia y los pasos de habilitación de Cloud están en
+[24-ci-cd-strategy.md](./24-ci-cd-strategy.md).
+
+La rama `entrega-integracion-continua` está 62 commits por delante de
+`origin/main` y el diff abarca 173 archivos; se recomienda revisar un pull
+request antes de integrarla. La fusión no se ha ejecutado.
+
 # Conclusiones
 
 La arquitectura de OVA Nequi se basa en:
@@ -517,10 +548,11 @@ La arquitectura de OVA Nequi se basa en:
 - Despliegue Docker.
 - Compatibilidad Android.
 
-La solución cuenta con CI configurada en Jenkins, análisis SonarQube integrado
-en el `Jenkinsfile` y sincronización de encuestas, simulaciones y certificados
-mediante Supabase REST. La ejecución revisada de Jenkins confirmó los pasos
-anteriores al análisis SonarQube; falta confirmar el scanner en un build nuevo.
+La solución cuenta con CI configurada en Jenkins y GitHub Actions, además de
+sincronización de encuestas, simulaciones y certificados mediante Supabase
+REST. El `Jenkinsfile` contiene un stage SonarQube local, pero debe confirmarse
+con un build reciente. Las capturas de SonarQube prueban un análisis local
+aprobado, no una integración activa con SonarQube Cloud.
 
 Permanecen pendientes la autenticación y autorización remotas, la verificación
 del polling SCM/webhooks, las pruebas E2E y CD (publicar la imagen en un

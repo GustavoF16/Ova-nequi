@@ -1,326 +1,280 @@
-# 27 - Informe de integración de CI y entrega académica
+# 27 - Entrega final: Integración continua y calidad de software
+
+**Proyecto:** OVA Nequi
+
+**Modalidad:** Individual
+
+**Rama de entrega:** `entrega-integracion-continua`
+**Estado documental:** revisión del 5 de diciembre de 2026
+
+> Este informe distingue resultados ejecutados de configuraciones y trabajo pendiente. La integración con SonarQube Cloud y la promoción a `main` aún no se han completado.
 
 ## Resumen ejecutivo
 
-La consigna solicita integrar la plataforma OVA Nequi con contenedores,
-Jenkins, Travis CI y Codeship, y consolidar en un documento el historial de
-cambios, las sugerencias para solucionar problemas, las responsabilidades y
-la opinión personal. El estudiante aclara que trabaja de forma individual;
-por tanto, este informe adapta esos apartados a un único responsable y una
-opinión personal.
+OVA Nequi cuenta con un flujo de integración continua ejecutado en GitHub Actions que valida lint, pruebas unitarias, compilación Angular, configuración Docker Compose y un smoke test del contenedor. Los runs [47579271233](https://github.com/GustavoF16/Ova-nequi/actions/runs/47579271233), [47580627707](https://github.com/GustavoF16/Ova-nequi/actions/runs/47580627707) y [47581742602](https://github.com/GustavoF16/Ova-nequi/actions/runs/47581742602) terminaron exitosamente.
 
-La revisión del repositorio y de los documentos suministrados confirma una base
-real de integración continua con Jenkins y Docker. La ejecución Jenkins #8
-registrada en la documentación completó lint, 17/17 pruebas, cobertura,
-compilación Angular y construcción de la imagen Docker. El análisis SonarQube
-se añadió después y aún requiere una ejecución que lo confirme. El polling SCM
-está configurado, pero falta demostrar un disparo automático. No se encontró
-configuración de Travis CI ni de CodeShip. GitHub Actions se añadió después y
-sus ejecuciones alojadas 47579271233 y 47580627707 terminaron correctamente.
+Jenkins se conserva como pipeline local de Windows, con análisis SonarQube Community en `http://localhost:9000`. Las capturas compartidas muestran un análisis local cuyo Quality Gate aparece como **Passed**; también muestran deuda técnica que debe priorizarse. El estado Passed indica que se cumplieron las condiciones configuradas para ese análisis, no que el código esté libre de hallazgos.
 
-La limitación principal es que CloudBees anunció el fin de vida de CodeShip en
-enero de 2026 y ya no ofrece soporte para ese producto. En cambio, Travis CI
-sigue activo y ofrece soporte, pero sus planes actuales son de pago: la página
-oficial publica un plan por uso de USD 15/mes y uno ilimitado desde USD 78/mes.
-La documentación indica que el trial gratuito no está disponible actualmente;
-los créditos OSS para repositorios públicos se solicitan y no son una
-asignación garantizada. Por eso, no es correcto afirmar que Travis carece de
-soporte ni basar la entrega en un trial gratuito.
+SonarQube Cloud tiene plan Free y puede convivir con la instancia local, pero no está enlazado ni ejecutado en este repositorio. Antes de afirmarlo como resultado, faltan crear/importar el proyecto, elegir el plan, configurar la autenticación segura y completar un workflow exitoso. Se recomienda usar un pull request para evaluar la promoción de la rama de entrega a `main`: la diferencia actual abarca 62 commits y 173 archivos.
 
-La decisión justificada es sustituir CodeShip por GitHub Actions: el código ya
-está en GitHub, el workflow de validación fue creado y los runners estándar son
-gratuitos para repositorios públicos. Jenkins se conserva como CI existente.
-Travis no se ha integrado; solo se consideraría si se confirman créditos OSS
-sin costo. La primera ejecución alojada de GitHub Actions terminó correctamente
-(run [47579271233](https://github.com/GustavoF16/Ova-nequi/actions/runs/47579271233));
-también pasó en la rama `entrega-integracion-continua`
-(run [47580627707](https://github.com/GustavoF16/Ova-nequi/actions/runs/47580627707)).
+## 1. Objetivo y alcance
 
-**Conclusión:** no se debe declarar que las cuatro tecnologías están
-implementadas. El estado demostrable es Jenkins + Docker configurados, con
-partes pendientes de verificación; GitHub Actions está configurado y su primera
-ejecución alojada fue exitosa; el workflow también pasó en la nueva rama de
-entrega. Travis no está integrado y CodeShip está fuera de servicio. El plan
-separa tareas, evidencia y condiciones de costo.
+Consolidar la arquitectura de CI, los resultados demostrables, las decisiones sobre Jenkins, GitHub Actions, SonarQube local/Cloud, Travis CI y CodeShip, así como la guía para obtener capturas y completar la entrega académica.
 
-## 1. Alcance y fuentes revisadas
+Incluye:
 
-Se contrastaron:
+- Jenkins y Docker existentes como antecedentes y herramientas locales.
+- GitHub Actions como CI alojada y alternativa funcional a CodeShip.
+- Evidencia local de SonarQube Community y plan para coexistir con SonarQube Cloud.
+- Registro de cambios, solución de problemas, responsabilidad individual, reflexión y guion de sustentación.
 
-- Documento de la consigna: `SEGUNDO BLOQUE-PROYECTO - VIRTUAL_INTEGRACIÓN CONTINUA-[GRUPO B03].docx`.
-- Guía de clase: `Integración de travis CI con github..docx`.
-- Entrega anterior Jenkins: `Plantilla_Entrega2_Jenkins_OVA_Nequi_version Final.docx` y su PDF, como referencia de presentación.
-- Estado del repositorio: `Jenkinsfile`, `Dockerfile`, `docker-compose.yml`, `package.json` y documentos `docs/15`, `docs/17`, `docs/19`, `docs/24` y `docs/26`.
-- Documentación oficial actual de Travis CI y anuncio oficial de fin de vida de CloudBees CodeShip, enlazados en Referencias.
+No incluye una ejecución real de Travis CI, una ejecución Cloud, el merge a `main`, la publicación de imágenes ni un despliegue a producción.
 
-La transcripción de clase concreta la entrega: revisar las características de
-Travis y CodeShip y qué aportan al proyecto; consolidar cambios, sugerencias,
-responsabilidades y opiniones; y entregar un video de sustentación.
-El docente indicó que se pueden unir segmentos grabados por separado y que el
-video debe permitir verificar la participación. La duración sugerida en la
-conversación fue de aproximadamente 5 a 10 minutos. Como la entrega es
-individual, el estudiante puede presentar un solo video sin editar segmentos
-de otras personas.
+## 2. Estado verificado de la entrega
 
-La guía de Travis es un tutorial introductorio con un ejemplo Python (`hola.py`)
-y creación de `.travis.yml`. Sirve para comprender la conexión con GitHub, pero
-el ejemplo no es evidencia de integración de OVA Nequi y debe adaptarse a
-Angular, npm, las pruebas existentes y Docker.
-
-## 2. Requisito y evidencia
-
-| Requisito de entrega | Evidencia actual | Estado |
+| Requisito | Estado | Evidencia o brecha |
 |---|---|---|
-| Plataforma contenedorizada | `Dockerfile` multi-stage y `docker-compose.yml`; documentación registra build Docker y Compose | Implementado; la evidencia de CI corresponde a Jenkins #8 |
-| Jenkins | `Jenkinsfile` con checkout, polling SCM, Node, lint, pruebas/cobertura, SonarQube, build web, validación Compose, build Docker y archivo de artefactos | Configurado; el scanner y polling requieren confirmación en una ejecución posterior |
-| Travis CI | No se encontró `.travis.yml` ni evidencia de build Travis en el repositorio | Pendiente |
-| CodeShip | No se encontró configuración ni evidencia; servicio con fin de vida anunciado en enero de 2026 | No viable como servicio activo |
-| GitHub Actions | `.github/workflows/ci.yml` ejecuta lint, pruebas/cobertura, build Angular, validación Compose, build Docker y smoke test HTTP | Configurado y exitoso: runs 47579271233 y 47580627707 |
-| Historial de cambios y diagnóstico | `docs/19-change-history.md`, `docs/17-known-issues-and-tech-debt.md` y línea base `docs/26-current-state-baseline.md` | Existe información; consolidarla y distinguir hechos vigentes de hallazgos históricos |
-| Responsabilidades y opinión personal | El estudiante confirma que realiza la entrega sin grupo | Registrar una sola persona y completar su aporte/opinión en primera persona |
-| Sustentación | La transcripción solicita un único video con participación verificable y enlace accesible | Pendiente de grabación y revisión del acceso |
+| Aplicación contenedorizada | Validado en CI | GitHub Actions valida Compose, construye la imagen y consulta `/login` en el contenedor |
+| Jenkins | Configurado; ejecución reciente por confirmar | `Jenkinsfile` contiene lint, pruebas, análisis SonarQube, build Angular, Compose y Docker; Docker usa rutas absolutas locales |
+| GitHub Actions | Validado | Workflow CI y runs alojados exitosos 47579271233, 47580627707 y 47581742602 |
+| SonarQube Community local | Análisis visible y Quality Gate Passed en capturas | Resumen local muestra cobertura 33,6 %, duplicación 0,5 % y hallazgos; las capturas no identifican por sí solas Jenkins como origen del análisis |
+| SonarQube Cloud | Pendiente | No hay organización/proyecto Cloud configurados ni run Cloud verificado |
+| CodeShip | No integrado; fin de vida anunciado | CloudBees anunció su EOL desde enero de 2026 |
+| Travis CI | No integrado | Servicio activo; precios públicos desde USD 15/mes por uso y USD 78+/mes ilimitado. Créditos OSS sujetos a solicitud; el trial gratuito aparece como no disponible |
+| Promoción a `main` | Pendiente de PR y revisión | La rama de entrega está 62 commits adelante y 0 atrás; 173 archivos, +36.616/-512 líneas |
+| Historial, diagnóstico y responsabilidades | Consolidado en este informe | Los cambios del usuario son individuales; no se atribuyen tareas a un grupo inexistente |
+| Video de sustentación | Pendiente | Grabar, verificar duración y probar el acceso del evaluador |
 
-### Hechos relevantes del pipeline existente
+### Resultados de GitHub Actions
 
-- El `Jenkinsfile` está adaptado a un agente Windows y configura `pollSCM` cada
-  cinco minutos. La documentación aclara que aún no se ha verificado el
-  disparo automático posterior.
-- La ejecución Jenkins #8 documentada confirmó 17/17 pruebas y 44,85 % de
-  cobertura de statements, además de lint, build Angular y build Docker. Es una
-  evidencia histórica; no se volvió a ejecutar en esta revisión.
-- El scanner SonarQube está configurado con la herramienta `SonarScanner` y el
-  servidor `SonarQube`, pero la documentación registra que una ejecución
-  anterior falló antes de iniciar el scanner. Se necesita un build nuevo para
-  confirmar el análisis. El Quality Gate se describe como informativo.
-- El Jenkinsfile usa rutas absolutas locales de Docker Desktop. Esto limita la
-  portabilidad del agente y debe corregirse antes de presentar la pipeline
-  como reproducible en otro equipo.
-- Se añadió `.github/workflows/ci.yml`; las ejecuciones remotas 47579271233 y
-  47580627707 terminaron correctamente. No se encontró `.travis.yml` ni
-  configuración de CodeShip. No hay publicación de imagen en un registry ni
-  despliegue automatizado.
-- Validación local asociada: `npm run lint` y `npm run build
-  -- --configuration=production` terminaron correctamente. Las pruebas
-  finalizaron con código 1 porque ChromeHeadless no pudo iniciarse y no hay
-  Chrome instalado en el entorno local. El acceso al daemon Docker fue
-  denegado por el sandbox, así que no se pudo validar localmente Compose,
-  construir la imagen ni ejecutar el smoke test. El runner alojado sí validó
-  Compose, construyó la imagen y completó el smoke test HTTP.
-- Existe `package-lock.json`; para una instalación reproducible, la propuesta
-  debe preferir `npm ci` frente a `npm install`, después de confirmar que
-  funciona con la versión de Node configurada en cada agente.
+El workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) ejecuta:
 
-## 3. Justificación de la selección y cambio de herramientas
+1. `npm ci` con Node.js 24.
+2. `npm run lint`.
+3. Pruebas con ChromeHeadless y cobertura.
+4. Build Angular de producción.
+5. `docker compose config --quiet`.
+6. Build de Docker y smoke test HTTP contra `/login`.
 
-| Herramienta | Situación verificada en fuentes oficiales | Decisión para OVA Nequi |
+Los runs señalados están registrados como exitosos. La ejecución demuestra el pipeline configurado y la disponibilidad del contenedor en el runner; no demuestra publicación en registry, despliegue productivo, análisis de SonarCloud ni calidad libre de deuda.
+
+### Evidencia entregada de SonarQube local
+
+Las imágenes originales compartidas se conservan en [`docs/evidencias/sonarqube/`](./evidencias/sonarqube/):
+
+| Captura | Evidencia visible | Interpretación |
 |---|---|---|
-| CodeShip | CloudBees declara que el producto llegó a fin de vida y dejó de recibir soporte desde enero de 2026. | No iniciar una integración nueva ni afirmar que se ejecutó. Sustituir su función CI alojada por GitHub Actions y registrar esta razón en la entrega. |
-| Travis CI | Servicio vigente y con soporte. La página de precios publica planes pagos; el trial no está disponible según el aviso de su documentación. Se pueden solicitar créditos OSS para repositorios públicos, sin garantía de asignación. | No afirmar que está descontinuado o sin soporte. Usarlo solo si la cuenta obtiene créditos OSS gratuitos suficientes; de lo contrario, evitar costos y usar GitHub Actions para la CI alojada. |
-| GitHub Actions | Integrado con GitHub. Los runners estándar alojados son gratuitos para repositorios públicos; en privados aplican cuota y condiciones del plan. | Reemplazo práctico de CodeShip por ciclo de vida vigente, integración nativa y costo cero en runner estándar si el repositorio es público. |
-| Jenkins | Ya existe `Jenkinsfile` y evidencia histórica de CI con Docker. | Conservarlo como pipeline local existente y evitar duplicar despliegue o publicación. |
+| [01 - Overview](./evidencias/sonarqube/01-project-overview.png) | Quality Gate Passed, 27 issues, 0,5 % duplicación y 33,6 % cobertura | Resultado global del análisis local |
+| [02 - Security](./evidencias/sonarqube/02-security-snapshot.png) | 1 security issue, severidad Media | Hay un hallazgo abierto que requiere evaluación |
+| [03 - Reliability](./evidencias/sonarqube/03-reliability-snapshot.png) | 26 reliability issues; se muestran niveles High y Medium | Priorizar los hallazgos de mayor severidad |
+| [04 - Maintainability](./evidencias/sonarqube/04-maintainability-snapshot.png) | 10 maintainability issues | El grado A del resumen no elimina los issues abiertos |
+| [05 - Quality Gate](./evidencias/sonarqube/05-quality-gate-summary.png) | Passed; Security C, Reliability D, Maintainability A, Coverage 33,6 % | El gate pasa según su configuración actual; cobertura y confiabilidad siguen siendo áreas de mejora |
+| [06 - Issues](./evidencias/sonarqube/06-open-issues.png) | Lista de issues priorizada y rutas del código | Permite seleccionar trabajo técnico concreto |
 
-Esta decisión no afirma equivalencia de producto: reemplaza el objetivo
-funcional de ejecutar CI alojada y Docker mediante una plataforma mantenida.
-El informe documenta explícitamente que CodeShip no se pudo integrar por su
-fin de vida. El estudiante confirmó que el repositorio es público, condición
-para el uso gratuito de runners estándar. Si su visibilidad cambia, revisar
-antes los límites y el consumo del plan.
+### Capturas entregadas
 
-Esta es la justificación del cambio de herramienta para la entrega: CodeShip
-está retirado y sin soporte; Travis sigue activo y soportado, pero sus planes
-normales son pagos; GitHub Actions permite cumplir la función alojada sin
-costo de runner estándar cuando el repositorio es público.
+![SonarQube local - Overview del proyecto](./evidencias/sonarqube/01-project-overview.png)
 
-```text
-GitHub (commit / pull request)
-  ├─ Jenkins (agente Windows existente; pipeline CI)
-  ├─ GitHub Actions (CI alojada y reemplazo funcional de CodeShip)
-  └─ Resultados de las verificaciones publicados en el commit/PR
+![SonarQube local - resumen de seguridad](./evidencias/sonarqube/02-security-snapshot.png)
 
-Jenkins y GitHub Actions deben ejecutar validaciones equivalentes:
-instalación reproducible → lint → pruebas + cobertura → build Angular
-→ validación Compose → build de imagen Docker
+![SonarQube local - resumen de confiabilidad](./evidencias/sonarqube/03-reliability-snapshot.png)
+
+![SonarQube local - resumen de mantenibilidad](./evidencias/sonarqube/04-maintainability-snapshot.png)
+
+![SonarQube local - Quality Gate y métricas globales](./evidencias/sonarqube/05-quality-gate-summary.png)
+
+![SonarQube local - listado de issues abiertos](./evidencias/sonarqube/06-open-issues.png)
+
+Los conteos por categoría pueden solaparse y no deben sumarse como si fueran grupos excluyentes. No se cambia la aplicación solo para fabricar un resultado verde: el CI ya pasa y SonarQube local reporta un gate aprobado. La mejora recomendada es elevar la cobertura y atender primero los hallazgos High y el issue de seguridad, registrando cada cambio con sus pruebas.
+
+## 3. Arquitectura de integración continua
+
+![Arquitectura de CI/CD con estados validado y pendiente](./evidencias/ci-cd-architecture.png)
+
+<!-- mermaid-checked: no \n, no em-dash/en-dash, no {} in labels, subgraphs are id["label"], arrows are -->|"label"|, all subgraphs closed by end, ids unique -->
+```mermaid
+flowchart LR
+    subgraph Source["Repositorio y ramas"]
+        Branch["entrega-integracion-continua"]
+        Main["main"]
+    end
+    subgraph Hosted["CI alojada"]
+        Actions["GitHub Actions validado"]
+        Cloud["SonarQube Cloud pendiente"]
+    end
+    subgraph Local["CI local"]
+        Jenkins["Jenkins Windows"]
+        SonarLocal["SonarQube Community local"]
+        Gate["Quality Gate informativo"]
+    end
+
+    Branch -->|"push o pull request"| Actions
+    Main -->|"validacion posterior al merge"| Actions
+    Branch -->|"checkout en agente"| Jenkins
+    Jenkins -->|"analisis local"| SonarLocal
+    Jenkins -->|"no bloquea el build"| Gate
+    Actions -.->|"pendiente de cuenta y secreto"| Cloud
 ```
 
-Jenkins y GitHub Actions no deben mantener listas divergentes de pasos ni
-producir publicaciones duplicadas. Jenkins puede continuar como pipeline de
-referencia del proyecto y GitHub Actions ejecutar la CI alojada vinculada con
-GitHub. La construcción de la imagen valida el contenedor; no equivale a publicar la imagen
-ni a desplegar la aplicación. Registry y CD quedan fuera del alcance hasta que
-el estudiante elija destino y gestione credenciales.
+La arquitectura funcional de la aplicación se documenta con dos diagramas en [`architecture-diagram.md`](../.github/modernize/assessment/engines/facts/architecture-diagram.md). La arquitectura detallada del pipeline y el estado de cada plataforma se describen en la [estrategia CI/CD](./24-ci-cd-strategy.md).
 
-**Verificación de costos de Travis (5 de diciembre de 2026):** la página oficial publica USD 15/mes para
-el plan usage-based con 35.000 créditos Linux mensuales, y USD 78+/mes para el
-plan ilimitado. La documentación de facturación dice que el trial gratuito
-actualmente no está disponible, aunque en el mismo apartado conserva los
-términos de un trial de 10.000 créditos válido por 14 días. Por esa
-inconsistencia, no se debe contar con un trial. Los créditos OSS para proyectos
-públicos se solicitan al soporte; no son gratuitos automáticos ni garantizados.
-La misma página oficial ofrece soporte mediante ticket/soporte premium: Travis
-sí tiene soporte activo a la fecha de consulta.
+![Arquitectura de la aplicación OVA Nequi](./evidencias/application-architecture.png)
 
-## 4. Plan de acción
+## 4. Decisión sobre herramientas y costo
 
-| Fase | Acción | Evidencia para aceptar la fase |
+| Herramienta | Hecho verificado | Decisión |
 |---|---|---|
-| 0. Justificación del cambio | Incluir este capítulo con fuentes oficiales: CodeShip está fuera de soporte; Travis es activo pero de pago, y GitHub Actions cubre la CI alojada con runners públicos gratuitos. | Decisión escrita y respaldada por los enlaces oficiales de la sección Referencias |
-| 1. Línea base | Conservar el build Jenkins #8 como antecedente. Ejecutar nuevamente el pipeline actual y guardar número de build, rama/commit, duración, resultado por etapa y reportes. | Build reciente con logs o capturas; no reutilizar el resultado #8 como prueba del scanner nuevo |
-| 2. Reproducibilidad Jenkins | Reemplazar rutas absolutas locales por comandos disponibles en `PATH` o herramientas administradas por Jenkins. Alinear Node con el proyecto y usar instalación desde lockfile (`npm ci`) si pasa la validación. | Jenkins ejecuta desde checkout limpio sin depender de rutas del equipo; versiones visibles en logs |
-| 3. Verificación de Jenkins | Confirmar polling SCM con un commit de prueba. Verificar por separado SonarQube y registrar si el Quality Gate es informativo o bloqueante. | Build disparado por cambio y análisis visible con la rama/commit correcto |
-| 4. Selección de CI alojada | Ejecutar GitHub Actions en el repositorio público. Travis permanece opcional y no se integra sin confirmar créditos OSS gratuitos. | Enlace y logs del run alojado; si se solicita Travis, registrar la asignación de créditos |
-| 5. Sustitución de CodeShip | Ejecutar `.github/workflows/ci.yml` en GitHub Actions y guardar la evidencia. Documentar que sustituye la función porque CodeShip está fuera de soporte. | Runs exitosos 47579271233 y 47580627707, logs y capítulo de justificación |
-| 6. Informe y sustentación | Completar la responsabilidad y opinión personal del único estudiante. Grabar un video individual y comprobar permisos del enlace. | Documento final coherente, evidencia legible y video reproducible para el evaluador |
+| GitHub Actions | Runner estándar hospedado gratuito para repositorios públicos bajo las condiciones de GitHub | Mantenerlo como CI alojada y sustituto funcional de CodeShip |
+| Jenkins | Ya está configurado en Windows y contiene stages para pruebas, SonarQube y Docker | Conservarlo; hacer sus rutas portables y confirmar una ejecución completa |
+| SonarQube Community local | Está configurado en `localhost:9000`; se compartieron capturas con Quality Gate Passed | Mantenerlo; no cambiar `sonar.host.url` local |
+| SonarQube Cloud Free | La documentación oficial indica análisis ilimitado de proyectos públicos; solo rama principal y PR que apunten a ella | Viable para el repositorio público; crear/importar proyecto y confirmar límites en cuenta |
+| SonarQube Cloud OSS | Plan gratuito con análisis de ramas/PR ilimitado para organizaciones de código abierto elegibles | Considerarlo solo tras confirmar elegibilidad; la visibilidad pública no basta por sí sola |
+| Travis CI | Sigue activo y ofrece soporte. Las tarifas publicadas incluyen planes pagos; créditos OSS requieren solicitud/confirmación | No integrar mientras no se confirme un costo cero |
+| CodeShip | CloudBees anunció fin de vida en enero de 2026 | No iniciar integración nueva; explicar reemplazo por GitHub Actions |
 
-### Criterios de validación técnica
+Al consultar las páginas oficiales el 5 de diciembre de 2026, Travis CI también mostraba equivalentes anuales de USD 13,75/mes por uso y USD 72+/mes ilimitado. Su página de precios contempla soporte por tickets y soporte premium; esto no equivale a afirmar soporte gratuito ilimitado. GitHub Actions sustituye la función de CI alojada con runner estándar gratuito para este repositorio público, sujeto a las condiciones de GitHub.
 
-Para Jenkins, Travis y GitHub Actions, registrar en cada ejecución:
+**Recomendación:** usar GitHub Actions + Jenkins local + SonarQube Community local, y añadir SonarQube Cloud Free en un job independiente después de crear la cuenta/proyecto. No migrar ni reemplazar el análisis local. No afirmar que Cloud está activo hasta que se vea el primer run exitoso.
 
-1. Repositorio, rama, hash del commit, fecha y URL del build.
-2. Versión de Node/npm y sistema/agente utilizado.
-3. Resultado y código de salida de lint, pruebas, build Angular, validación de
-   Compose y build Docker.
-4. Recuento de pruebas y cobertura, sin convertir un objetivo de cobertura
-   documentado en un resultado ya alcanzado.
-5. Resultado del análisis SonarQube y Quality Gate, si el scanner se ejecuta.
-6. Diferencias entre proveedores y causa de cualquier paso omitido.
-7. Evidencia de que el contenedor se construyó; si se ejecuta, evidencia aparte
-   del smoke test HTTP.
+### Habilitación propuesta de SonarQube Cloud
 
-No añadir secretos, tokens ni claves en YAML, capturas, commits o este informe.
-Si luego se autoriza publicación, guardar credenciales en el gestor de secretos
-del proveedor y limitar permisos.
+1. Entrar a SonarQube Cloud con GitHub y vincular la organización/repo `GustavoF16/Ova-nequi`.
+2. Crear o importar el proyecto y guardar los valores de organización y project key indicados por el asistente.
+3. Confirmar el plan Free. Si se busca el plan OSS, revisar y completar los criterios de elegibilidad de SonarSource.
+4. Configurar autenticación con `SONAR_TOKEN` en **Settings → Secrets and variables → Actions**, o habilitar el método secretless. No compartir ni capturar el valor.
+5. Crear un workflow/job independiente para Cloud. Mantener [`sonar-project.properties`](../sonar-project.properties) para Jenkins local; usar configuración o parámetros separados para organización, project key y endpoint Cloud.
+6. En el análisis Cloud, generar primero `coverage/app/lcov.info`, desactivar shallow clone (`fetch-depth: 0`) y utilizar las acciones/versiones indicadas por el tutorial actual de SonarQube Cloud.
+7. Ejecutar sobre `main` o PR cuyo destino sea `main` en Free, guardar el enlace al run y comprobar que el proyecto/Quality Gate aparece en Cloud.
+8. Ejecutar Jenkins por separado y comprobar que sigue enviando su análisis a `http://localhost:9000`.
 
-## 5. Registro de cambios y sugerencias de solución
+**No se ha añadido una credencial ni se ha declarado un run Cloud ficticio.** Hasta completar estos pasos, el estado del plan en checklist es “Pendiente”.
 
-Usar esta tabla desde la nueva fase. Las entradas deben corresponder a
-cambios reales y no reconstruirse como si fueran commits verificables cuando
-solo se dispone de una narración.
+## 5. Promoción controlada a `main`
 
-| Fecha | Versión / rama / commit | Cambio o incidencia | Motivo | Validación y evidencia | Responsable | Estado |
-|---|---|---|---|---|---|---|
-| Por completar | Por completar | Jenkins #8: lint, 17/17 pruebas, cobertura 44,85 %, build Angular y Docker | Evidencia histórica registrada en la documentación | Consultar el build #8 original; no prueba el scanner agregado después | Por completar | Histórico |
-| Por completar | Por completar | Scanner SonarQube configurado; requiere ejecución confirmatoria | Error anterior al iniciar scanner por nombre de herramienta | Build posterior y análisis visible en SonarQube | Por completar | Por verificar |
-| 5 de diciembre de 2026 | `6da45fa` | Crear y ejecutar `.github/workflows/ci.yml` para sustituir funcionalmente CodeShip | CodeShip llegó a fin de vida; se conserva una alternativa alojada sin costo en repositorios públicos | Runs exitosos: [47579271233](https://github.com/GustavoF16/Ova-nequi/actions/runs/47579271233) y [47580627707](https://github.com/GustavoF16/Ova-nequi/actions/runs/47580627707) | Estudiante único | Validado |
+La comparación local actual indica:
+
+- Base: `origin/main`.
+- Rama de entrega: `entrega-integracion-continua` en `0a9a813`.
+- Diferencia: 62 commits adelante, 0 atrás.
+- Alcance: 173 archivos, 36.616 inserciones y 512 eliminaciones.
+
+Se recomienda abrir un pull request y revisar el diff completo, porque incluye el estado amplio del proyecto y no exclusivamente cambios de CI. Confirmar que los checks están verdes y que los cambios son esperados antes de fusionar. **No se ha movido ni fusionado la rama a `main` en esta revisión.**
+
+## 6. Registro de cambios y resolución de problemas
+
+| Registro | Cambio o incidencia | Acción / evidencia | Responsable |
+|---|---|---|---|
+| Histórico Jenkins #8 | Lint, 17/17 pruebas, 44,85 % cobertura, build Angular y Docker según documentación previa | Conservar como antecedente; no presentarlo como ejecución reciente ni como validación del scanner añadido después | Estudiante individual |
+| `6da45fa` | Se creó `.github/workflows/ci.yml` y el informe inicial de integración | Ver runs alojados vinculados en este informe | Estudiante individual |
+| `0a9a813` | Se registró la validación exitosa de CI en la rama de entrega | Runs 47580627707 y 47581742602; consultar enlaces de Actions | Estudiante individual |
+| Capturas Sonar locales | Quality Gate Passed con cobertura de 33,6 % y hallazgos abiertos | Revisar seguridad, confiabilidad y mantenibilidad; las capturas no prueban el origen Jenkins | Estudiante individual |
+| Cloud pendiente | No existe todavía análisis Cloud verificado | Crear proyecto, autenticar de forma segura, ejecutar y guardar enlace; no modificar la URL local | Estudiante individual |
+| Documentación de entrega | Se actualizaron estrategia, arquitectura, informe y checklist en esta revisión | Registrar el commit cuando el estudiante decida publicarlos | Estudiante individual |
 
 ### Guía de diagnóstico rápido
 
-| Síntoma | Comprobación | Acción recomendada | Evidencia que guardar |
-|---|---|---|---|
-| Jenkins no arranca automáticamente | Revisar job SCM polling, credenciales, rama monitoreada y log del build | Confirmar el polling con un commit inocuo; configurar webhook HTTPS solo si se dispone de endpoint accesible | Hora del commit y del build disparado |
-| `npm ci` falla | Confirmar que `package-lock.json` coincide con `package.json` y versión Node/npm compatible | Actualizar lockfile mediante el flujo normal de dependencias y volver a ejecutar tests | Error original, versiones y resultado posterior |
-| ChromeHeadless no inicia | Verificar Chrome/Chromium disponible para el agente y configuración de Karma | Instalar o seleccionar browser compatible en el agente; no reportar tests como pasados si el runner no arrancó | Log completo de Karma y versión del navegador |
-| Docker no se encuentra en Jenkins | Revisar `PATH`, permisos del agente y estado del daemon | Evitar rutas absolutas de una cuenta local; configurar Docker en el agente o declarar el requisito del runner | `docker version`, `docker info` y log |
-| `docker compose config` falla | Revisar YAML, variables requeridas y versión del plugin Compose | Corregir configuración y volver a validar antes de build | Salida del comando y diff de la corrección |
-| Build Docker falla o descarga bases limitadas | Revisar logs, conectividad y rate limits del registry base | Confirmar conectividad y autenticación de registry solo mediante secretos protegidos | Error exacto y resultado del reintento |
-| SonarQube no encuentra scanner/servidor | Comparar el nombre del scanner con el campo **Name** de Jenkins Tools y el nombre del servidor | Usar los nombres configurados exactamente y ejecutar de nuevo; verificar que el análisis aparece en SonarQube | Log donde inicia el scanner y URL del análisis |
-| Quality Gate no aparece en Jenkins | Revisar si Jenkins espera el webhook de SonarQube y si se configuró el callback | Mientras no esté integrado, rotular el resultado como informativo; no afirmar que bloquea el pipeline | Estado del webhook/build y resultado en SonarQube |
-| Travis no recibe el commit | Revisar activación del repositorio, permisos de GitHub, YAML y rama permitida | Confirmar integración de la cuenta y volver a ejecutar con commit de prueba; antes revisar que hay créditos disponibles y no se activará un plan pago | URL del build, saldo/créditos y log de inicialización |
-| GitHub Actions supera la cuota | Revisar visibilidad pública/privada del repo y consumo de Actions | Para costo cero, usar runners estándar públicos si el repositorio puede permanecer público; si es privado, comprobar los límites antes de ejecutar repetidamente | Visibilidad, uso mensual y estado del workflow |
-| Evaluador no puede abrir el video | Probar enlace en ventana/sesión sin permisos del propietario | Ajustar acceso de lectura o usar un alojamiento permitido y comprobar el enlace final | URL y prueba de acceso |
+| Síntoma | Revisar | Solución y evidencia |
+|---|---|---|
+| GitHub Actions falla en `npm ci` | `package-lock.json`, versión Node/npm y logs | Ejecutar con lockfile sincronizado; adjuntar versión y log del siguiente run |
+| ChromeHeadless no inicia | Instalación/configuración del browser del runner | Confirmar el browser en el runner; no reportar tests como aprobados si el proceso no arrancó |
+| `docker compose config` falla | Sintaxis YAML, variables y versión de Compose | Corregir configuración y guardar salida del nuevo check |
+| Smoke test no llega a `/login` | Logs del contenedor, puerto 8080→80 y health readiness | Revisar el log del contenedor y repetir el run; guardar la respuesta 2xx |
+| Jenkins no encuentra Docker | `PATH`, daemon, permisos y rutas absolutas del Jenkinsfile | Configurar Docker de forma portable para el agente Windows y mostrar `docker version` |
+| Jenkins no encuentra SonarScanner | Nombre **Name** de la herramienta y configuración del servidor `SonarQube` | Hacer un build y verificar que el log inicia scanner y que aparece el análisis en el Sonar local |
+| Quality Gate Jenkins no bloquea | El stage actual lo declara informativo y no espera webhook | No presentarlo como bloqueo; configurar webhook y espera solo tras decisión explícita |
+| SonarCloud apunta a `localhost` | `sonar-project.properties` local u overrides de scanner | Dar valores Cloud en configuración separada; no cambiar el archivo que usa Jenkins |
+| Cloud devuelve error de autorización | Secreto o método secretless, permisos y nombre del proyecto | Revisar el estado del secreto sin mostrar su contenido; rotarlo si se expuso |
+| No aparecen ramas/PR en plan Free | Rama destino y limitaciones del plan | Free analiza `main` y PR dirigidos a `main`; confirmar elegibilidad OSS si se requieren otras ramas |
+| Evaluador no puede abrir evidencias | Acceso al repo, enlaces de Actions, Sonar y video | Probar cada enlace en ventana sin sesión administrativa y ajustar permisos |
 
-## 6. Responsabilidad individual
+## 7. Guía detallada para capturar evidencias
 
-El estudiante confirma que es el único integrante. No se requiere inventar una
-distribución entre compañeros; registrar una sola persona y describir únicamente
-el trabajo que realizó y puede demostrar.
+### A. Caso exitoso de GitHub Actions
 
-| Integrante único | Responsabilidades de la entrega | Trabajo realizado y archivos/evidencia | Validación presentada |
-|---|---|---|---|
-| [Nombre del estudiante] | Coordinación, Jenkins/CI, contenedores, revisión documental y sustentación, según el trabajo efectivamente realizado | [Completar con tareas reales, commits y evidencias] | [Completar con builds, pruebas y enlaces] |
+1. Abrir la pestaña **Actions** del repositorio y seleccionar el workflow **CI**.
+2. Abrir el run exitoso [47581742602](https://github.com/GustavoF16/Ova-nequi/actions/runs/47581742602) (o el run más reciente que se encuentre en verde).
+3. Capturar una imagen donde se vean el nombre del workflow, estado verde, rama y commit.
+4. Abrir el job `Lint, test, build, and Docker smoke test`; capturar la lista de pasos en verde.
+5. Capturar el log de pruebas/cobertura y el mensaje de smoke test exitoso para `/login`.
+6. No mostrar tokens, valores de secretos ni datos reales de usuarios.
 
-## 7. Opinión personal
+### B. SonarQube Community local
 
-El estudiante debe completar su propia opinión en primera persona. No se
-inventan testimonios. Puede responder brevemente:
+1. Iniciar la instancia local y abrir `http://localhost:9000`.
+2. Seleccionar el proyecto `OVA-Nequi` y abrir **Overview**.
+3. Capturar el Quality Gate y los indicadores de cobertura/duplicación visibles.
+4. Abrir **Analysis → Summary** y capturar la fecha/hora del análisis y la pestaña **Overall Code**.
+5. Abrir **Issues** y capturar el conteo y filtros de severidad. No marcar hallazgos como corregidos sin un cambio y una nueva ejecución.
+6. En la sustentación, aclarar que esta es la instancia local y que la captura no prueba por sí sola que el análisis haya sido disparado por Jenkins.
 
-- ¿Qué aportó CI al proyecto y qué diferencia observó entre Jenkins y Travis?
-- ¿Qué ventaja y limitación encontró en el uso de contenedores?
-- ¿Qué decisión propone para CodeShip, considerando su fin de vida?
-- ¿Qué dificultad concreta encontró y cómo se resolvió?
-- ¿Qué mejoraría en la siguiente entrega?
+### C. Confirmación del análisis por Jenkins
 
-| Estudiante | Opinión personal |
-|---|---|
-| [Nombre] | [Completar en primera persona: aprendizaje, decisión sobre Codeship, dificultad y mejora propuesta] |
+1. Abrir el job Jenkins que ejecuta este `Jenkinsfile` y seleccionar **Build Now** si se requiere una ejecución nueva.
+2. Confirmar sucesivamente `Install`, `Lint`, `Test`, `SonarQube Analysis`, `Build` y etapas Docker.
+3. En **Console Output**, capturar el inicio y resultado del scanner, el commit y el resultado del build.
+4. En SonarQube local, abrir el análisis correspondiente y confirmar que su hora coincide.
+5. Si el scanner falla, conservar la evidencia del fallo y corregirlo; no sustituirla por la captura de otro análisis.
 
-## 8. Guion sugerido para el video
+### D. SonarQube Cloud (solo cuando se habilite)
 
-Preparar un video individual de aproximadamente 5 a 10 minutos, conforme a la
-orientación recogida en la transcripción:
+1. Capturar que la organización y el proyecto Cloud están creados y enlazados con GitHub.
+2. Mostrar el nombre del plan y el proyecto público; no capturar el secreto/token.
+3. Ejecutar el workflow en `main` o en un PR hacia `main`, respetando los límites del plan Free.
+4. Capturar el run verde, el resultado del análisis en Cloud y el Quality Gate.
+5. Verificar por separado que Jenkins continúa mostrando la instancia local `localhost:9000`.
 
-1. **Contexto y consigna:** identificar OVA Nequi y el objetivo de integrar CI.
-2. **Contenedores:** mostrar Dockerfile/Compose y explicar qué se construye.
-3. **Jenkins:** mostrar el pipeline y una ejecución real; señalar qué está
-   confirmado y qué está pendiente.
-4. **Travis:** mostrar la ejecución, solo si se habilita realmente; comparar
-   brevemente la integración con GitHub.
-5. **CodeShip:** explicar con fuente oficial que el servicio llegó a EOL y
-   justificar el reemplazo por GitHub Actions. No fingir una ejecución.
-6. **Cambios, diagnóstico y responsabilidad:** recorrer el historial y explicar
-   el trabajo individual y la opinión personal.
-7. **Cierre:** mencionar resultados, límites y siguientes pasos.
+### E. Pull request de promoción
 
-Al ser una entrega individual, basta con un único video y un único archivo o
-enlace. Probar el acceso del evaluador antes de entregar y evitar mostrar
-secretos, datos personales de prueba o tokens en pantalla.
+1. Comparar `entrega-integracion-continua` con `main` en GitHub.
+2. Revisar la lista completa de commits y el diff de 173 archivos.
+3. Abrir un PR descriptivo hacia `main`; esperar los checks antes de fusionar.
+4. Capturar el resumen del PR, los checks y cualquier decisión de revisión.
+5. No fusionar hasta confirmar el alcance. Una vez fusionado, capturar el commit de merge y el run en `main`.
 
-## 9. Lista de aceptación de la entrega
+### F. Video de sustentación
 
-- [ ] Justificación de reemplazo incluye evidencia oficial de soporte y costos.
-- [ ] Informe diferencia hechos verificados, configuraciones y propuestas.
-- [ ] Build Jenkins reciente adjunto; el build #8 se identifica como histórico.
-- [ ] Se demuestra polling SCM o se declara pendiente con evidencia.
-- [ ] SonarQube se vuelve a ejecutar o queda declarado como pendiente.
-- [ ] No se afirma que Travis esté descontinuado o sin soporte; se documentan sus precios y créditos OSS.
-- [ ] CodeShip se documenta como EOL; no se declara integrado como servicio activo.
-- [x] GitHub Actions sustituye la función CI de CodeShip; se adjuntan los
-  enlaces de las ejecuciones exitosas.
-- [ ] Responsabilidad y opinión personal completadas por el estudiante.
-- [ ] Historial relaciona cambios con commits, pruebas y evidencia.
-- [ ] Video individual, duración conforme a indicación docente
-  y permisos comprobados.
-- [ ] No se exponen secretos y el resultado del contenedor se distingue de
-  publicación/despliegue.
+Grabar aproximadamente 5–10 minutos, como orientación recogida en la transcripción académica. Mostrar repositorio, workflow CI, Jenkins/Sonar local, arquitectura, decisión de CodeShip/Travis y plan Cloud, responsabilidad individual y conclusión. Probar el enlace con una sesión sin permisos administrativos; no mostrar credenciales, correos personales de prueba ni tokens.
 
-## 10. Cierre
+## 8. Responsabilidad individual y reflexión
 
-OVA Nequi ya tiene una base aprovechable para explicar CI con Jenkins y Docker,
-pero la evidencia del repositorio no respalda todavía Travis y no puede
-respaldar una integración activa con CodeShip tras su fin de vida oficial. La
-elección de GitHub Actions se justifica como alternativa mantenida y gratuita
-para runners estándar en repositorios públicos; Travis sigue activo, tiene
-soporte y ofrece créditos OSS que se deben solicitar, mientras que sus planes
-regulares son pagos. La entrega debe mostrar ejecuciones reales y conservar la
-trazabilidad de cada cambio. La responsabilidad y opinión personal deben
-completarse con la experiencia real del estudiante.
+### Responsabilidad
 
-## Referencias
+La entrega es individual. El estudiante responsable consolida el código y la documentación, configura y verifica los pipelines, conserva evidencias, revisa los hallazgos de calidad y realiza la sustentación. No se asignan tareas a integrantes inexistentes.
 
-### Documentación del proyecto
+### Reflexión personal - borrador para revisar
+
+> Como estudiante que desarrolla este proyecto de manera individual, comprobé que la integración continua ayuda a detectar fallos antes de compartir cambios y deja evidencia reproducible. GitHub Actions resulta conveniente para este repositorio público porque ya está integrado con GitHub y su flujo ejecuta pruebas, compilación y validación del contenedor. Jenkins sigue siendo útil para demostrar una pipeline local y conservar SonarQube Community. El análisis aprobado no significa que el proyecto esté libre de deuda: la cobertura de 33,6 % y los hallazgos abiertos muestran trabajo pendiente. Por eso propongo añadir SonarQube Cloud como complemento, después de confirmar el plan y la autenticación, y mejorar la cobertura y los issues prioritarios sin reemplazar el análisis local.
+
+El estudiante debe leer y ajustar este texto a su experiencia antes de entregarlo, especialmente si cambian los resultados o si la cuenta Cloud aún no está configurada.
+
+## 9. Checklist de aceptación
+
+El workbook [28 - Checklist de entrega](./28-entrega-checklist.xlsx) contiene el estado, prioridad, acción y evidencia para cada requisito. Antes de entregar:
+
+- [ ] Revisar el diff amplio en un PR; no asumir que el merge a `main` ya ocurrió.
+- [x] Mostrar una ejecución exitosa de GitHub Actions y smoke test Docker.
+- [x] Incorporar capturas del análisis SonarQube local y explicar sus métricas.
+- [ ] Ejecutar SonarQube Cloud y adjuntar run/Quality Gate antes de afirmar que está integrado.
+- [ ] Confirmar por un build que Jenkins dispara el scanner local.
+- [ ] Completar el video individual y comprobar su acceso.
+- [ ] No publicar tokens, secretos ni credenciales.
+- [ ] Registrar el enlace final al PR, run Cloud y video cuando existan.
+
+## 10. Conclusión
+
+La idea de mantener Jenkins/SonarQube local y añadir SonarQube Cloud es viable sin reemplazar el análisis existente. La rama de entrega ya contiene un CI exitoso en GitHub Actions y evidencia local de SonarQube con Quality Gate Passed, aunque los hallazgos y la cobertura requieren seguimiento. SonarQube Cloud Free es una alternativa razonable para el repositorio público en análisis de `main` y PR hacia `main`; un plan OSS con ramas/PR ilimitados requiere confirmar elegibilidad. El paso más seguro para llevar el estado a la rama principal es revisar un pull request, ejecutar sus checks y fusionar solo tras entender el diff de 173 archivos.
+
+## Referencias del proyecto y fuentes oficiales
 
 - [Estrategia CI/CD](./24-ci-cd-strategy.md)
-- [Línea base técnica](./26-current-state-baseline.md)
+- [Arquitectura de la aplicación y componentes](../.github/modernize/assessment/engines/facts/architecture-diagram.md)
+- [Arquitectura del sistema](./04-system-architecture.md)
 - [Historial de cambios](./19-change-history.md)
-- [Despliegue Docker](./15-docker-deployment.md)
-- [Deuda técnica y problemas conocidos](./17-known-issues-and-tech-debt.md)
-
-### Material académico suministrado
-
-- `Integración de travis CI con github..docx` — guía introductoria con demo
-  Python y conexión GitHub-Travis.
-- `SEGUNDO BLOQUE-PROYECTO - VIRTUAL_INTEGRACIÓN CONTINUA-[GRUPO B03].docx` —
-  consigna y transcripción de clase sobre entregables, responsabilidades,
-  opiniones y video.
-- `Plantilla_Entrega2_Jenkins_OVA_Nequi_version Final.docx` y PDF — referencia
-  de estructura y presentación de la entrega anterior.
-
-### Fuentes oficiales consultadas
-
-- CloudBees, [CodeShip end-of-life announcement](https://docs.cloudbees.com/docs/cloudbees-common/latest/cloudbees-codeship-eol) — informa que CodeShip dejó de recibir soporte desde enero de 2026.
-- GitHub, [Billing and usage](https://docs.github.com/actions/concepts/billing-and-usage) — runners estándar gratuitos en repositorios públicos; en privados aplican las condiciones del plan.
-- GitHub, [GitHub-hosted runners reference](https://docs.github.com/actions/reference/runners/github-hosted-runners) — especificaciones y condiciones de runners alojados.
-- Travis CI, [Pricing](https://www.travis-ci.com/pricing/) — planes y tarifas publicadas.
-- Travis CI, [Billing overview](https://docs.travis-ci.com/user/billing-overview/) — estado del trial, créditos y planes de facturación.
-- Travis CI, [Billing FAQ](https://docs.travis-ci.com/user/billing-faq/) — solicitud de créditos OSS para proyectos públicos.
-- Travis CI, [Build a JavaScript and Node.js project](https://docs.travis-ci.com/user/languages/javascript-with-nodejs/) — configuración de Node.js, npm y `package-lock.json`.
-- Travis CI, [Use Docker in Builds](https://docs.travis-ci.com/user/docker/) — habilitación de Docker para builds y construcción de imágenes.
+- [Línea base técnica](./26-current-state-baseline.md)
+- [Planes de suscripción de SonarQube Cloud](https://docs.sonarsource.com/sonarqube-cloud/administering-sonarcloud/managing-subscription/subscription-plans)
+- [SonarQube Cloud con GitHub Actions](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/ci-based-analysis/github-actions-for-sonarcloud)
+- [Autenticación y parámetros de análisis Cloud](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/analysis-parameters/parameters-not-settable-in-ui)
+- [Facturación de GitHub Actions](https://docs.github.com/actions/concepts/billing-and-usage)
+- [CodeShip end-of-life](https://docs.cloudbees.com/docs/cloudbees-common/latest/cloudbees-codeship-eol)
+- [Travis CI Pricing](https://www.travis-ci.com/pricing/)
+- [Travis CI Billing](https://docs.travis-ci.com/user/billing-overview/)

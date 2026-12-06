@@ -835,9 +835,28 @@ docs/27-ci-platform-integration-report.md
 docs/27-ci-platform-integration-report.docx
 ```
 
-Contrasta la consigna con la evidencia del repositorio, evalúa Travis y el fin
-de vida de CodeShip, y reúne el plan de acción, diagnóstico, registro de
-cambios y plantillas para responsabilidades, opiniones y sustentación.
+Consolida resultados de GitHub Actions y SonarQube local, la coexistencia
+propuesta con SonarQube Cloud, diagnóstico, evidencias, responsabilidad
+individual y guía de sustentación. La integración Cloud y la promoción a
+`main` permanecen pendientes.
+
+### 28 - Checklist de entrega final
+
+```text
+docs/28-entrega-checklist.xlsx
+```
+
+Checklist detallado de requisitos, estado, prioridad, responsables, evidencia
+por capturar y pasos reproducibles para GitHub Actions, Jenkins, SonarQube,
+SonarQube Cloud, pull request y video.
+
+### Evidencias SonarQube local
+
+```text
+docs/evidencias/sonarqube/
+```
+
+Capturas compartidas del Overview, Quality Gate, métricas e issues abiertos.
 
 \---
 
