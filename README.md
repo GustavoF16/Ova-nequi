@@ -473,7 +473,7 @@ npx cap open android
 
 ✅ PWA habilitada en build de producción
 
-✅ Jenkins CI configurada; polling SCM en verificación.
+✅ Jenkins CI configurada; esta rama añade despliegue local de `main` condicionado a GitHub Actions.
 
 ⚠️ SonarQube configurado; análisis pendiente de primera ejecución en Jenkins.
 
@@ -490,14 +490,13 @@ npx cap open android
 ## CI/CD vigente
 
 Jenkins ejecuta lint, pruebas con generación LCOV, análisis SonarQube, build
-Angular, validación de Docker Compose y build Docker. El Quality Gate se
-consulta en SonarQube y no bloquea la pipeline. La imagen se construye de forma
-local; publicación en registry y despliegue siguen pendientes.
-
-El `Jenkinsfile` configura polling SCM cada cinco minutos; se debe confirmar en
-la siguiente ejecución. El webhook de GitHub queda pendiente hasta que Jenkins
-disponga de una URL HTTPS accesible desde GitHub. Jenkins tampoco espera el
-webhook de Quality Gate de SonarQube.
+Angular y Docker. En esta rama temporal, el despliegue local queda limitado a
+`main`: Jenkins espera que GitHub Actions termine exitosamente para el mismo
+commit y luego actualiza Docker Compose y verifica `/login` en el puerto 8080.
+La comprobación consulta la API pública de GitHub desde Jenkins; no requiere
+exponer Jenkins a internet ni guardar un token en el repositorio. La ejecución
+end-to-end en el agente Jenkins aún debe confirmarse. No se publica una imagen
+en un registry y el Quality Gate de SonarQube continúa siendo informativo.
 
 # Autor
 
