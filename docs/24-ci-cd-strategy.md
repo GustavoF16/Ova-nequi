@@ -4,17 +4,17 @@
 
 ## Propósito
 
-Establecer una estrategia reproducible de integración continua para OVA Nequi, conservar la instancia local de Jenkins/SonarQube y documentar la integración de SonarQube Cloud sin sobrescribir la configuración local. La publicación de imágenes y el despliegue continuo no forman parte del pipeline actual.
+Establecer una estrategia reproducible de integración continua para OVA Nequi, conservar la instancia local de Jenkins/SonarQube y documentar la integración de SonarQube Cloud sin sobrescribir la configuración local. Esta rama temporal agrega un despliegue local con Jenkins condicionado al resultado de GitHub Actions para el mismo commit de `main`; no publica imágenes en un registry.
 
 ## Estado vigente de las herramientas
 
 | Componente | Estado | Evidencia y límite |
 |---|---|---|
-| Jenkins | Configurado en agente Windows | `Jenkinsfile` ejecuta instalación, lint, pruebas, análisis SonarQube, build Angular, validación Compose y build Docker. Sus rutas Docker son específicas del equipo. El Quality Gate se informa, pero no bloquea la pipeline. |
+| Jenkins | CI configurada; CD local preparada en esta rama | `Jenkinsfile` ejecuta instalación, lint, pruebas, análisis SonarQube, build Angular, validación Compose y build Docker. En `main`, espera el éxito de GitHub Actions para el mismo SHA y despliega con Docker Compose. Sus rutas Docker son específicas del equipo; el Quality Gate local sigue siendo informativo. La ejecución end-to-end debe confirmarse en el agente Windows. |
 | SonarQube Community local | Configurado y con análisis visible | `sonar-project.properties` apunta a `http://localhost:9000`. Las capturas muestran Quality Gate Passed, cobertura de 33,6 % y hallazgos abiertos; no demuestran por sí solas que el análisis haya sido ejecutado desde Jenkins. |
 | GitHub Actions | Configurado y validado | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) ejecuta lint, pruebas con cobertura, build de producción, validación Compose, build Docker y smoke test HTTP. Runs exitosos: [47579271233](https://github.com/GustavoF16/Ova-nequi/actions/runs/47579271233), [47580627707](https://github.com/GustavoF16/Ova-nequi/actions/runs/47580627707) y [47581742602](https://github.com/GustavoF16/Ova-nequi/actions/runs/47581742602). |
 | SonarQube Cloud Free | Workflow configurado en esta rama; primera ejecución pendiente | `.github/workflows/ci.yml` analiza solo los pushes a `main`, después de generar cobertura. Faltan importar el proyecto y agregar `SONAR_TOKEN`, `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY`; el plan Free no entrega un Quality Gate de Sonar antes del merge del PR. |
-| Docker | Construcción y prueba de contenedor en Actions | El smoke test consulta `/login` en el contenedor. No se publica una imagen a un registry ni se despliega la aplicación. |
+| Docker | Construcción y prueba en Actions; despliegue local desde Jenkins | Compose consume `ova-nequi:latest`, construida por Jenkins, y publica la aplicación en `localhost:8080`. No se publica una imagen en un registry. |
 | Travis CI | No integrado | Servicio activo. La página oficial publica planes mensuales de USD 15 por uso y USD 78+ ilimitado; los créditos OSS requieren solicitud. La página de facturación indica que el trial gratuito no está disponible. |
 | CodeShip | No integrado; fuera de ciclo de vida activo | CloudBees anunció su fin de vida. GitHub Actions cubre la función de CI alojada que se necesitaba. |
 
@@ -34,7 +34,17 @@ El workflow de GitHub Actions se dispara en `push`, `pull_request` y `workflow_d
 
 En PR, el workflow conserva sus verificaciones habituales de lint, pruebas y compilación. El plan Free no ejecuta un análisis Sonar con Quality Gate antes de fusionar; el análisis Cloud ocurre en el push a `main` generado por el merge.
 
-El pipeline de Jenkins permanece separado y está orientado al agente Windows del proyecto. Las diferencias de comandos, rutas absolutas Docker y uso de `npm install` deben tratarse como deuda de portabilidad; no son evidencia de que ambos pipelines sean idénticos.
+Jenkins conserva sus validaciones locales en el agente Windows y sondea cambios del repositorio. Para `main`, antes de desplegar consulta la API pública de GitHub Actions filtrando por SHA, rama, evento `push` y workflow `ci.yml`; espera hasta 15 minutos y falla de forma cerrada si el run no concluye exitosamente. Así no se expone el Jenkins local a GitHub ni se agrega un token al repositorio. Las rutas absolutas Docker y el uso de `npm install` siguen siendo deuda de portabilidad; las validaciones de Actions y Jenkins no son idénticas.
+
+### Flujo del despliegue local en esta rama
+
+1. GitHub Actions valida lint, pruebas, compilación y el smoke test Docker.
+2. Jenkins detecta el cambio por SCM polling y ejecuta sus verificaciones locales.
+3. Las ramas diferentes de `main` no despliegan.
+4. En `main`, Jenkins espera el resultado `success` de la ejecución `push` de `.github/workflows/ci.yml` para el mismo `GIT_COMMIT`.
+5. Jenkins despliega `ova-nequi:latest` con Docker Compose y comprueba que `/login` responda HTTP 2xx en el puerto 8080.
+
+La consulta requiere conectividad saliente del agente Jenkins a `api.github.com`. La validación end-to-end y la disponibilidad del Docker Engine en la cuenta del servicio Jenkins deben confirmarse antes de presentar el CD como operativo. El despliegue es local, de un solo ambiente y puede interrumpir brevemente la instancia durante la recreación del contenedor.
 
 ## Coexistencia de SonarQube local y SonarQube Cloud
 
@@ -72,9 +82,10 @@ La rama `entrega-integracion-continua` está 62 commits por delante y 0 por detr
 | P1 | Crear proyecto Cloud Free y configurar secreto/variables del workflow | Proyecto enlazado y configuración de Actions completa |
 | P1 | Ejecutar el análisis Cloud en `main` | Run exitoso y Quality Gate visible; PR pre-merge continúa validado por CI |
 | P1 | Confirmar desde Jenkins la ejecución del scanner local | Log de scanner y análisis correspondiente visibles en `localhost:9000` |
+| P1 | Validar desde el agente Jenkins la espera por SHA y el despliegue local de `main` | GitHub Actions exitoso para el mismo SHA, contenedor activo y `/login` HTTP 2xx |
 | P2 | Hacer portables Jenkins y su construcción Docker | Agente limpio sin rutas absolutas de una cuenta local |
 | P2 | Revisar el Quality Gate informativo | Decidir bloqueo solo después de acordar una línea base alcanzable |
-| P3 | Evaluar publicación a registry y despliegue | Destino, credenciales protegidas y aprobación de alcance documentados |
+| P3 | Evaluar publicación a registry y despliegues adicionales | Destino, credenciales protegidas y aprobación de alcance documentados |
 
 ## Referencias oficiales
 

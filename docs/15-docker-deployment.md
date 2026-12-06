@@ -931,17 +931,18 @@ La aplicación está:
 
 ```text
 
-Desplegable en Docker; CI configurada en Jenkins y CD pendiente
+Desplegable en Docker; Jenkins CD local configurado en esta rama temporal
 
 ```
 
 
 
 La pipeline ejecuta lint, pruebas, cobertura, análisis SonarQube, build
-Angular y build Docker. La ejecución #8 confirmó los pasos previos a
-SonarQube; el análisis añadido requiere confirmación en una ejecución
-posterior. La publicación de imagen en un registry y el despliegue
-automatizado no están implementados.
+Angular y build Docker. En esta rama temporal, Jenkins espera el resultado
+exitoso de GitHub Actions para el mismo commit en `main`, despliega la imagen
+local con Docker Compose y verifica `/login` en el puerto 8080. La ejecución
+end-to-end en el agente Jenkins aún debe confirmarse. No se publica la imagen
+en un registry.
 
 
 
@@ -1260,7 +1261,9 @@ Quality Gate si Jenkins debe recibir el resultado.
 
 
 
-⚠️ Publicación y despliegue automatizados (CD).
+⚠️ Confirmar la ejecución end-to-end del despliegue Jenkins condicionado a GitHub Actions.
+
+⚠️ Publicación de imagen en un registry; no es necesaria para el despliegue local actual.
 
 
 
@@ -1277,6 +1280,8 @@ La estrategia de despliegue de OVA Nequi está basada en una arquitectura modern
 
 
 La solución puede ejecutarse de forma consistente en diferentes entornos.
-La integración continua está configurada en Jenkins; la publicación en
-registry y el despliegue automatizado siguen pendientes.
+Jenkins queda configurado en esta rama para desplegar localmente solo `main`
+después de validar el mismo commit en GitHub Actions. El despliegue debe
+confirmarse en el agente Windows antes de considerarlo operativo; la publicación
+en un registry sigue pendiente.
 
