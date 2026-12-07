@@ -4,6 +4,14 @@
 
 \# Historial de Cambios
 
+## Actualización 6 de diciembre de 2026 — privacidad en el registro
+
+- Se eliminaron los mensajes de depuración que imprimían el correo durante el
+  registro.
+- Los errores de registro ahora se registran sin detalles internos y muestran
+  un mensaje de recuperación al usuario, sin dirigirlo a la consola.
+- Se añadieron pruebas para el registro exitoso y el manejo seguro de errores.
+
 ## Actualización 5 de diciembre de 2026 — informe CI y entrega individual
 
 - Se contrastó la consigna y la guía de Travis con la configuración Jenkins,
