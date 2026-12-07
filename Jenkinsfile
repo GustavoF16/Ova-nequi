@@ -54,7 +54,7 @@ pipeline {
 
         stage('Docker Compose Validation') {
             steps {
-                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker-compose.exe" config'
+                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker-compose.exe" -p ova-nequi config'
             }
         }
 
@@ -99,7 +99,7 @@ pipeline {
                 }
             }
             steps {
-                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker-compose.exe" up -d --no-build --force-recreate ova-nequi'
+                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker-compose.exe" -p ova-nequi up -d --no-build --force-recreate ova-nequi'
                 bat 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\verify-local-deployment.ps1'
             }
         }
