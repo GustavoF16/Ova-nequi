@@ -34,7 +34,7 @@ El workflow de GitHub Actions se dispara en `push`, `pull_request` y `workflow_d
 
 En PR, el workflow conserva sus verificaciones habituales de lint, pruebas y compilación. El plan Free no ejecuta un análisis Sonar con Quality Gate antes de fusionar; el análisis Cloud ocurre en el push a `main` generado por el merge.
 
-Jenkins conserva sus validaciones locales en el agente Windows y sondea cambios del repositorio. Para `main`, antes de desplegar consulta la API pública de GitHub Actions filtrando por SHA, rama, evento `push` y workflow `ci.yml`; espera hasta 15 minutos y falla de forma cerrada si el run no concluye exitosamente. Así no se expone el Jenkins local a GitHub ni se agrega un token al repositorio. Las rutas absolutas Docker y el uso de `npm install` siguen siendo deuda de portabilidad; las validaciones de Actions y Jenkins no son idénticas.
+Jenkins conserva sus validaciones locales en el agente Windows y sondea cambios del repositorio cada cinco minutos (`pollSCM`). Para `main`, antes de desplegar consulta la API pública de GitHub Actions filtrando por SHA, rama, evento `push` y workflow `ci.yml`; espera hasta 15 minutos y falla de forma cerrada si el run no concluye exitosamente. Así no se expone el Jenkins local a GitHub ni se agrega un token al repositorio. El primer build de `main` inicializa la revisión que Jenkins usa para el sondeo; después, los nuevos cambios detectados en `main` inician la pipeline automáticamente. Las rutas absolutas Docker y el uso de `npm install` siguen siendo deuda de portabilidad; las validaciones de Actions y Jenkins no son idénticas.
 
 ### Flujo del despliegue local en esta rama
 
@@ -42,9 +42,9 @@ Jenkins conserva sus validaciones locales en el agente Windows y sondea cambios 
 2. Jenkins detecta el cambio por SCM polling y ejecuta sus verificaciones locales.
 3. Las ramas diferentes de `main` no despliegan.
 4. En `main`, Jenkins espera el resultado `success` de la ejecución `push` de `.github/workflows/ci.yml` para el mismo `GIT_COMMIT`.
-5. Jenkins despliega `ova-nequi:latest` con Docker Compose y comprueba que `/login` responda HTTP 2xx en el puerto 8080.
+5. Jenkins usa el nombre de proyecto Compose `ova-nequi`, igual al de la instancia local existente, para que `up --force-recreate` reemplace el contenedor administrado por Compose en lugar de chocar con su nombre. Después comprueba que `/login` responda HTTP 2xx en el puerto 8080.
 
-La consulta requiere conectividad saliente del agente Jenkins a `api.github.com`. La validación end-to-end y la disponibilidad del Docker Engine en la cuenta del servicio Jenkins deben confirmarse antes de presentar el CD como operativo. El despliegue es local, de un solo ambiente y puede interrumpir brevemente la instancia durante la recreación del contenedor.
+La consulta requiere conectividad saliente del agente Jenkins a `api.github.com`. El despliegue es local, de un solo ambiente y puede interrumpir brevemente la instancia durante la recreación del contenedor.
 
 ## Coexistencia de SonarQube local y SonarQube Cloud
 
