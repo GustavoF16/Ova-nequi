@@ -9,6 +9,10 @@ pipeline {
         nodejs 'NodeJS-LTS'
     }
 
+    environment {
+        SONAR_ANALYSIS_SUCCESS = 'false'
+    }
+
     stages {
 
         stage('Install') {
@@ -33,8 +37,29 @@ pipeline {
             steps {
                 script {
                     def scannerHome = tool 'SonarScanner'
-                    withSonarQubeEnv('SonarQube') {
-                        bat "\"${scannerHome}\\bin\\sonar-scanner.bat\""
+                    catchError(
+                        buildResult: 'UNSTABLE',
+                        stageResult: 'UNSTABLE',
+                        catchInterruptions: false
+                    ) {
+                        int attempt = 0
+                        retry(3) {
+                            attempt++
+                            if (attempt > 1) {
+                                int delaySeconds = 15 * (attempt - 1)
+                                echo "Reintentando SonarQube en ${delaySeconds} segundos (${attempt}/3)"
+                                sleep time: delaySeconds, unit: 'SECONDS'
+                            }
+
+                            withSonarQubeEnv('SonarQube') {
+                                bat "\"${scannerHome}\\bin\\sonar-scanner.bat\""
+                            }
+                        }
+                        env.SONAR_ANALYSIS_SUCCESS = 'true'
+                    }
+
+                    if (env.SONAR_ANALYSIS_SUCCESS != 'true') {
+                        echo 'No se pudo completar el análisis SonarQube tras 3 intentos; se continúa con validaciones, pero se omitirá Deploy.'
                     }
                 }
             }
@@ -92,10 +117,11 @@ pipeline {
             when {
                 expression {
                     def branch = env.BRANCH_NAME ?: env.GIT_BRANCH ?: ''
-                    return branch == 'main' ||
+                    def isMain = branch == 'main' ||
                         branch == 'origin/main' ||
                         branch == 'refs/heads/main' ||
                         branch == 'refs/remotes/origin/main'
+                    return isMain && env.SONAR_ANALYSIS_SUCCESS == 'true'
                 }
             }
             steps {
@@ -119,6 +145,10 @@ pipeline {
 
         failure {
             echo 'Pipeline falló'
+        }
+
+        unstable {
+            echo 'Pipeline inestable: revisar la etapa SonarQube. Deploy fue omitido si el análisis no se completó.'
         }
     }
 }
