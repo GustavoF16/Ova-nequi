@@ -931,18 +931,18 @@ La aplicación está:
 
 ```text
 
-Desplegable en Docker; Jenkins CD local configurado en esta rama temporal
+Desplegable en Docker; Jenkins CD local configurado para `main`
 
 ```
 
 
 
 La pipeline ejecuta lint, pruebas, cobertura, análisis SonarQube, build
-Angular y build Docker. En esta rama temporal, Jenkins espera el resultado
-exitoso de GitHub Actions para el mismo commit en `main`, despliega la imagen
-local con Docker Compose y verifica `/login` en el puerto 8080. La ejecución
-end-to-end en el agente Jenkins aún debe confirmarse. No se publica la imagen
-en un registry.
+Angular y build Docker. Jenkins sondea el repositorio y, para `main`, espera
+el resultado exitoso de GitHub Actions para el mismo commit. El despliegue usa
+el proyecto Compose `ova-nequi` para recrear el contenedor administrado por la
+instancia local y verifica `/login` en el puerto 8080. La recreación corregida
+debe confirmarse en el agente Jenkins. No se publica la imagen en un registry.
 
 
 
