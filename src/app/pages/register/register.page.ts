@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { StorageService, AppSettings } from '../../services/storage.service';
+import { LoggingService } from '../../services/logging.service';
 
 @Component({
   selector: 'app-register',
@@ -15,6 +16,7 @@ import { StorageService, AppSettings } from '../../services/storage.service';
 export class RegisterPage {
   private router = inject(Router);
   private storageService = inject(StorageService);
+  private loggingService = inject(LoggingService);
 
   nombre: string = '';
   apellido: string = '';
@@ -28,8 +30,6 @@ export class RegisterPage {
   mensaje: string = '';
 
   async register() {
-    console.log('ENTRO AL REGISTER');
-
     try {
       const nombre = this.nombre.trim();
       const apellido = this.apellido.trim();
@@ -93,17 +93,15 @@ export class RegisterPage {
 
       await this.storageService.saveSettingsForUser(email, settings);
 
-      console.log('USUARIO GUARDADO:', email);
-
       this.mensaje = '✅ Cuenta creada correctamente. Ahora inicia sesión.';
 
       setTimeout(() => {
         this.router.navigate(['/login']);
       }, 1500);
 
-    } catch (error) {
-      console.error('ERROR REGISTER:', error);
-      this.mensaje = '❌ Error al crear la cuenta. Revisa la consola.';
+    } catch {
+      this.loggingService.error('register', 'No se pudo crear la cuenta');
+      this.mensaje = '❌ No se pudo crear la cuenta. Inténtalo de nuevo.';
     }
   }
 
