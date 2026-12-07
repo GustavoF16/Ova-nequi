@@ -938,11 +938,13 @@ Desplegable en Docker; Jenkins CD local configurado para `main`
 
 
 La pipeline ejecuta lint, pruebas, cobertura, análisis SonarQube, build
-Angular y build Docker. Jenkins sondea el repositorio y, para `main`, espera
-el resultado exitoso de GitHub Actions para el mismo commit. El despliegue usa
-el proyecto Compose `ova-nequi` para recrear el contenedor administrado por la
-instancia local y verifica `/login` en el puerto 8080. La recreación corregida
-debe confirmarse en el agente Jenkins. No se publica la imagen en un registry.
+Angular y build Docker. Tras un CI exitoso de `main`, un runner autoalojado en
+el equipo Jenkins solicita el build local; Jenkins revalida el resultado para
+el mismo commit antes de desplegar. El despliegue usa el proyecto Compose
+`ova-nequi` para recrear el contenedor existente y verifica `/login` en el
+puerto 8080. Esta configuración requiere el runner y las credenciales de
+Actions descritas en la estrategia CI/CD. No se publica la imagen en un
+registry.
 
 
 
