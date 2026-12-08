@@ -900,7 +900,11 @@ Baja
 
 
 
-Pendiente.
+Implementado con validación automatizada parcial. El botón global «Salir»
+solicita confirmación; cancelar mantiene la sesión y confirmar la cierra y
+redirige a `/login`. `app.component.spec.ts` incorpora pruebas para ambos
+resultados. `npm run lint` y `npm run build` pasan; no fue posible ejecutar las
+pruebas porque ChromeHeadless no completa su conexión con Karma en este entorno.
 
 
 
@@ -912,7 +916,7 @@ Pendiente.
 
 
 
-Logout ocurre inmediatamente.
+La acción de cerrar sesión estaba conectada directamente al botón global.
 
 
 
@@ -920,17 +924,17 @@ Logout ocurre inmediatamente.
 
 
 
-\### Recomendación
+\### Resolución
 
 
 
-Agregar diálogo:
+Se agregó un diálogo de confirmación de Ionic:
 
 
 
 ```text
 
-¿Desea cerrar sesión?
+¿Deseas salir de tu cuenta?
 
 ```
 
