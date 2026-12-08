@@ -9,10 +9,6 @@ pipeline {
         nodejs 'NodeJS-LTS'
     }
 
-    environment {
-        SONAR_ANALYSIS_SUCCESS = 'false'
-    }
-
     stages {
 
         stage('Install') {
@@ -55,10 +51,9 @@ pipeline {
                                 bat "\"${scannerHome}\\bin\\sonar-scanner.bat\""
                             }
                         }
-                        env.SONAR_ANALYSIS_SUCCESS = 'true'
                     }
 
-                    if (env.SONAR_ANALYSIS_SUCCESS != 'true') {
+                    if (currentBuild.currentResult != 'SUCCESS') {
                         echo 'No se pudo completar el análisis SonarQube tras 3 intentos; se continúa con validaciones, pero se omitirá Deploy.'
                     }
                 }
@@ -121,7 +116,7 @@ pipeline {
                         branch == 'origin/main' ||
                         branch == 'refs/heads/main' ||
                         branch == 'refs/remotes/origin/main'
-                    return isMain && env.SONAR_ANALYSIS_SUCCESS == 'true'
+                    return isMain && currentBuild.currentResult == 'SUCCESS'
                 }
             }
             steps {
