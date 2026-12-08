@@ -1,21 +1,36 @@
 import { TestBed } from '@angular/core/testing';
-import { CapacitorSQLite } from '@capacitor-community/sqlite';
+import {
+  SQLiteConnection,
+  SQLiteDBConnection
+} from '@capacitor-community/sqlite';
 import { DatabaseService } from './database.service';
 
 describe('DatabaseService', () => {
   let service: DatabaseService;
-  let query: jasmine.Spy;
+  let sqlite: jasmine.SpyObj<SQLiteConnection>;
+  let db: jasmine.SpyObj<SQLiteDBConnection>;
 
   beforeEach(async () => {
-    spyOn(CapacitorSQLite, 'createConnection').and.resolveTo();
-    spyOn(CapacitorSQLite, 'open').and.resolveTo();
-    spyOn(CapacitorSQLite, 'execute').and.resolveTo({});
-    spyOn(CapacitorSQLite, 'run').and.resolveTo({ changes: {} });
-    query = spyOn(CapacitorSQLite, 'query').and.resolveTo({ values: [] });
-    spyOn(console, 'log');
+    db = jasmine.createSpyObj<SQLiteDBConnection>(
+      'SQLiteDBConnection',
+      ['open', 'execute', 'run', 'query']
+    );
+    db.open.and.resolveTo();
+    db.execute.and.resolveTo({});
+    db.run.and.resolveTo({ changes: {} });
+    db.query.and.resolveTo({ values: [] });
+
+    sqlite = jasmine.createSpyObj<SQLiteConnection>(
+      'SQLiteConnection',
+      ['createConnection']
+    );
+    sqlite.createConnection.and.resolveTo(db);
 
     TestBed.configureTestingModule({
-      providers: [DatabaseService]
+      providers: [
+        DatabaseService,
+        { provide: SQLiteConnection, useValue: sqlite }
+      ]
     });
 
     service = TestBed.inject(DatabaseService);
@@ -23,47 +38,36 @@ describe('DatabaseService', () => {
   });
 
   it('opens the app database and creates the required tables', () => {
-    expect(CapacitorSQLite.createConnection).toHaveBeenCalledWith({
-      database: 'ova_nequi_db',
-      encrypted: false,
-      mode: 'no-encryption',
-      version: 1,
-      readonly: false
-    });
-    expect(CapacitorSQLite.open).toHaveBeenCalledWith({
-      database: 'ova_nequi_db',
-      readonly: false
-    });
-    expect(CapacitorSQLite.execute).toHaveBeenCalledTimes(2);
-    expect(CapacitorSQLite.execute).toHaveBeenCalledWith(
-      jasmine.objectContaining({
-        statements: jasmine.stringMatching(/CREATE TABLE IF NOT EXISTS storage/)
-      })
+    expect(sqlite.createConnection).toHaveBeenCalledWith(
+      'ova_nequi_db',
+      false,
+      'no-encryption',
+      1,
+      false
     );
-    expect(CapacitorSQLite.execute).toHaveBeenCalledWith(
-      jasmine.objectContaining({
-        statements: jasmine.stringMatching(/CREATE TABLE IF NOT EXISTS progreso/)
-      })
+    expect(db.open).toHaveBeenCalled();
+    expect(db.execute).toHaveBeenCalledTimes(2);
+    expect(db.execute).toHaveBeenCalledWith(
+      jasmine.stringMatching(/CREATE TABLE IF NOT EXISTS storage/)
+    );
+    expect(db.execute).toHaveBeenCalledWith(
+      jasmine.stringMatching(/CREATE TABLE IF NOT EXISTS progreso/)
     );
   });
 
   it('stores and reads key-value data using parameterized SQL', async () => {
-    query.and.resolveTo({ values: [{ value: 'dark' }] });
+    db.query.and.resolveTo({ values: [{ value: 'dark' }] });
 
     await service.setItem('theme', 'dark');
 
-    expect(CapacitorSQLite.run).toHaveBeenCalledWith(
-      jasmine.objectContaining({
-        statement: jasmine.stringMatching(/INSERT OR REPLACE INTO storage/),
-        values: ['theme', 'dark']
-      })
+    expect(db.run).toHaveBeenCalledWith(
+      jasmine.stringMatching(/INSERT OR REPLACE INTO storage/),
+      ['theme', 'dark']
     );
     expect(await service.getItem('theme')).toBe('dark');
-    expect(query).toHaveBeenCalledWith(
-      jasmine.objectContaining({
-        statement: jasmine.stringMatching(/SELECT value\s+FROM storage/),
-        values: ['theme']
-      })
+    expect(db.query).toHaveBeenCalledWith(
+      jasmine.stringMatching(/SELECT value\s+FROM storage/),
+      ['theme']
     );
   });
 

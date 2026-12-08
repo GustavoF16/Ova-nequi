@@ -65,7 +65,7 @@ describe('CertificadosPage', () => {
       fecha: '08/12/2026'
     });
 
-    await component.ionViewWillEnter();
+    await component.cargarCertificado();
 
     expect(component.nombre).toBe('Ana Pérez');
     expect(component.cedula).toBe('123456');
