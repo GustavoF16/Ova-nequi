@@ -699,9 +699,10 @@ Alta
 
 
 
-Pruebas unitarias añadidas; verificación CI pendiente. Se agregaron pruebas de
-inicio de sesión, generación de certificados y acceso SQL; las suites existentes
-cubren registro, redacción de datos sensibles, sesiones y sincronización offline.
+Resuelto y verificado por GitHub Actions (CI 48171040965): lint, 30 pruebas,
+build de producción y Docker smoke test pasaron. Se agregaron pruebas de inicio
+de sesión, generación de certificados y acceso SQL; las suites existentes cubren
+registro, redacción de datos sensibles, sesiones y sincronización offline.
 
 
 
