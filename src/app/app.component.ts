@@ -12,7 +12,8 @@ import {
   IonIcon,
   IonLabel,
   IonToast,
-  IonContent
+  IonContent,
+  AlertController
 } from '@ionic/angular/standalone';
 import { Subscription } from 'rxjs';
 import { NetworkService } from './services/network.service';
@@ -43,6 +44,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
   private router = inject(Router);
+  private alertController = inject(AlertController);
   isOnline = true;
   showToast = false;
   toastMessage = '';
@@ -70,6 +72,22 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   async logout() {
+    const alert = await this.alertController.create({
+      header: '¿Cerrar sesión?',
+      message: '¿Deseas salir de tu cuenta?',
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        { text: 'Salir', role: 'confirm' }
+      ]
+    });
+
+    await alert.present();
+    const { role } = await alert.onDidDismiss();
+
+    if (role !== 'confirm') {
+      return;
+    }
+
     await this.storageService.logout();
     this.toastMessage = 'Sesión cerrada';
     this.showToast = true;
