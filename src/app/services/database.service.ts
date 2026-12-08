@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 
 import {
   CapacitorSQLite,
@@ -11,8 +11,9 @@ import {
 })
 export class DatabaseService {
 
-  private sqlite: SQLiteConnection =
-  new SQLiteConnection(CapacitorSQLite);
+  private sqlite =
+    inject(SQLiteConnection, { optional: true }) ??
+    new SQLiteConnection(CapacitorSQLite);
 
   private db!: SQLiteDBConnection;
 
