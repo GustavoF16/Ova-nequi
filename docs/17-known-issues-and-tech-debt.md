@@ -699,7 +699,9 @@ Alta
 
 
 
-Pendiente.
+Pruebas unitarias añadidas; verificación CI pendiente. Se agregaron pruebas de
+inicio de sesión, generación de certificados y acceso SQL; las suites existentes
+cubren registro, redacción de datos sensibles, sesiones y sincronización offline.
 
 
 
@@ -707,43 +709,21 @@ Pendiente.
 
 
 
-\### Situación Actual
+\### Cobertura incorporada
 
 
 
-Los tests existentes validan principalmente:
+\- Login: validación, normalización, usuario inexistente, verificación de hash
+  y migración de contraseñas heredadas.
 
+\- Certificados: carga de datos del usuario, requisito de completar actividades
+  y persistencia del certificado y su progreso.
 
+\- SQLite: inicialización de tablas, consultas parametrizadas y progreso vacío,
+  con el plugin nativo aislado mediante mocks.
 
-```typescript
-
-expect(component).toBeTruthy()
-
-```
-
-
-
-\---
-
-
-
-\### Cobertura Faltante
-
-
-
-\- Login.
-
-\- Registro.
-
-\- Security.
-
-\- SQLite.
-
-\- StorageService.
-
-\- Offline Sync Queue.
-
-\- Certificados.
+\- Registro, almacenamiento seguro de sesión, aislamiento por usuario y cola
+  de sincronización offline: cubiertos por las suites existentes.
 
 
 
@@ -751,11 +731,13 @@ expect(component).toBeTruthy()
 
 
 
-\### Recomendación
+\### Límite de validación
 
 
 
-Agregar pruebas reales.
+Estas pruebas son unitarias; no sustituyen pruebas end-to-end ni la validación
+del plugin SQLite en un dispositivo Android real. La cobertura end-to-end se
+mantiene como deuda independiente en la Incidencia 07.
 
 
 
