@@ -115,22 +115,28 @@ jobs:
           CURRENT_RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
-          runs=$(gh api --paginate -X GET \
-            "repos/$GITHUB_REPOSITORY/actions/workflows/android-apk.yml/runs" \
-            -f "branch=$BRANCH" -F per_page=100 \
-            --jq '.workflow_runs[] | select(.status == "completed") | [.id, .run_number, .head_branch, .head_repository.full_name] | @tsv')
-          while IFS=$'\t' read -r run_id run_number run_branch run_repository; do
-            [ -n "$run_id" ] || continue
-            if [ "$run_branch" != "$BRANCH" ] || [ "$run_repository" != "$GITHUB_REPOSITORY" ] \
+          workflow_id=$(gh api \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/android-apk.yml" \
+            --jq '.id')
+          candidates=$(gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq '.artifacts[]
+              | select(.expired == false
+                  and (.name | startswith("ova-nequi-debug-apk-"))
+                  and .workflow_run != null
+                  and .workflow_run.head_branch == env.BRANCH
+                  and (.workflow_run.id | tostring) != env.GITHUB_RUN_ID)
+              | [.id, .workflow_run.id] | @tsv')
+          while IFS=$'\t' read -r artifact_id run_id; do
+            [ -n "$artifact_id" ] || continue
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id")
+            IFS=$'\t' read -r run_workflow_id run_number run_branch run_repository \
+              <<< "$(printf '%s' "$run" | jq -r '[.workflow_id, .run_number, .head_branch, (.head_repository.full_name // "")] | @tsv')"
+            if [ "$run_workflow_id" != "$workflow_id" ] || [ "$run_branch" != "$BRANCH" ] \
+                || [ "$run_repository" != "$GITHUB_REPOSITORY" ] \
                 || [ "$run_number" -ge "$CURRENT_RUN_NUMBER" ]; then
               continue
             fi
-            artifacts=$(gh api --paginate \
-              "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts?per_page=100" \
-              --jq '.artifacts[] | select(.expired == false and (.name | startswith("ova-nequi-debug-apk-"))) | .id')
-            while IFS= read -r artifact_id; do
-              [ -n "$artifact_id" ] || continue
-              gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id"
-              echo "Deleted previous APK artifact $artifact_id from run $run_id."
-            done <<< "$artifacts"
-          done <<< "$runs"
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id"
+            echo "Deleted previous APK artifact $artifact_id from run $run_id."
+          done <<< "$candidates"
