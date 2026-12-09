@@ -48,7 +48,7 @@ jobs:
 
       - name: Assemble debug APK
         working-directory: android
-        run: bash bash ./gradlew assembleDebug --no-daemon
+        run: bash ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v5
