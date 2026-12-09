@@ -1113,3 +1113,49 @@ La solución aprovecha Capacitor para reutilizar el frontend Angular/Ionic y com
 
 
 La arquitectura actual proporciona una base sólida para futuras mejoras orientadas a seguridad móvil, sincronización remota y publicación oficial.
+
+## APK debug con firma estable en GitHub Actions
+
+El workflow `Android APK` compila en cada push a `Integration`, `Laboratory` y
+`main`, o mediante ejecución manual. Publica el APK como artefacto durante
+30 días. Antes de promover el cambio de firma, el propietario debe configurar
+el secreto de repositorio `ANDROID_DEBUG_KEYSTORE_BASE64`; si falta o es
+inválido, el workflow falla explícitamente y no genera una firma nueva.
+La compilación usa explícitamente el keystore restaurado y comprueba la firma
+del APK contra su certificado antes de publicar el artefacto.
+
+El secreto contiene, en Base64, un keystore Android **debug** con alias
+`androiddebugkey` y contraseñas de almacén y clave `android`. No se debe subir
+el keystore, el Base64 ni contraseñas al repositorio, ni compartirlos en chats.
+La clave debug es solo para pruebas: no sirve como firma de producción.
+
+En PowerShell, el propietario puede reutilizar su keystore debug local
+`$env:USERPROFILE\.android\debug.keystore`, si es el que firmó el APK instalado.
+Si no existe o se prefiere una clave dedicada nueva, puede crear una fuera del
+repositorio con JDK 21:
+
+```powershell
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.android" | Out-Null
+keytool -genkeypair -v -keystore "$env:USERPROFILE\.android\ova-nequi-debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+```
+
+No ejecutar el comando si ese archivo ya existe. Conservar una copia privada y
+segura del keystore: GitHub no permite recuperar el valor de un secreto después
+de guardarlo. Para copiar su Base64 sin mostrarlo en pantalla, adaptar la ruta
+según la clave elegida:
+
+```powershell
+$keystore = "$env:USERPROFILE\.android\ova-nequi-debug.keystore"
+[Convert]::ToBase64String([IO.File]::ReadAllBytes($keystore)) | Set-Clipboard
+```
+
+En GitHub: **Settings > Secrets and variables > Actions > New repository
+secret**, nombre `ANDROID_DEBUG_KEYSTORE_BASE64`, pegar desde el portapapeles
+y guardar. Limpiar el portapapeles después y no enviar el secreto al asistente.
+
+Las actualizaciones requieren el mismo applicationId y certificado, además de
+una versión compatible. Si el APK ya instalado tiene otra firma, Android no lo
+actualizará: antes de desinstalarlo, respaldar los datos locales que se quieran
+conservar. Un APK de una ejecución anterior de GitHub normalmente tiene otra
+firma. El script local sigue usando el keystore debug predeterminado del equipo;
+para que sea compatible debe usar el mismo keystore que el secreto.
