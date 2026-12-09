@@ -1,5 +1,4 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import {
   IonApp,
   IonRouterOutlet,
@@ -25,7 +24,6 @@ import { Router } from '@angular/router';
   standalone: true,
   templateUrl: 'app.component.html',
   imports: [
-    CommonModule,
     IonApp,
     IonHeader,
     IonToolbar,

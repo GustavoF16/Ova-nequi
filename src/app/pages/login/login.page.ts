@@ -2,7 +2,6 @@ import { Component, inject } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 import { Router, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { CommonModule } from '@angular/common';
 import { StorageService } from '../../services/storage.service';
 
 @Component({
@@ -10,7 +9,7 @@ import { StorageService } from '../../services/storage.service';
   templateUrl: 'login.page.html',
   styleUrls: ['login.page.scss'],
   standalone: true,
-  imports: [CommonModule, IonicModule, FormsModule, RouterModule]
+  imports: [IonicModule, FormsModule, RouterModule]
 })
 export class LoginPage {
   private router = inject(Router);

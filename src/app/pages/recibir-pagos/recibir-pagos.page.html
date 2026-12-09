@@ -71,13 +71,15 @@
     </div>
 
     <div class="steps-grid">
-      <article class="step-card" *ngFor="let point of guidePoints; let index = index">
-        <div class="step-number">{{ index + 1 }}</div>
-        <div class="step-copy">
-          <span class="step-label">Paso {{ index + 1 }}</span>
-          <p>{{ point }}</p>
-        </div>
-      </article>
+      @for (point of guidePoints; track point; let index = $index) {
+        <article class="step-card">
+          <div class="step-number">{{ index + 1 }}</div>
+          <div class="step-copy">
+            <span class="step-label">Paso {{ index + 1 }}</span>
+            <p>{{ point }}</p>
+          </div>
+        </article>
+      }
     </div>
   </section>
 
@@ -94,22 +96,23 @@
 
     <div class="drag-layout">
       <div class="option-column" aria-label="Opciones arrastrables">
-        <button
-          *ngFor="let option of options"
-          type="button"
-          class="draggable-option"
-          draggable="true"
-          (dragstart)="onDragStart($event, option.id)"
-          (click)="selectedOptionId = option.id"
-          [class.selected]="selectedOptionId === option.id"
-          [attr.aria-pressed]="selectedOptionId === option.id"
-          [attr.aria-label]="'Seleccionar opción: ' + option.label">
-          <span class="option-dot"></span>
-          <span class="option-text">
-            <strong>{{ option.label }}</strong>
-            <small>{{ option.hint }}</small>
-          </span>
-        </button>
+        @for (option of options; track option) {
+          <button
+            type="button"
+            class="draggable-option"
+            draggable="true"
+            (dragstart)="onDragStart($event, option.id)"
+            (click)="selectedOptionId = option.id"
+            [class.selected]="selectedOptionId === option.id"
+            [attr.aria-pressed]="selectedOptionId === option.id"
+            [attr.aria-label]="'Seleccionar opción: ' + option.label">
+            <span class="option-dot"></span>
+            <span class="option-text">
+              <strong>{{ option.label }}</strong>
+              <small>{{ option.hint }}</small>
+            </span>
+          </button>
+        }
       </div>
 
       <div class="drop-column">
@@ -134,13 +137,15 @@
       </div>
     </div>
 
-    <div *ngIf="feedback" class="feedback-card" role="status" aria-live="polite">
-      <div class="feedback-icon">✓</div>
-      <div>
-        <p class="feedback-message">{{ feedback }}</p>
-        <p class="feedback-score">Historia guardada con tus intentos recientes.</p>
+    @if (feedback) {
+      <div class="feedback-card" role="status" aria-live="polite">
+        <div class="feedback-icon">✓</div>
+        <div>
+          <p class="feedback-message">{{ feedback }}</p>
+          <p class="feedback-score">Historia guardada con tus intentos recientes.</p>
+        </div>
       </div>
-    </div>
+    }
   </section>
 
   <section class="page-card history-card" role="region" aria-labelledby="history-title">
@@ -152,21 +157,24 @@
       <div class="section-chip">Últimos 10</div>
     </div>
 
-    <div *ngIf="history.length; else emptyHistory" class="history-list">
-      <article class="history-item" *ngFor="let item of history">
-        <div class="history-state" [class.correct]="item.isCorrect">
-          {{ item.isCorrect ? 'Correcto' : 'Incorrecto' }}
-        </div>
-        <div>
-          <strong>{{ item.selectedOption }}</strong>
-          <p>{{ item.savedAt | date:'medium' }}</p>
-        </div>
-      </article>
-    </div>
-
-    <ng-template #emptyHistory>
+    @if (history.length) {
+      <div class="history-list">
+        @for (item of history; track item) {
+          <article class="history-item">
+            <div class="history-state" [class.correct]="item.isCorrect">
+              {{ item.isCorrect ? 'Correcto' : 'Incorrecto' }}
+            </div>
+            <div>
+              <strong>{{ item.selectedOption }}</strong>
+              <p>{{ item.savedAt | date:'medium' }}</p>
+            </div>
+          </article>
+        }
+      </div>
+    } @else {
       <p class="empty-history">Aún no has guardado intentos. Arrastra una opción y valida para crear el historial.</p>
-    </ng-template>
+    }
+
   </section>
 
   <ion-button

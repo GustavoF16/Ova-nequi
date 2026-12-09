@@ -1,7 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 import { FormsModule } from '@angular/forms';
-import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { StorageService, AppSettings } from '../../services/storage.service';
 import { LoggingService } from '../../services/logging.service';
@@ -11,7 +10,7 @@ import { LoggingService } from '../../services/logging.service';
   templateUrl: 'register.page.html',
   styleUrls: ['register.page.scss'],
   standalone: true,
-  imports: [CommonModule, IonicModule, FormsModule, RouterModule]
+  imports: [IonicModule, FormsModule, RouterModule]
 })
 export class RegisterPage {
   private router = inject(Router);

@@ -26,6 +26,16 @@
 > necesarios. Las alertas restantes requieren evaluación y validación antes de
 > actualizar dependencias fuera de sus rangos compatibles.
 
+> Migración a Angular 21: el cambio de versión no elimina por sí solo las
+> alertas de Karma. La auditoría continúa con 7 moderadas y 1 alta de
+> desarrollo, y ninguna en `npm audit --omit=dev`. La migración de pruebas a
+> Vitest debe evaluarse y verificarse por separado; no forzar `glob` moderno
+> en Karma, pues utiliza su API antigua. Angular 21 ya no soporta las
+> versiones configuradas Chrome/Edge 107-110, Firefox 106-111 y Safari/iOS
+> 16.1-16.3: comprobar los dispositivos destinatarios antes de promover.
+> Las pruebas con ChromeHeadless requieren verificación en CI: el navegador
+> no inicia en el entorno local, tanto antes como después de la actualización.
+
 
 
 \# Problemas Conocidos y Deuda Técnica

@@ -58,19 +58,18 @@
     role="presentation"
     tabindex="-1">
 
-    <div
-      *ngIf="!isOnline"
-      class="offline-banner"
-      role="status"
-      aria-live="polite">
-
-      <p>
-        <strong>Sin conexión:</strong>
-        puedes seguir navegando, pero algunos datos pueden estar
-        desactualizados hasta que recuperes la red.
-      </p>
-
-    </div>
+    @if (!isOnline) {
+      <div
+        class="offline-banner"
+        role="status"
+        aria-live="polite">
+        <p>
+          <strong>Sin conexión:</strong>
+          puedes seguir navegando, pero algunos datos pueden estar
+          desactualizados hasta que recuperes la red.
+        </p>
+      </div>
+    }
 
     <ion-router-outlet></ion-router-outlet>
 

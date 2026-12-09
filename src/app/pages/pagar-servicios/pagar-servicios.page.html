@@ -56,13 +56,15 @@
     </div>
 
     <div class="steps-grid">
-      <article class="step-card" *ngFor="let step of guideSteps; let index = index">
-        <div class="step-number">{{ index + 1 }}</div>
-        <div class="step-copy">
-          <span class="step-label">Paso {{ index + 1 }}</span>
-          <p>{{ step }}</p>
-        </div>
-      </article>
+      @for (step of guideSteps; track step; let index = $index) {
+        <article class="step-card">
+          <div class="step-number">{{ index + 1 }}</div>
+          <div class="step-copy">
+            <span class="step-label">Paso {{ index + 1 }}</span>
+            <p>{{ step }}</p>
+          </div>
+        </article>
+      }
     </div>
   </section>
 
@@ -76,113 +78,125 @@
     </div>
 
     <div class="crossword-grid">
-      <div *ngFor="let clue of crosswordClues" class="crossword-item">
-        <span>{{ clue.clue }}</span>
-
-        <input
-          class="crossword-native-input"
-          type="text"
-          autocomplete="off"
-          autocorrect="off"
-          spellcheck="false"
-          [(ngModel)]="crosswordAnswers[clue.key]"
-          [name]="clue.key"
-          [attr.aria-label]="clue.clue"
-          placeholder="Escribe aquí">
-      </div>
-    </div>
-
-    <div class="button-row">
-      <ion-button expand="block" class="contrast-btn action-btn" (click)="validateCrossword()">
-        Validar crucigrama
-      </ion-button>
-    </div>
-
-    <div *ngIf="crosswordFeedback" class="feedback-card" role="status" aria-live="polite">
-      <div class="feedback-icon">✎</div>
-      <div>
-        <p class="feedback-message">{{ crosswordFeedback }}</p>
-        <p class="feedback-score">Puntaje del crucigrama: {{ crosswordScore }}%</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="page-card puzzle-card" role="region" aria-labelledby="wordsearch-title">
-    <div class="section-heading">
-      <div>
-        <p class="section-kicker">Sopa de letras</p>
-        <h3 id="wordsearch-title">Busca las palabras del pago</h3>
-      </div>
-      <div class="section-chip">Encuentra 4</div>
-    </div>
-
-    <p class="section-copy">Haz clic en las palabras correctas para descubrir los términos que aparecen cuando pagas un servicio.</p>
-
-    <div class="word-search-wrapper">
-      <div class="word-list">
-        <button
-          *ngFor="let word of wordSearchWords"
-          type="button"
-          class="word-chip"
-          [class.found]="word.found"
-          [attr.aria-pressed]="word.found"
-          [attr.aria-label]="'Palabra ' + word.word + (word.found ? ', encontrada' : ', no encontrada')"
-          (click)="toggleWord(word)">
-          {{ word.word }}
-        </button>
+      @for (clue of crosswordClues; track clue) {
+        <div class="crossword-item">
+          <span>{{ clue.clue }}</span>
+          <input
+            class="crossword-native-input"
+            type="text"
+            autocomplete="off"
+            autocorrect="off"
+            spellcheck="false"
+            [(ngModel)]="crosswordAnswers[clue.key]"
+            [name]="clue.key"
+            [attr.aria-label]="clue.clue"
+            placeholder="Escribe aquí">
+          </div>
+        }
       </div>
 
-      <div class="word-grid" aria-label="Sopa de letras">
-        <button
-          *ngFor="let row of wordSearchGrid; let rowIndex = index"
-          type="button"
-          class="grid-row"
-          [attr.aria-label]="'Fila ' + (rowIndex + 1) + ' de la sopa de letras'">
-          <span *ngFor="let letter of row; let columnIndex = index" class="grid-cell">{{ letter }}</span>
-        </button>
+      <div class="button-row">
+        <ion-button expand="block" class="contrast-btn action-btn" (click)="validateCrossword()">
+          Validar crucigrama
+        </ion-button>
       </div>
-    </div>
 
-    <div class="button-row">
-      <ion-button expand="block" class="contrast-btn action-btn secondary" (click)="finishWordSearch()">
-        Confirmar sopa de letras
-      </ion-button>
-    </div>
-
-    <p *ngIf="wordSearchFeedback" class="status-note" role="status">{{ wordSearchFeedback }}</p>
-  </section>
-
-  <section class="page-card history-card" role="region" aria-labelledby="history-title">
-    <div class="section-heading">
-      <div>
-        <p class="section-kicker">Historial</p>
-        <h3 id="history-title">Últimos intentos guardados</h3>
-      </div>
-      <div class="section-chip">Últimos 10</div>
-    </div>
-
-    <div *ngIf="history.length; else emptyHistory" class="history-list">
-      <article class="history-item" *ngFor="let item of history">
-        <div class="history-state" [class.correct]="item.completed">
-          {{ item.completed ? 'Completo' : 'En progreso' }}
+      @if (crosswordFeedback) {
+        <div class="feedback-card" role="status" aria-live="polite">
+          <div class="feedback-icon">✎</div>
+          <div>
+            <p class="feedback-message">{{ crosswordFeedback }}</p>
+            <p class="feedback-score">Puntaje del crucigrama: {{ crosswordScore }}%</p>
+          </div>
         </div>
+      }
+    </section>
+
+    <section class="page-card puzzle-card" role="region" aria-labelledby="wordsearch-title">
+      <div class="section-heading">
         <div>
-          <strong>{{ item.score }}%</strong>
-          <p>{{ item.savedAt | date:'medium' }}</p>
+          <p class="section-kicker">Sopa de letras</p>
+          <h3 id="wordsearch-title">Busca las palabras del pago</h3>
         </div>
-      </article>
-    </div>
+        <div class="section-chip">Encuentra 4</div>
+      </div>
 
-    <ng-template #emptyHistory>
-      <p class="empty-history">Todavía no hay intentos guardados. Resuelve el crucigrama y la sopa de letras para crear el historial.</p>
-    </ng-template>
-  </section>
+      <p class="section-copy">Haz clic en las palabras correctas para descubrir los términos que aparecen cuando pagas un servicio.</p>
 
-  <ion-button
-    expand="block"
-    class="contrast-btn back-button"
-    routerLink="/modulos"
-    aria-label="Volver a los módulos educativos">
-    ⬅ Volver a módulos
-  </ion-button>
-</ion-content>
+      <div class="word-search-wrapper">
+        <div class="word-list">
+          @for (word of wordSearchWords; track word) {
+            <button
+              type="button"
+              class="word-chip"
+              [class.found]="word.found"
+              [attr.aria-pressed]="word.found"
+              [attr.aria-label]="'Palabra ' + word.word + (word.found ? ', encontrada' : ', no encontrada')"
+              (click)="toggleWord(word)">
+              {{ word.word }}
+            </button>
+          }
+        </div>
+
+        <div class="word-grid" aria-label="Sopa de letras">
+          @for (row of wordSearchGrid; track row; let rowIndex = $index) {
+            <button
+              type="button"
+              class="grid-row"
+              [attr.aria-label]="'Fila ' + (rowIndex + 1) + ' de la sopa de letras'">
+              @for (letter of row; track $index; let columnIndex = $index) {
+                <span class="grid-cell">{{ letter }}</span>
+              }
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="button-row">
+        <ion-button expand="block" class="contrast-btn action-btn secondary" (click)="finishWordSearch()">
+          Confirmar sopa de letras
+        </ion-button>
+      </div>
+
+      @if (wordSearchFeedback) {
+        <p class="status-note" role="status">{{ wordSearchFeedback }}</p>
+      }
+    </section>
+
+    <section class="page-card history-card" role="region" aria-labelledby="history-title">
+      <div class="section-heading">
+        <div>
+          <p class="section-kicker">Historial</p>
+          <h3 id="history-title">Últimos intentos guardados</h3>
+        </div>
+        <div class="section-chip">Últimos 10</div>
+      </div>
+
+      @if (history.length) {
+        <div class="history-list">
+          @for (item of history; track item) {
+            <article class="history-item">
+              <div class="history-state" [class.correct]="item.completed">
+                {{ item.completed ? 'Completo' : 'En progreso' }}
+              </div>
+              <div>
+                <strong>{{ item.score }}%</strong>
+                <p>{{ item.savedAt | date:'medium' }}</p>
+              </div>
+            </article>
+          }
+        </div>
+      } @else {
+        <p class="empty-history">Todavía no hay intentos guardados. Resuelve el crucigrama y la sopa de letras para crear el historial.</p>
+      }
+
+    </section>
+
+    <ion-button
+      expand="block"
+      class="contrast-btn back-button"
+      routerLink="/modulos"
+      aria-label="Volver a los módulos educativos">
+      ⬅ Volver a módulos
+    </ion-button>
+  </ion-content>
