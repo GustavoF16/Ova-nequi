@@ -68,7 +68,26 @@ jobs:
 
       - name: Assemble debug APK
         working-directory: android
-        run: bash ./gradlew assembleDebug --no-daemon
+        run: |
+          export OVA_DEBUG_KEYSTORE="$HOME/.android/debug.keystore"
+          bash ./gradlew assembleDebug --no-daemon
+
+      - name: Verify APK signing certificate
+        run: |
+          set -o pipefail
+          apksigner=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          if [ -z "$apksigner" ]; then
+            echo "::error::Android apksigner was not found."
+            exit 1
+          fi
+          expected=$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" \
+            -storepass android -alias androiddebugkey | sha256sum | cut -d ' ' -f 1)
+          actual=$("$apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk \
+            | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}')
+          if [ -z "$actual" ] || [ "$actual" != "$expected" ]; then
+            echo "::error::APK signing certificate does not match the configured debug keystore."
+            exit 1
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v5

@@ -1121,6 +1121,8 @@ El workflow `Android APK` compila en cada push a `Integration`, `Laboratory` y
 30 días. Antes de promover el cambio de firma, el propietario debe configurar
 el secreto de repositorio `ANDROID_DEBUG_KEYSTORE_BASE64`; si falta o es
 inválido, el workflow falla explícitamente y no genera una firma nueva.
+La compilación usa explícitamente el keystore restaurado y comprueba la firma
+del APK contra su certificado antes de publicar el artefacto.
 
 El secreto contiene, en Base64, un keystore Android **debug** con alias
 `androiddebugkey` y contraseñas de almacén y clave `android`. No se debe subir
