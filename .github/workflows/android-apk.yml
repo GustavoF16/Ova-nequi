@@ -83,11 +83,12 @@ jobs:
           fi
           expected=$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" \
             -storepass android -alias androiddebugkey | sha256sum | cut -d ' ' -f 1)
-          actual=$("$apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk \
-            | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}')
+          certificate_report=$("$apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk)
+          actual=$(printf '%s\n' "$certificate_report" | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}')
           if [ -z "$actual" ] || [ "$actual" != "$expected" ]; then
             echo "Expected certificate SHA-256: $expected"
             echo "APK certificate SHA-256: $actual"
+            printf '%s\n' "$certificate_report"
             echo "::error::APK signing certificate does not match the configured debug keystore."
             exit 1
           fi
