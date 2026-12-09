@@ -1118,7 +1118,14 @@ La arquitectura actual proporciona una base sólida para futuras mejoras orienta
 
 El workflow `Android APK` compila en cada push a `Integration`, `Laboratory` y
 `main`, o mediante ejecución manual. Publica el APK como artefacto durante
-30 días. Antes de promover el cambio de firma, el propietario debe configurar
+30 días. Tras generar, verificar y publicar una APK nueva, el workflow elimina
+los artefactos APK anteriores de esa misma rama; los de las demás ramas no se
+modifican. Si falla la compilación, se conserva la APK anterior. Si falla la
+limpieza, la ejecución informa el error y puede quedar más de una APK.
+Una ejecución manual de una revisión más antigua no elimina APK de ejecuciones
+más recientes. El historial de ejecuciones es independiente de los artefactos.
+
+El propietario debe configurar
 el secreto de repositorio `ANDROID_DEBUG_KEYSTORE_BASE64`; si falta o es
 inválido, el workflow falla explícitamente y no genera una firma nueva.
 La compilación usa explícitamente el keystore restaurado y comprueba la firma

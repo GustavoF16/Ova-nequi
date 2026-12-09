@@ -99,3 +99,44 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+  cleanup:
+    name: Remove older APKs from this branch
+    needs: apk
+    if: ${{ github.ref_type == 'branch' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Delete previous APK artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+          CURRENT_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          workflow_id=$(gh api \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/android-apk.yml" \
+            --jq '.id')
+          candidates=$(gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq '.artifacts[]
+              | select(.expired == false
+                  and (.name | startswith("ova-nequi-debug-apk-"))
+                  and .workflow_run != null
+                  and .workflow_run.head_branch == env.BRANCH
+                  and (.workflow_run.id | tostring) != env.GITHUB_RUN_ID)
+              | [.id, .workflow_run.id] | @tsv')
+          while IFS=$'\t' read -r artifact_id run_id; do
+            [ -n "$artifact_id" ] || continue
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id")
+            IFS=$'\t' read -r run_workflow_id run_number run_branch run_repository \
+              <<< "$(printf '%s' "$run" | jq -r '[.workflow_id, .run_number, .head_branch, (.head_repository.full_name // "")] | @tsv')"
+            if [ "$run_workflow_id" != "$workflow_id" ] || [ "$run_branch" != "$BRANCH" ] \
+                || [ "$run_repository" != "$GITHUB_REPOSITORY" ] \
+                || [ "$run_number" -ge "$CURRENT_RUN_NUMBER" ]; then
+              continue
+            fi
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id"
+            echo "Deleted previous APK artifact $artifact_id from run $run_id."
+          done <<< "$candidates"
