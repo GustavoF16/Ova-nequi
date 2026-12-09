@@ -17,8 +17,11 @@
 > para `webpack-dev-server`. Además, se actualizó `websocket-driver` de 0.7.5
 > a 0.8.3 solo bajo `sockjs`, fuera del rango declarado por este último; deben
 > verificarse los transportes WebSocket y XHR al modificar esa cadena.
-> La auditoría registró 21 alertas de desarrollo y ninguna con
-> `npm audit --omit=dev`; este resultado puede cambiar con nuevos avisos.
+> También se aplicaron overrides fuera de rango para `uuid` 11.1.1 en
+> `sockjs`, y para `glob` 14.0.9 y `minimatch` 11.0.12 bajo `@angular/cli`.
+> La auditoría registró 7 alertas moderadas vinculadas a la cadena de pruebas
+> de Karma y una alta para `tar`; ninguna con `npm audit --omit=dev`. Estos
+> resultados pueden cambiar con nuevos avisos.
 > Revisar los overrides al actualizar Angular y retirarlos cuando ya no sean
 > necesarios. Las alertas restantes requieren evaluación y validación antes de
 > actualizar dependencias fuera de sus rangos compatibles.
