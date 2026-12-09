@@ -34,6 +34,26 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - name: Restore debug signing key
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "::error::Configure the ANDROID_DEBUG_KEYSTORE_BASE64 repository secret before building the APK."
+            exit 1
+          fi
+          umask 077
+          mkdir -p "$HOME/.android"
+          if ! printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"; then
+            echo "::error::ANDROID_DEBUG_KEYSTORE_BASE64 is not valid base64."
+            exit 1
+          fi
+          if ! keytool -list -keystore "$HOME/.android/debug.keystore" \
+              -storepass android -alias androiddebugkey | grep -q 'PrivateKeyEntry'; then
+            echo "::error::The debug keystore must contain the androiddebugkey private key with store password android."
+            exit 1
+          fi
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v5
 
