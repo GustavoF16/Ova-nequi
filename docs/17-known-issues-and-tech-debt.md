@@ -11,6 +11,15 @@
 > Capacitor CLI; estos hallazgos deben revalidarse y no se consideran
 > corregidos por la integración de CI.
 
+> Dependencias (9 de diciembre de 2026): se aplicaron overrides para actualizar
+> `http-proxy-middleware` 3.0.7 a 3.0.11 y `terser` 5.43.1 a 5.51.4 en
+> `@angular-devkit/build-angular`, conservando `http-proxy-middleware` 2.0.12
+> para `webpack-dev-server`. La auditoría registró 22 alertas de desarrollo y
+> ninguna con `npm audit --omit=dev`; este resultado puede cambiar con nuevos
+> avisos. Revisar los overrides al actualizar Angular y retirarlos cuando ya no
+> sean necesarios. Las alertas restantes requieren evaluación y validación antes
+> de actualizar dependencias fuera de sus rangos compatibles.
+
 
 
 \# Problemas Conocidos y Deuda Técnica

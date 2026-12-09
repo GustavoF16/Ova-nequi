@@ -68,5 +68,14 @@
     "karma-jasmine-html-reporter": "~2.1.0",
     "typescript": "~5.9.0"
   },
+  "overrides": {
+    "@angular-devkit/build-angular": {
+      "http-proxy-middleware": "3.0.11",
+      "terser": "5.51.4",
+      "webpack-dev-server": {
+        "http-proxy-middleware": "2.0.12"
+      }
+    }
+  },
   "description": "An Ionic project"
 }
