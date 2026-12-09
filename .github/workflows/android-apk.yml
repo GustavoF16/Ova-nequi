@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [main, Laboratory, Integration, feature/android-apk-build]
+    branches: [main, Laboratory, Integration]
   workflow_dispatch:
 
 permissions:
