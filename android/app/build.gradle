@@ -42,6 +42,15 @@ android {
 
   }
 
+  signingConfigs {
+    debug {
+      def ciDebugKeystore = System.getenv('OVA_DEBUG_KEYSTORE')
+      if (ciDebugKeystore) {
+        storeFile file(ciDebugKeystore)
+      }
+    }
+  }
+
   buildTypes {
 
     release {
