@@ -29,7 +29,7 @@ OVA-NEQUI
 ├── capacitor.config.ts
 ├── ionic.config.json
 ├── tsconfig.json
-├── karma.conf.js
+├── vitest.config.ts
 ├── Jenkinsfile
 ├── sonar-project.properties
 ├── .dockerignore

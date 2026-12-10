@@ -190,8 +190,8 @@ Estos elementos reducen la dependencia de contenido exclusivamente auditivo dura
 
 ## Testing
 
-- Karma
-- Jasmine
+- Vitest
+- Playwright (Chrome)
 - Angular TestBed
 
 ---

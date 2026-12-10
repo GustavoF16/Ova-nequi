@@ -56,19 +56,22 @@
       Antes de confirmar una transferencia, revisa el destino, el monto y el comprobante final. Esa secuencia reduce errores y mejora la seguridad.
     </p>
 
-    <div *ngIf="!isOnline" class="status-note soft" role="status" aria-live="polite">
-      Estás sin conexión, pero igual puedes leer la guía y responder el ejercicio. Las respuestas se guardarán localmente.
-    </div>
+    @if (!isOnline) {
+      <div class="status-note soft" role="status" aria-live="polite">
+        Estás sin conexión, pero igual puedes leer la guía y responder el ejercicio. Las respuestas se guardarán localmente.
+      </div>
+    }
 
     <div class="steps-grid">
-      <article class="step-card" *ngFor="let paso of pasos; let index = index">
-        <div class="step-number">{{ index + 1 }}</div>
-
-        <div class="step-copy">
-          <span class="step-label">Paso {{ index + 1 }}</span>
-          <p>{{ paso }}</p>
-        </div>
-      </article>
+      @for (paso of pasos; track paso; let index = $index) {
+        <article class="step-card">
+          <div class="step-number">{{ index + 1 }}</div>
+          <div class="step-copy">
+            <span class="step-label">Paso {{ index + 1 }}</span>
+            <p>{{ paso }}</p>
+          </div>
+        </article>
+      }
     </div>
   </section>
 
@@ -92,82 +95,88 @@
           1. ¿Qué debes hacer antes de continuar con el envío?
         </h4>
 
-        <label class="option-card" *ngFor="let opcion of opcionesPregunta1">
-          <input
-            type="radio"
-            name="pregunta1"
-            [value]="opcion.value"
-            [(ngModel)]="respuesta1" />
+        @for (opcion of opcionesPregunta1; track opcion) {
+          <label class="option-card">
+            <input
+              type="radio"
+              name="pregunta1"
+              [value]="opcion.value"
+              [(ngModel)]="respuesta1" />
+              <span>{{ opcion.label }}</span>
+            </label>
+          }
+        </div>
 
-          <span>{{ opcion.label }}</span>
-        </label>
-      </div>
+        <div class="quiz-block" aria-labelledby="pregunta2">
+          <h4 id="pregunta2">
+            2. ¿Qué conviene revisar al ingresar el monto?
+          </h4>
 
-      <div class="quiz-block" aria-labelledby="pregunta2">
-        <h4 id="pregunta2">
-          2. ¿Qué conviene revisar al ingresar el monto?
-        </h4>
+          @for (opcion of opcionesPregunta2; track opcion) {
+            <label class="option-card">
+              <input
+                type="radio"
+                name="pregunta2"
+                [value]="opcion.value"
+                [(ngModel)]="respuesta2" />
+                <span>{{ opcion.label }}</span>
+              </label>
+            }
+          </div>
 
-        <label class="option-card" *ngFor="let opcion of opcionesPregunta2">
-          <input
-            type="radio"
-            name="pregunta2"
-            [value]="opcion.value"
-            [(ngModel)]="respuesta2" />
+          <div class="quiz-block" aria-labelledby="pregunta3">
+            <h4 id="pregunta3">
+              3. ¿Qué es recomendable hacer al terminar?
+            </h4>
 
-          <span>{{ opcion.label }}</span>
-        </label>
-      </div>
+            @for (opcion of opcionesPregunta3; track opcion) {
+              <label class="option-card">
+                <input
+                  type="radio"
+                  name="pregunta3"
+                  [value]="opcion.value"
+                  [(ngModel)]="respuesta3" />
+                  <span>{{ opcion.label }}</span>
+                </label>
+              }
+            </div>
 
-      <div class="quiz-block" aria-labelledby="pregunta3">
-        <h4 id="pregunta3">
-          3. ¿Qué es recomendable hacer al terminar?
-        </h4>
+            <div class="button-group">
+              <ion-button
+                expand="full"
+                class="contrast-btn action-btn"
+                (click)="calificarRespuestas()"
+                aria-label="Calificar respuestas del módulo enviar dinero">
+                Calificar respuestas
+              </ion-button>
+            </div>
+          </form>
 
-        <label class="option-card" *ngFor="let opcion of opcionesPregunta3">
-          <input
-            type="radio"
-            name="pregunta3"
-            [value]="opcion.value"
-            [(ngModel)]="respuesta3" />
+          @if (mensaje) {
+            <div class="feedback-card" role="status" aria-live="polite">
+              <div class="feedback-icon">✓</div>
+              <div>
+                <p class="feedback-message">{{ mensaje }}</p>
+                @if (puntaje) {
+                  <p class="feedback-score">
+                    Puntaje: {{ puntaje }}%
+                  </p>
+                }
+                @if (ultimaActualizacion) {
+                  <p class="feedback-time">
+                    Guardado: {{ ultimaActualizacion | date:'medium' }}
+                  </p>
+                }
+              </div>
+            </div>
+          }
+        </section>
 
-          <span>{{ opcion.label }}</span>
-        </label>
-      </div>
-
-      <div class="button-group">
         <ion-button
-          expand="full"
-          class="contrast-btn action-btn"
-          (click)="calificarRespuestas()"
-          aria-label="Calificar respuestas del módulo enviar dinero">
-          Calificar respuestas
+          expand="block"
+          class="contrast-btn back-button"
+          routerLink="/modulos"
+          aria-label="Volver a los módulos educativos">
+          ⬅ Volver a módulos
         </ion-button>
-      </div>
-    </form>
-
-    <div *ngIf="mensaje" class="feedback-card" role="status" aria-live="polite">
-      <div class="feedback-icon">✓</div>
-
-      <div>
-        <p class="feedback-message">{{ mensaje }}</p>
-
-        <p *ngIf="puntaje" class="feedback-score">
-          Puntaje: {{ puntaje }}%
-        </p>
-
-        <p *ngIf="ultimaActualizacion" class="feedback-time">
-          Guardado: {{ ultimaActualizacion | date:'medium' }}
-        </p>
-      </div>
-    </div>
-  </section>
-
-  <ion-button
-    expand="block"
-    class="contrast-btn back-button"
-    routerLink="/modulos"
-    aria-label="Volver a los módulos educativos">
-    ⬅ Volver a módulos
-  </ion-button>
-</ion-content>
+      </ion-content>

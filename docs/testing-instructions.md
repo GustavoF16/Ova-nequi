@@ -7,7 +7,8 @@ persistencia, seguridad local y sincronización remota opcional.
 
 ## Prerrequisitos
 
-- Node.js compatible con Angular 20.
+- Node.js 24, igual que la versión configurada en CI. No se ha declarado ni
+  validado una versión mínima inferior.
 - npm.
 - JDK y Android SDK para compilar Android.
 - Teléfono Android o emulador.
@@ -18,8 +19,8 @@ persistencia, seguridad local y sincronización remota opcional.
 Desde la raíz:
 
 ```powershell
-npm install
-npm test -- --watch=false --browsers=ChromeHeadless
+npm ci
+npm test
 npm run lint
 npm run build
 npx cap sync android
@@ -27,8 +28,9 @@ Set-Location android
 .\gradlew.bat assembleDebug --no-daemon
 ```
 
-La última ejecución de Jenkins documentada reportó 17/17 pruebas exitosas.
-Revisa el resultado de la ejecución actual en lugar de asumir un conteo fijo.
+Vitest usa Chrome real mediante Playwright; instala Chrome para ejecutar las
+pruebas localmente. Revisa el resultado actual del runner para confirmar el
+conteo de pruebas.
 El build puede mostrar
 advertencias CommonJS de dependencias de generación PDF; no son fallos.
 

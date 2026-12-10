@@ -1,7 +1,6 @@
 import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 import { FormsModule } from '@angular/forms';
-import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { StorageService, SurveyAnswers } from '../../services/storage.service';
@@ -15,7 +14,6 @@ import { NetworkService } from '../../services/network.service';
   imports: [
     IonicModule,
     FormsModule,
-    CommonModule,
     RouterModule
   ]
 })

@@ -8,6 +8,13 @@ desarrollo. Describe el estado verificado del proyecto al 14 de noviembre de
 diciembre de 2026; los resultados anteriores conservan sus fechas y no deben
 interpretarse como una nueva ejecución.
 
+## Actualización verificada — 9 de diciembre de 2026
+
+El runner activo es Vitest 4 con Chrome mediante Playwright. `npm test`
+ejecuta las pruebas y genera cobertura Istanbul en `coverage/app`, conservando
+la ruta que consume SonarQube. La línea base histórica posterior conserva las
+versiones y comandos que estaban vigentes en su fecha.
+
 ## Identidad del proyecto
 
 - Nombre: OVA Nequi.

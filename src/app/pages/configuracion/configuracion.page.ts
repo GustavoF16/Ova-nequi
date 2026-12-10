@@ -1,7 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 import { FormsModule } from '@angular/forms';
-import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { StorageService, AppSettings } from '../../services/storage.service';
 import { LoggingService } from '../../services/logging.service';
@@ -13,7 +12,6 @@ import { LoggingService } from '../../services/logging.service';
   imports: [
     IonicModule,
     FormsModule,
-    CommonModule,
     RouterModule
   ]
 })

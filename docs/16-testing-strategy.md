@@ -66,11 +66,10 @@ Las pruebas buscan garantizar:
 
 
 
-\## Jasmine
+\## Vitest
 
-
-
-Framework principal de pruebas.
+Framework principal de pruebas unitarias. Las suites se encuentran en
+`src/app/**/*.spec.ts`.
 
 
 
@@ -80,7 +79,7 @@ Uso:
 
 ```text
 
-Pruebas Unitarias
+Ejecución y aserciones
 
 ```
 
@@ -90,11 +89,9 @@ Pruebas Unitarias
 
 
 
-\## Karma
+\## Playwright
 
-
-
-Test Runner.
+Vitest ejecuta las pruebas en Chrome real mediante Playwright.
 
 
 
@@ -104,10 +101,8 @@ Responsabilidades:
 
 ```text
 
-Ejecución
-
-Cobertura
-
+Navegador Chromium
+Modo headless
 Automatización
 
 ```
@@ -151,9 +146,7 @@ Testing Angular
 
 
 ```text
-
-karma.conf.js
-
+vitest.config.ts
 ```
 
 
@@ -168,9 +161,8 @@ karma.conf.js
 
 ```text
 
-Jasmine
-
-Angular Build Angular
+Vitest
+Angular TestBed
 
 ```
 
@@ -190,7 +182,7 @@ Actual:
 
 ```text
 
-Chrome
+Chrome real a través de Playwright
 
 ```
 
@@ -1259,12 +1251,14 @@ OVA Nequi posee una infraestructura de pruebas configurada correctamente mediant
 
 
 
-\- Jasmine.
+\- Vitest.
 
-\- Karma.
+\- Playwright.
 
 \- Angular TestBed.
 
 
 
-Aunque actualmente la cobertura funcional es básica, la arquitectura está preparada para evolucionar hacia pruebas unitarias completas, integración continua y pruebas End To End.
+La suite activa contiene 34 pruebas en 14 archivos y se ejecuta en Chrome
+real. El reporte Istanbul se publica en `coverage/app` para la integración
+con SonarQube. Las pruebas unitarias no sustituyen las pruebas End To End.

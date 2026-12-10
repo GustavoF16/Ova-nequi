@@ -1,6 +1,5 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { jsPDF } from 'jspdf';
@@ -17,7 +16,6 @@ import { NetworkService } from '../../services/network.service';
   standalone: true,
   imports: [
     IonicModule,
-    CommonModule,
     FormsModule,
     RouterModule
   ]

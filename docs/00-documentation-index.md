@@ -640,9 +640,9 @@ Incluye:
 
 
 
-\- Karma.
+\- Vitest.
 
-\- Jasmine.
+\- Cobertura Istanbul.
 
 \- Cobertura.
 

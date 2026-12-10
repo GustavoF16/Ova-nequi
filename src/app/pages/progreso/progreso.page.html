@@ -12,9 +12,11 @@
       Revisa tu progreso y los pasos siguientes para completar el curso.
     </p>
 
-    <div *ngIf="!isOnline" class="status-note" role="status">
-      Estás sin conexión. El progreso mostrado se basa en datos guardados localmente y puede actualizarse cuando recuperes la red.
-    </div>
+    @if (!isOnline) {
+      <div class="status-note" role="status">
+        Estás sin conexión. El progreso mostrado se basa en datos guardados localmente y puede actualizarse cuando recuperes la red.
+      </div>
+    }
 
     <div
       class="progress-group"
@@ -39,51 +41,54 @@
     </div>
 
     <div class="modules-list">
-      <div class="module-card" *ngFor="let key of moduleKeys">
-        <div class="module-info">
-          <h3>{{ moduleLabels[key] }}</h3>
-
-          <p>
-            {{
+      @for (key of moduleKeys; track key) {
+        <div class="module-card">
+          <div class="module-info">
+            <h3>{{ moduleLabels[key] }}</h3>
+            <p>
+              {{
               key === 'modulos'
-                ? 'Aprende los conceptos básicos de Nequi.'
-                : key === 'sendMoney'
-                ? 'Sigue la guía práctica y valida lo aprendido enviando dinero de forma segura.'
-                : key === 'receivePayments'
-                ? 'Practica cómo recibir dinero con una actividad interactiva.'
-                : key === 'payServices'
-                ? 'Resuelve crucigrama y sopa de letras para dominar los pagos de servicios.'
-                : key === 'simulation'
-                ? 'Ejecuta una prueba práctica de envío de dinero.'
-                : key === 'survey'
-                ? 'Comparte tu experiencia para continuar.'
-                : 'Genera tu certificado de cierre.'
-            }}
-          </p>
-
-          <p class="module-percentage">
-            Progreso: {{ getModuleProgress(key) * 100 | number:'1.0-0' }}%
-          </p>
+              ? 'Aprende los conceptos básicos de Nequi.'
+              : key === 'sendMoney'
+              ? 'Sigue la guía práctica y valida lo aprendido enviando dinero de forma segura.'
+              : key === 'receivePayments'
+              ? 'Practica cómo recibir dinero con una actividad interactiva.'
+              : key === 'payServices'
+              ? 'Resuelve crucigrama y sopa de letras para dominar los pagos de servicios.'
+              : key === 'simulation'
+              ? 'Ejecuta una prueba práctica de envío de dinero.'
+              : key === 'survey'
+              ? 'Comparte tu experiencia para continuar.'
+              : 'Genera tu certificado de cierre.'
+              }}
+            </p>
+            <p class="module-percentage">
+              Progreso: {{ getModuleProgress(key) * 100 | number:'1.0-0' }}%
+            </p>
+          </div>
+          @if (getModuleProgress(key) === 0) {
+            <span
+              class="module-status not-started"
+              >
+              No iniciado
+            </span>
+          }
+          @if (getModuleProgress(key) > 0 && getModuleProgress(key) < 1) {
+            <span
+              class="module-status in-progress"
+              >
+              En progreso
+            </span>
+          }
+          @if (getModuleProgress(key) >= 1) {
+            <span
+              class="module-status completed"
+              >
+              Completado
+            </span>
+          }
         </div>
-
-        <span
-          class="module-status not-started"
-          *ngIf="getModuleProgress(key) === 0">
-          No iniciado
-        </span>
-
-        <span
-          class="module-status in-progress"
-          *ngIf="getModuleProgress(key) > 0 && getModuleProgress(key) < 1">
-          En progreso
-        </span>
-
-        <span
-          class="module-status completed"
-          *ngIf="getModuleProgress(key) >= 1">
-          Completado
-        </span>
-      </div>
+      }
     </div>
 
     <div class="status-note" role="status">

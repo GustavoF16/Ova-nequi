@@ -14,9 +14,11 @@
         Completa tus datos y genera un certificado listo para guardar o imprimir.
       </p>
 
-      <div *ngIf="!isOnline" class="status-note" role="status">
-        No hay conexión. El certificado se guarda localmente y podrás descargarlo cuando recuperes la red.
-      </div>
+      @if (!isOnline) {
+        <div class="status-note" role="status">
+          No hay conexión. El certificado se guarda localmente y podrás descargarlo cuando recuperes la red.
+        </div>
+      }
 
       <!-- CORREGIDO PARA ANDROID -->
       <div class="certificate-form-grid">
@@ -31,100 +33,101 @@
             [(ngModel)]="nombre"
             aria-label="Nombre completo del participante"
             placeholder="Tu nombre aquí">
-        </div>
+          </div>
 
-        <div class="certificate-field">
-          <label for="fecha">Fecha de emisión</label>
+          <div class="certificate-field">
+            <label for="fecha">Fecha de emisión</label>
 
-          <input
-            id="fecha"
-            class="certificate-native-input"
-            type="text"
-            [(ngModel)]="fecha"
-            aria-label="Fecha de emisión del certificado"
-            placeholder="DD/MM/AAAA">
-        </div>
+            <input
+              id="fecha"
+              class="certificate-native-input"
+              type="text"
+              [(ngModel)]="fecha"
+              aria-label="Fecha de emisión del certificado"
+              placeholder="DD/MM/AAAA">
+            </div>
 
+          </div>
+
+          <div
+            class="certificate-preview"
+            aria-label="Vista previa del certificado">
+
+            <div class="certificate-header">
+              Certificado de finalización
+            </div>
+
+            <div class="certificate-recipient">
+              Otorgado a
+            </div>
+
+            <h3>{{ nombre }}</h3>
+
+            @if (cedula) {
+              <p
+                class="certificate-id"
+                >
+                C.C. {{ cedula }}
+              </p>
+            }
+
+            <p class="certificate-course">
+              por completar el curso
+              <strong>Uso básico de Nequi</strong>
+            </p>
+
+            <p class="certificate-date">
+              Emitido el {{ fecha }}
+            </p>
+
+          </div>
+
+          <div class="button-group">
+
+            <ion-button
+              expand="block"
+              class="contrast-btn"
+              color="success"
+              [disabled]="generando"
+              (click)="generarCertificado()"
+              aria-label="Guardar certificado">
+
+              {{ generando ? 'Guardando...' : 'Guardar certificado' }}
+
+            </ion-button>
+
+            <ion-button
+              expand="block"
+              fill="outline"
+              class="contrast-btn"
+              (click)="descargarPDF()"
+              aria-label="Descargar certificado en PDF">
+
+              Descargar PDF
+
+            </ion-button>
+
+          </div>
+
+          @if (mensaje) {
+            <div
+              class="status-note"
+              role="status"
+              aria-live="polite">
+              {{ mensaje }}
+            </div>
+          }
+
+        </section>
       </div>
 
-      <div
-        class="certificate-preview"
-        aria-label="Vista previa del certificado">
+      <ion-button
+        expand="block"
+        class="contrast-btn back-button"
+        routerLink="/home"
+        aria-label="Volver al menú principal">
 
-        <div class="certificate-header">
-          Certificado de finalización
-        </div>
+        ⬅ Volver al menú
 
-        <div class="certificate-recipient">
-          Otorgado a
-        </div>
-
-        <h3>{{ nombre }}</h3>
-
-        <p
-          class="certificate-id"
-          *ngIf="cedula">
-          C.C. {{ cedula }}
-        </p>
-
-        <p class="certificate-course">
-          por completar el curso
-          <strong>Uso básico de Nequi</strong>
-        </p>
-
-        <p class="certificate-date">
-          Emitido el {{ fecha }}
-        </p>
-
-      </div>
-
-      <div class="button-group">
-
-        <ion-button
-          expand="block"
-          class="contrast-btn"
-          color="success"
-          [disabled]="generando"
-          (click)="generarCertificado()"
-          aria-label="Guardar certificado">
-
-          {{ generando ? 'Guardando...' : 'Guardar certificado' }}
-
-        </ion-button>
-
-        <ion-button
-          expand="block"
-          fill="outline"
-          class="contrast-btn"
-          (click)="descargarPDF()"
-          aria-label="Descargar certificado en PDF">
-
-          Descargar PDF
-
-        </ion-button>
-
-      </div>
-
-      <div
-        *ngIf="mensaje"
-        class="status-note"
-        role="status"
-        aria-live="polite">
-
-        {{ mensaje }}
-
-      </div>
-
-    </section>
-  </div>
-
-  <ion-button
-    expand="block"
-    class="contrast-btn back-button"
-    routerLink="/home"
-    aria-label="Volver al menú principal">
-
-    ⬅ Volver al menú
-
-  </ion-button>
-</ion-content>
+      </ion-button>
+    </ion-content>
