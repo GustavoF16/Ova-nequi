@@ -2,7 +2,8 @@ import type { MockedObject } from "vitest";
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
-import { CertificadosPage } from './certificados.page';
+import { CertificateDocument, CertificadosPage } from './certificados.page';
+import { Capacitor } from '@capacitor/core';
 import { NetworkService } from '../../services/network.service';
 import { StorageService } from '../../services/storage.service';
 import { of } from 'rxjs';
@@ -100,5 +101,62 @@ describe('CertificadosPage', () => {
         expect(storageService.saveModuleProgressForCurrentUser).toHaveBeenCalledWith('certificate', 1);
         expect(component.mensaje).toBe('✅ Certificado generado correctamente');
         expect(component.generando).toBe(false);
+    });
+
+    it('prevents a second save while course completion is being checked', async () => {
+        let completeCheck!: (progress: Record<string, number>) => void;
+        storageService.loadAllModuleProgressForCurrentUser.mockReturnValue(new Promise(resolve => {
+            completeCheck = resolve;
+        }));
+
+        const firstSave = component.generarCertificado();
+        await component.generarCertificado();
+        completeCheck({ sendMoney: 1, receivePayments: 1, payServices: 1, simulation: 1, survey: 1 });
+        await firstSave;
+
+        expect(storageService.loadAllModuleProgressForCurrentUser).toHaveBeenCalledTimes(1);
+        expect(storageService.saveCertificate).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        [true, '📄 PDF guardado correctamente'],
+        [false, 'Guardado del PDF cancelado']
+    ])('reports the Android document picker result', async (saved, message) => {
+        storageService.loadAllModuleProgressForCurrentUser.mockResolvedValue({
+            sendMoney: 1, receivePayments: 1, payServices: 1, simulation: 1, survey: 1
+        });
+        const platform = vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+        const save = vi.spyOn(CertificateDocument, 'save').mockResolvedValue({ saved });
+
+        try {
+            await component.descargarPDF();
+            expect(save).toHaveBeenCalledWith({
+                fileName: 'certificado-nequi.pdf',
+                data: expect.stringMatching(/^JVBER/)
+            });
+            expect(component.mensaje).toBe(message);
+        } finally {
+            save.mockRestore();
+            platform.mockRestore();
+        }
+    });
+
+    it('reports an Android document save failure', async () => {
+        storageService.loadAllModuleProgressForCurrentUser.mockResolvedValue({
+            sendMoney: 1, receivePayments: 1, payServices: 1, simulation: 1, survey: 1
+        });
+        const platform = vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+        const save = vi.spyOn(CertificateDocument, 'save').mockRejectedValue(new Error('save failed'));
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        try {
+            await component.descargarPDF();
+            expect(component.mensaje).toBe('❌ Error guardando PDF');
+            expect(log).toHaveBeenCalled();
+        } finally {
+            log.mockRestore();
+            save.mockRestore();
+            platform.mockRestore();
+        }
     });
 });

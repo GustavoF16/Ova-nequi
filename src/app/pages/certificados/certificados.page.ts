@@ -4,10 +4,18 @@ import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { jsPDF } from 'jspdf';
 import { Subscription } from 'rxjs';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { StorageService } from '../../services/storage.service';
 import { NetworkService } from '../../services/network.service';
+
+const nativeCertificateDocument = registerPlugin<{
+  save(options: { fileName: string; data: string }): Promise<{ saved: boolean }>;
+}>('CertificateDocument');
+
+export const CertificateDocument = {
+  save: (options: { fileName: string; data: string }) => nativeCertificateDocument.save(options)
+};
 
 @Component({
   selector: 'app-certificados',
@@ -108,20 +116,20 @@ export class CertificadosPage implements OnInit, OnDestroy {
       return;
     }
 
-    const completed =
-      await this.cursoCompletado();
-
-    if (!completed) {
-
-      this.mensaje =
-        '⚠️ Debes completar todos los módulos, la simulación y la encuesta antes de generar el certificado.';
-
-      return;
-    }
-
     this.generando = true;
 
     try {
+      const completed =
+        await this.cursoCompletado();
+
+      if (!completed) {
+
+        this.mensaje =
+          '⚠️ Debes completar todos los módulos, la simulación y la encuesta antes de generar el certificado.';
+
+        return;
+      }
+
       await this.storageService.saveCertificate({
         nombre: this.nombre,
         fecha: this.fecha
@@ -339,7 +347,20 @@ export class CertificadosPage implements OnInit, OnDestroy {
 
     const fileName = 'certificado-nequi.pdf';
 
-    if (Capacitor.isNativePlatform()) {
+    if (Capacitor.getPlatform() === 'android') {
+
+      try {
+        const base64 = doc.output('datauristring').split(',')[1];
+        const result = await CertificateDocument.save({ fileName, data: base64 });
+        this.mensaje = result.saved
+          ? '📄 PDF guardado correctamente'
+          : 'Guardado del PDF cancelado';
+      } catch (error) {
+        console.error('ERROR PDF:', error);
+        this.mensaje = '❌ Error guardando PDF';
+      }
+
+    } else if (Capacitor.isNativePlatform()) {
 
       try {
 
