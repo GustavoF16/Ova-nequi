@@ -36,14 +36,11 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Run unit tests with coverage
-        run: npm test -- --configuration=ci --browsers=ChromeHeadless --code-coverage
+      - name: Type-check unit tests
+        run: npx tsc --noEmit -p tsconfig.spec.json
 
-      - name: Validate experimental Vitest suite
-        if: github.ref == 'refs/heads/chore/vitest-test-migration'
-        run: |
-          npx tsc --noEmit -p tsconfig.vitest.json
-          npx ng run app:vitest --watch=false --coverage --runner-config=vitest.browser.config.ts
+      - name: Run unit tests with coverage
+        run: npm test
 
       - name: Build Angular production bundle
         run: npm run build -- --configuration=production

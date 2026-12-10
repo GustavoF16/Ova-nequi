@@ -104,34 +104,6 @@
             "buildTarget": "app:build"
           }
         },
-        "test": {
-          "builder": "@angular-devkit/build-angular:karma",
-          "options": {
-            "main": "src/test.ts",
-            "polyfills": "src/polyfills.ts",
-            "tsConfig": "tsconfig.spec.json",
-            "karmaConfig": "karma.conf.js",
-            "inlineStyleLanguage": "scss",
-            "assets": [
-              {
-                "glob": "**/*",
-                "input": "src/assets",
-                "output": "assets"
-              }
-            ],
-            "styles": [
-              "src/global.scss",
-              "src/theme/variables.scss"
-            ],
-            "scripts": []
-          },
-          "configurations": {
-            "ci": {
-              "progress": false,
-              "watch": false
-            }
-          }
-        },
         "vitest-build": {
           "builder": "@angular/build:application",
           "options": {
@@ -151,11 +123,11 @@
           "builder": "@angular/build:unit-test",
           "options": {
             "buildTarget": "app:vitest-build",
-            "tsConfig": "tsconfig.vitest.json",
+            "tsConfig": "tsconfig.spec.json",
             "runnerConfig": "vitest.config.ts",
             "coverageInclude": ["src/app/**/*.ts"],
-            "coverageExclude": ["src/**/*.vitest.ts", "src/**/*.spec.ts"],
-            "include": ["src/app/**/*.vitest.ts"]
+            "coverageExclude": ["src/**/*.spec.ts"],
+            "include": ["src/app/**/*.spec.ts"]
           }
         },
         "lint": {

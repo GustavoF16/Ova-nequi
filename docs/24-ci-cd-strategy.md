@@ -26,7 +26,8 @@ El workflow de GitHub Actions se dispara en `push`, `pull_request` y `workflow_d
 2. Node.js 24 y caché npm.
 3. `npm ci`.
 4. `npm run lint`.
-5. Pruebas unitarias con ChromeHeadless y reporte de cobertura.
+5. Pruebas unitarias con Vitest en Chrome mediante Playwright y reporte
+   Istanbul en `coverage/app/lcov.info`.
 6. Build Angular de producción.
 7. `docker compose config --quiet`.
 8. Build de la imagen y smoke test HTTP en `/login`.
@@ -35,6 +36,11 @@ El workflow de GitHub Actions se dispara en `push`, `pull_request` y `workflow_d
 En PR, el workflow conserva sus verificaciones habituales de lint, pruebas y compilación. El plan Free no ejecuta un análisis Sonar con Quality Gate antes de fusionar; el análisis Cloud ocurre en el push a `main` generado por el merge.
 
 Jenkins conserva sus validaciones locales en el agente Windows y sondea cambios del repositorio cada cinco minutos (`pollSCM`). El análisis SonarQube se reintenta hasta tres veces, con esperas progresivas de 15 y 30 segundos. Si los intentos fallan, la ejecución queda `UNSTABLE`, continúa con build, validaciones y espera del CI de GitHub Actions, pero omite el despliegue local. Para `main`, antes de desplegar consulta la API pública de GitHub Actions filtrando por SHA, rama, evento `push` y workflow `ci.yml`; espera hasta 15 minutos y falla de forma cerrada si el run no concluye exitosamente. Así no se expone el Jenkins local a GitHub ni se agrega un token al repositorio. El primer build de `main` inicializa la revisión que Jenkins usa para el sondeo; después, los nuevos cambios detectados en `main` inician la pipeline automáticamente. Las rutas absolutas Docker y el uso de `npm install` siguen siendo deuda de portabilidad; las validaciones de Actions y Jenkins no son idénticas.
+
+Con Vitest, la etapa de pruebas de Jenkins usa `npm test` y genera
+`coverage/app/lcov.info`, la ruta configurada para SonarQube. La ejecución
+completa de Jenkins y la importación de cobertura por Sonar deben verificarse
+en el entorno de CI; generar el archivo localmente no demuestra su análisis.
 
 ### Flujo del despliegue local en esta rama
 

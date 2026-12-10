@@ -11,7 +11,7 @@
 > Capacitor CLI; estos hallazgos deben revalidarse y no se consideran
 > corregidos por la integración de CI.
 
-> Dependencias (9 de diciembre de 2026): se aplicaron overrides para actualizar
+> Dependencias antes del corte a Vitest (9 de diciembre de 2026): se aplicaron overrides para actualizar
 > `http-proxy-middleware` 3.0.7 a 3.0.11 y `terser` 5.43.1 a 5.51.4 en
 > `@angular-devkit/build-angular`, conservando `http-proxy-middleware` 2.0.12
 > para `webpack-dev-server`. Además, se actualizó `websocket-driver` de 0.7.5
@@ -19,22 +19,22 @@
 > verificarse los transportes WebSocket y XHR al modificar esa cadena.
 > También se aplicaron overrides fuera de rango para `uuid` 11.1.1 en
 > `sockjs`, y para `glob` 14.0.9 y `minimatch` 11.0.12 bajo `@angular/cli`.
-> La auditoría registró 7 alertas moderadas vinculadas a la cadena de pruebas
-> de Karma y una alta para `tar`; ninguna con `npm audit --omit=dev`. Estos
-> resultados pueden cambiar con nuevos avisos.
+> En esa auditoría previa se registraron 7 alertas moderadas vinculadas a la
+> cadena de pruebas de Karma y una alta para `tar`. Estos resultados pueden
+> cambiar con nuevos avisos.
 > Revisar los overrides al actualizar Angular y retirarlos cuando ya no sean
 > necesarios. Las alertas restantes requieren evaluación y validación antes de
 > actualizar dependencias fuera de sus rangos compatibles.
 
-> Migración a Angular 21: el cambio de versión no elimina por sí solo las
-> alertas de Karma. La auditoría continúa con 7 moderadas y 1 alta de
-> desarrollo, y ninguna en `npm audit --omit=dev`. La migración de pruebas a
-> Vitest debe evaluarse y verificarse por separado; no forzar `glob` moderno
-> en Karma, pues utiliza su API antigua. Angular 21 ya no soporta las
-> versiones configuradas Chrome/Edge 107-110, Firefox 106-111 y Safari/iOS
-> 16.1-16.3: comprobar los dispositivos destinatarios antes de promover.
-> Las pruebas con ChromeHeadless requieren verificación en CI: el navegador
-> no inicia en el entorno local, tanto antes como después de la actualización.
+> Corte a Vitest (9 de diciembre de 2026): `npm test` ejecuta 14 suites y
+> 34 pruebas en Chrome mediante Playwright; la cobertura Istanbul se conserva
+> en `coverage/app/lcov.info` para Sonar. El corte quitó dos alertas moderadas
+> de desarrollo; la auditoría actual registra 5 moderadas y 1 alta, sin
+> vulnerabilidades de producción. Las alertas restantes pertenecen a la
+> cadena de herramientas Angular y a `tar`; deben revisarse por separado antes
+> de actualizar versiones mayores. Angular 21 no soporta las versiones
+> configuradas Chrome/Edge 107-110, Firefox 106-111 y Safari/iOS 16.1-16.3:
+> comprobar los dispositivos destinatarios antes de promover.
 
 
 
