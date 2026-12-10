@@ -43,7 +43,7 @@ jobs:
         if: github.ref == 'refs/heads/chore/vitest-test-migration'
         run: |
           npx tsc --noEmit -p tsconfig.vitest.json
-          npx ng run app:vitest --watch=false --coverage
+          npx ng run app:vitest --watch=false --coverage --runner-config=vitest.browser.config.ts
 
       - name: Build Angular production bundle
         run: npm run build -- --configuration=production
