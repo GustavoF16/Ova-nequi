@@ -39,6 +39,12 @@ jobs:
       - name: Run unit tests with coverage
         run: npm test -- --configuration=ci --browsers=ChromeHeadless --code-coverage
 
+      - name: Validate experimental Vitest suite
+        if: github.ref == 'refs/heads/chore/vitest-test-migration'
+        run: |
+          npx tsc --noEmit -p tsconfig.vitest.json
+          npx ng run app:vitest --watch=false --coverage
+
       - name: Build Angular production bundle
         run: npm run build -- --configuration=production
 

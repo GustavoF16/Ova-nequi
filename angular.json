@@ -132,6 +132,32 @@
             }
           }
         },
+        "vitest-build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "src/main.ts",
+            "tsConfig": "tsconfig.app.json",
+            "inlineStyleLanguage": "scss",
+            "polyfills": ["src/polyfills.ts", "zone.js"],
+            "assets": [
+              { "glob": "**/*", "input": "src/assets", "output": "assets" }
+            ],
+            "styles": ["src/global.scss", "src/theme/variables.scss"],
+            "optimization": false,
+            "sourceMap": true
+          }
+        },
+        "vitest": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "buildTarget": "app:vitest-build",
+            "tsConfig": "tsconfig.vitest.json",
+            "runnerConfig": "vitest.config.ts",
+            "coverageInclude": ["src/app/**/*.ts"],
+            "coverageExclude": ["src/**/*.vitest.ts", "src/**/*.spec.ts"],
+            "include": ["src/app/**/*.vitest.ts"]
+          }
+        },
         "lint": {
           "builder": "@angular-eslint/builder:lint",
           "options": {

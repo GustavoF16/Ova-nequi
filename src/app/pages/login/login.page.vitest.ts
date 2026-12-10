@@ -1,0 +1,126 @@
+import type { MockedObject } from "vitest";
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { Router, provideRouter } from '@angular/router';
+import { LoginPage } from './login.page';
+import { StorageService } from '../../services/storage.service';
+
+describe('LoginPage', () => {
+    let component: LoginPage;
+    let fixture: ComponentFixture<LoginPage>;
+    let storageService: MockedObject<Pick<StorageService,
+        'loadLogin' | 'loadUserProfile' | 'verifyPassword' | 'saveLogin' | 'hashPassword' | 'saveUserProfile'>>;
+    let router: Router;
+
+    beforeEach(() => {
+        storageService = {
+            loadLogin: vi.fn().mockName("StorageService.loadLogin"),
+            loadUserProfile: vi.fn().mockName("StorageService.loadUserProfile"),
+            verifyPassword: vi.fn().mockName("StorageService.verifyPassword"),
+            saveLogin: vi.fn().mockName("StorageService.saveLogin"),
+            hashPassword: vi.fn().mockName("StorageService.hashPassword"),
+            saveUserProfile: vi.fn().mockName("StorageService.saveUserProfile")
+        };
+        storageService.loadLogin.mockResolvedValue(null);
+        storageService.loadUserProfile.mockResolvedValue(null);
+        storageService.verifyPassword.mockResolvedValue(false);
+        storageService.saveLogin.mockResolvedValue();
+        storageService.hashPassword.mockResolvedValue({
+            salt: 'new-salt',
+            hash: 'new-hash'
+        });
+        storageService.saveUserProfile.mockResolvedValue();
+
+        TestBed.configureTestingModule({
+            imports: [LoginPage],
+            providers: [
+                provideHttpClient(),
+                provideRouter([]),
+                { provide: StorageService, useValue: storageService }
+            ]
+        });
+
+        fixture = TestBed.createComponent(LoginPage);
+        component = fixture.componentInstance;
+        fixture.detectChanges();
+
+        router = TestBed.inject(Router);
+        vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    });
+
+    it('should create', () => {
+        expect(component).toBeTruthy();
+    });
+
+    it('rejects missing credentials without looking up a user', async () => {
+        component.email = 'ana@example.com';
+
+        await component.login();
+
+        expect(component.mensaje).toBe('⚠️ Ingresa correo y contraseña');
+        expect(storageService.loadUserProfile).not.toHaveBeenCalled();
+    });
+
+    it('rejects an invalid email before looking up a user', async () => {
+        component.email = 'not-an-email';
+        component.password = 'Password1';
+
+        await component.login();
+
+        expect(component.mensaje).toBe('⚠️ Ingresa un correo electrónico válido');
+        expect(storageService.loadUserProfile).not.toHaveBeenCalled();
+    });
+
+    it('reports an unknown account without creating a session', async () => {
+        component.email = 'ana@example.com';
+        component.password = 'Password1';
+
+        await component.login();
+
+        expect(component.mensaje).toBe('⚠️ Usuario no encontrado. Regístrate primero.');
+        expect(storageService.saveLogin).not.toHaveBeenCalled();
+        expect(router.navigate).not.toHaveBeenCalled();
+    });
+
+    it('normalizes credentials and opens a session after password verification', async () => {
+        storageService.loadUserProfile.mockResolvedValue({
+            email: 'ana@example.com',
+            passwordHash: 'stored-hash',
+            salt: 'stored-salt'
+        });
+        storageService.verifyPassword.mockResolvedValue(true);
+        component.email = ' ANA@EXAMPLE.COM ';
+        component.password = ' Password1 ';
+
+        await component.login();
+
+        expect(storageService.loadUserProfile).toHaveBeenCalledWith('ana@example.com');
+        expect(storageService.verifyPassword).toHaveBeenCalledWith('Password1', 'stored-salt', 'stored-hash');
+        expect(storageService.saveLogin).toHaveBeenCalledWith({
+            email: 'ana@example.com'
+        });
+        expect(router.navigate).toHaveBeenCalledWith(['/home']);
+    });
+
+    it('migrates a legacy password to a hash after successful login', async () => {
+        storageService.loadUserProfile.mockResolvedValue({
+            email: 'ana@example.com',
+            password: 'legacy-password'
+        });
+        component.email = 'ana@example.com';
+        component.password = 'legacy-password';
+
+        await component.login();
+
+        expect(storageService.hashPassword).toHaveBeenCalledWith('legacy-password');
+        expect(storageService.saveUserProfile).toHaveBeenCalledWith(expect.objectContaining({
+            email: 'ana@example.com',
+            passwordHash: 'new-hash',
+            salt: 'new-salt',
+            password: undefined
+        }));
+        expect(storageService.saveLogin).toHaveBeenCalledWith({
+            email: 'ana@example.com'
+        });
+    });
+});
