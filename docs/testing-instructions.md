@@ -50,7 +50,9 @@ Prueba en este orden:
 4. Cerrar sesión y comprobar que las rutas internas quedan protegidas.
 5. Cerrar y abrir la app; verificar la sesión y el progreso esperados.
 6. Crear usuarios distintos y confirmar que no comparten progreso.
-7. Generar un certificado.
+7. Generar un certificado y descargarlo. Elegir una ubicación en el selector
+   de Android y abrir el PDF guardado; repetir sin conexión y comprobar que
+   cancelar el selector no informa que se guardó.
 8. Activar modo avión y esperar el cambio a “Sin conexión”.
 9. Completar la encuesta y confirmar el mensaje de guardado local.
 10. Desactivar modo avión y confirmar “En línea”.

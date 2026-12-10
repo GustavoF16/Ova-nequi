@@ -433,7 +433,8 @@ Capacitor 8
 MainActivity extends BridgeActivity
 ```
 
-No existen extensiones Android personalizadas.
+`CertificateDocumentPlugin` abre el selector de documentos de Android para
+guardar el PDF del certificado en la ubicación elegida por el usuario.
 
 ---
 
