@@ -1,0 +1,123 @@
+. (Join-Path $PSScriptRoot 'deploy-local-environment.ps1')
+
+$sha = '0123456789abcdef0123456789abcdef01234567'
+
+Describe 'Exclusive local deployment' {
+    BeforeEach {
+        $script:fakeContainers = @{
+            'ova-nequi-integration' = @{ Id = ('a' * 64); Image = 'ova-nequi:integration-old'; Running = $true; Label = '' }
+            'ova-nequi-app' = @{ Id = ('b' * 64); Image = 'ova-nequi:latest'; Running = $false; Label = '' }
+        }
+        Mock Assert-CurrentCommit {}
+        Mock Wait-LocalApplication {}
+        Mock Invoke-DockerCommand {
+            switch ($Arguments[0]) {
+                'image' { return 'sha256:test' }
+                'ps' { return @($script:fakeContainers.Keys) }
+                'inspect' {
+                    $container = $script:fakeContainers[$Arguments[-1]]
+                    if ($Arguments[2] -eq '{{.Id}}|{{.Config.Image}}|{{.State.Running}}') {
+                        return "$($container.Id)|$($container.Image)|$($container.Running.ToString().ToLowerInvariant())"
+                    }
+                    if ($Arguments[2] -eq '{{.Id}}') { return $container.Id }
+                    return $container.Label
+                }
+                'stop' { $script:fakeContainers[$Arguments[1]].Running = $false }
+                'start' { $script:fakeContainers[$Arguments[1]].Running = $true }
+                'rename' {
+                    $script:fakeContainers[$Arguments[2]] = $script:fakeContainers[$Arguments[1]]
+                    $script:fakeContainers.Remove($Arguments[1])
+                }
+                'run' {
+                    $target = $Arguments[[array]::IndexOf($Arguments, '--name') + 1]
+                    $label = $Arguments[[array]::IndexOf($Arguments, '--label') + 1]
+                    $script:fakeContainers[$target] = @{
+                        Id = ('c' * 64)
+                        Image = $Arguments[-1]
+                        Running = $true
+                        Label = $label.Split('=')[1]
+                    }
+                    return 'new-container'
+                }
+                'rm' { $script:fakeContainers.Remove($Arguments[-1]) }
+                default { throw "Unexpected Docker operation: $($Arguments -join ' ')" }
+            }
+        }
+    }
+
+    It 'stops Integration and starts Laboratory without touching unrelated containers' {
+        Invoke-LocalDeployment -BranchName Laboratory -Sha $sha
+
+        $script:fakeContainers['ova-nequi-integration'].Running | Should Be $false
+        $script:fakeContainers['ova-nequi-laboratory'].Running | Should Be $true
+        $script:fakeContainers['ova-nequi-laboratory'].Image | Should Be "ova-nequi:laboratory-$sha"
+        $script:fakeContainers['ova-nequi-app'].Running | Should Be $false
+    }
+
+    It 'restores the previous environment after a failed health check' {
+        Mock Wait-LocalApplication {
+            if ($ContainerName -eq 'ova-nequi-laboratory') { throw 'Health check failed' }
+        }
+
+        { Invoke-LocalDeployment -BranchName Laboratory -Sha $sha } | Should Throw 'Health check failed'
+        $script:fakeContainers['ova-nequi-integration'].Running | Should Be $true
+        $script:fakeContainers.ContainsKey('ova-nequi-laboratory') | Should Be $false
+    }
+
+    It 'restores the old target container if replacing its own environment fails' {
+        Mock Wait-LocalApplication { throw 'Health check failed' } -ParameterFilter {
+            $ContainerName -eq 'ova-nequi-integration' -and
+            $script:fakeContainers[$ContainerName].Image -ne 'ova-nequi:integration-old'
+        }
+
+        { Invoke-LocalDeployment -BranchName Integration -Sha $sha } | Should Throw 'Health check failed'
+        $script:fakeContainers['ova-nequi-integration'].Image | Should Be 'ova-nequi:integration-old'
+        $script:fakeContainers['ova-nequi-integration'].Running | Should Be $true
+        $script:fakeContainers.ContainsKey('ova-nequi-integration-deploy-backup') | Should Be $false
+    }
+
+    It 'restores a renamed target even when Docker loses the rename response' {
+        Mock Invoke-DockerCommand {
+            $script:fakeContainers[$Arguments[2]] = $script:fakeContainers[$Arguments[1]]
+            $script:fakeContainers.Remove($Arguments[1])
+            throw 'Docker response lost'
+        } -ParameterFilter {
+            $Arguments[0] -eq 'rename' -and $Arguments[1] -eq 'ova-nequi-integration'
+        }
+
+        { Invoke-LocalDeployment -BranchName Integration -Sha $sha } | Should Throw 'Docker response lost'
+        $script:fakeContainers['ova-nequi-integration'].Image | Should Be 'ova-nequi:integration-old'
+        $script:fakeContainers['ova-nequi-integration'].Running | Should Be $true
+        $script:fakeContainers.ContainsKey('ova-nequi-integration-deploy-backup') | Should Be $false
+    }
+
+    It 'refuses a stale commit before changing containers' {
+        Mock Assert-CurrentCommit { throw 'Stale commit' }
+
+        { Invoke-LocalDeployment -BranchName Laboratory -Sha $sha } | Should Throw 'Stale commit'
+        $script:fakeContainers['ova-nequi-integration'].Running | Should Be $true
+        Assert-MockCalled Invoke-DockerCommand -Times 0 -Exactly -Scope It
+    }
+
+    It 'refuses to proceed when two environments are already running' {
+        $script:fakeContainers['ova-nequi-app'].Running = $true
+
+        { Invoke-LocalDeployment -BranchName Laboratory -Sha $sha } |
+            Should Throw 'More than one OVA application environment is running; deployment is blocked.'
+        $script:fakeContainers['ova-nequi-integration'].Running | Should Be $true
+        $script:fakeContainers['ova-nequi-app'].Running | Should Be $true
+    }
+
+    It 'refuses to overwrite a backup from an interrupted deployment' {
+        $script:fakeContainers['ova-nequi-app-deploy-backup'] = @{
+            Id = ('d' * 64)
+            Image = 'ova-nequi:latest'
+            Running = $false
+            Label = ''
+        }
+
+        { Invoke-LocalDeployment -BranchName Laboratory -Sha $sha } |
+            Should Throw 'Backup container ova-nequi-app-deploy-backup already exists; inspect it before deploying.'
+        $script:fakeContainers['ova-nequi-integration'].Running | Should Be $true
+    }
+}

@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [main, Laboratory, Integration]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -35,18 +35,29 @@ jobs:
           java-version: 21
 
       - name: Restore debug signing key
+        id: signing
         env:
-          DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+          DEBUG_KEYSTORE_BASE64: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && secrets.ANDROID_DEBUG_KEYSTORE_BASE64 || '' }}
+          UNTRUSTED_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
-          if [ -z "$DEBUG_KEYSTORE_BASE64" ]; then
-            echo "::error::Configure the ANDROID_DEBUG_KEYSTORE_BASE64 repository secret before building the APK."
-            exit 1
-          fi
           umask 077
           mkdir -p "$HOME/.android"
-          if ! printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"; then
-            echo "::error::ANDROID_DEBUG_KEYSTORE_BASE64 is not valid base64."
-            exit 1
+          if [ -z "$DEBUG_KEYSTORE_BASE64" ]; then
+            if [ "$UNTRUSTED_PR" != "true" ]; then
+              echo "::error::Configure the ANDROID_DEBUG_KEYSTORE_BASE64 repository secret before building the APK."
+              exit 1
+            fi
+            keytool -genkeypair -keystore "$HOME/.android/debug.keystore" \
+              -storepass android -keypass android -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Ephemeral Android Debug"
+            echo "artifact_prefix=ova-nequi-ephemeral-debug-apk" >> "$GITHUB_OUTPUT"
+            echo "::warning::This fork PR APK has a temporary signature and cannot update the normal debug APK."
+          else
+            if ! printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"; then
+              echo "::error::ANDROID_DEBUG_KEYSTORE_BASE64 is not valid base64."
+              exit 1
+            fi
+            echo "artifact_prefix=ova-nequi-debug-apk" >> "$GITHUB_OUTPUT"
           fi
           if ! keytool -list -keystore "$HOME/.android/debug.keystore" \
               -storepass android -alias androiddebugkey | grep -q 'PrivateKeyEntry'; then
@@ -95,7 +106,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v6
         with:
-          name: ova-nequi-debug-apk-${{ github.sha }}
+          name: ${{ steps.signing.outputs.artifact_prefix }}-${{ github.sha }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
@@ -103,7 +114,7 @@ jobs:
   cleanup:
     name: Remove older APKs from this branch
     needs: apk
-    if: ${{ github.ref_type == 'branch' }}
+    if: ${{ github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'Laboratory' || github.ref_name == 'Integration') }}
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -130,10 +141,11 @@ jobs:
           while IFS=$'\t' read -r artifact_id run_id; do
             [ -n "$artifact_id" ] || continue
             run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id")
-            IFS=$'\t' read -r run_workflow_id run_number run_branch run_repository \
-              <<< "$(printf '%s' "$run" | jq -r '[.workflow_id, .run_number, .head_branch, (.head_repository.full_name // "")] | @tsv')"
+            IFS=$'\t' read -r run_workflow_id run_number run_branch run_repository run_event \
+              <<< "$(printf '%s' "$run" | jq -r '[.workflow_id, .run_number, .head_branch, (.head_repository.full_name // ""), .event] | @tsv')"
             if [ "$run_workflow_id" != "$workflow_id" ] || [ "$run_branch" != "$BRANCH" ] \
                 || [ "$run_repository" != "$GITHUB_REPOSITORY" ] \
+                || [ "$run_event" != "push" ] \
                 || [ "$run_number" -ge "$CURRENT_RUN_NUMBER" ]; then
               continue
             fi

@@ -26,6 +26,21 @@
 > necesarios. Las alertas restantes requieren evaluación y validación antes de
 > actualizar dependencias fuera de sus rangos compatibles.
 
+> Deuda pendiente: al guardar nuevamente una encuesta o un certificado se
+> insertan filas adicionales en Supabase. Los reintentos de sincronización
+> también pueden duplicar operaciones; las capturas no identifican por sí solas
+> cuál fue la causa de cada fila. Se acordó conservar cada simulación
+> intencional como historial y actualizar la encuesta y el certificado por
+> usuario. Antes de aplicar esas reglas se requiere identidad remota verificada,
+> idempotencia y una estrategia para conservar los datos antiguos y la cola
+> offline. No se han modificado ni eliminado los registros existentes.
+
+> Deuda aceptada temporalmente: el Quality Gate de SonarQube será informativo
+> en Integration, Laboratory y main durante el desarrollo. Antes de pasar a un
+> esquema productivo debe evaluarse convertirlo en un control bloqueante. Esto
+> es distinto de un fallo del análisis: el despliegue no debe continuar si no
+> se completa el análisis de SonarQube.
+
 > Corte a Vitest (9 de diciembre de 2026): `npm test` ejecuta 14 suites y
 > 34 pruebas en Chrome mediante Playwright; la cobertura Istanbul se conserva
 > en `coverage/app/lcov.info` para Sonar. El corte quitó dos alertas moderadas
