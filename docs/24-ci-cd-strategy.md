@@ -4,17 +4,17 @@
 
 ## Propósito
 
-Establecer una estrategia reproducible de integración continua para OVA Nequi, conservar la instancia local de Jenkins/SonarQube y documentar la integración de SonarQube Cloud sin sobrescribir la configuración local. Esta rama temporal agrega un despliegue local con Jenkins condicionado al resultado de GitHub Actions para el mismo commit de `main`; no publica imágenes en un registry.
+Establecer una estrategia reproducible de integración continua para OVA Nequi y conservar la instancia local de Jenkins/SonarQube. Esta rama temporal prepara despliegues locales para `Integration`, `Laboratory` y `main`; todavía deben publicarse y validarse en Jenkins. No publica imágenes en un registry.
 
 ## Estado vigente de las herramientas
 
 | Componente | Estado | Evidencia y límite |
 |---|---|---|
-| Jenkins | CI configurada; CD local preparada en esta rama | `Jenkinsfile` ejecuta instalación, lint, pruebas, análisis SonarQube con hasta 3 intentos, build Angular, validación Compose y build Docker. Si el análisis SonarQube no se completa, la pipeline queda inestable, continúa las validaciones y omite Deploy. En `main`, espera el éxito de GitHub Actions para el mismo SHA antes del despliegue. Sus rutas Docker son específicas del equipo; el Quality Gate local sigue siendo informativo. |
+| Jenkins | CI anterior desactivada; nueva CD local sin validar | El `Jenkinsfile` de esta rama prepara validaciones y despliegue para las tres ramas permanentes. Todavía debe validarse en Jenkins y promoverse progresivamente; el Quality Gate local es informativo. |
 | SonarQube Community local | Configurado y con análisis visible | `sonar-project.properties` apunta a `http://localhost:9000`. Las capturas muestran Quality Gate Passed, cobertura de 33,6 % y hallazgos abiertos; no demuestran por sí solas que el análisis haya sido ejecutado desde Jenkins. |
 | GitHub Actions | Configurado y validado | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) ejecuta lint, pruebas con cobertura, build de producción, validación Compose, build Docker y smoke test HTTP. Runs exitosos: [47579271233](https://github.com/GustavoF16/Ova-nequi/actions/runs/47579271233), [47580627707](https://github.com/GustavoF16/Ova-nequi/actions/runs/47580627707) y [47581742602](https://github.com/GustavoF16/Ova-nequi/actions/runs/47581742602). |
 | SonarQube Cloud Free | Workflow configurado en esta rama; primera ejecución pendiente | `.github/workflows/ci.yml` analiza solo los pushes a `main`, después de generar cobertura. Faltan importar el proyecto y agregar `SONAR_TOKEN`, `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY`; el plan Free no entrega un Quality Gate de Sonar antes del merge del PR. |
-| Docker | Construcción y prueba en Actions; despliegue local desde Jenkins | Compose consume `ova-nequi:latest`, construida por Jenkins, y publica la aplicación en `localhost:8080`. No se publica una imagen en un registry. |
+| Docker | Construcción y prueba en Actions; nuevo despliegue pendiente de validación | El pipeline propuesto construye una imagen por rama y SHA. Un script serializa los cambios entre los contenedores de aplicación; SonarQube y su base de datos no se detienen. |
 | Travis CI | No integrado | Servicio activo. La página oficial publica planes mensuales de USD 15 por uso y USD 78+ ilimitado; los créditos OSS requieren solicitud. La página de facturación indica que el trial gratuito no está disponible. |
 | CodeShip | No integrado; fuera de ciclo de vida activo | CloudBees anunció su fin de vida. GitHub Actions cubre la función de CI alojada que se necesitaba. |
 
@@ -35,7 +35,7 @@ El workflow de GitHub Actions se dispara en `push`, `pull_request` y `workflow_d
 
 En PR, el workflow conserva sus verificaciones habituales de lint, pruebas y compilación. El plan Free no ejecuta un análisis Sonar con Quality Gate antes de fusionar; el análisis Cloud ocurre en el push a `main` generado por el merge.
 
-Jenkins conserva sus validaciones locales en el agente Windows y sondea cambios del repositorio cada cinco minutos (`pollSCM`). El análisis SonarQube se reintenta hasta tres veces, con esperas progresivas de 15 y 30 segundos. Si los intentos fallan, la ejecución queda `UNSTABLE`, continúa con build, validaciones y espera del CI de GitHub Actions, pero omite el despliegue local. Para `main`, antes de desplegar consulta la API pública de GitHub Actions filtrando por SHA, rama, evento `push` y workflow `ci.yml`; espera hasta 15 minutos y falla de forma cerrada si el run no concluye exitosamente. Así no se expone el Jenkins local a GitHub ni se agrega un token al repositorio. El primer build de `main` inicializa la revisión que Jenkins usa para el sondeo; después, los nuevos cambios detectados en `main` inician la pipeline automáticamente. Las rutas absolutas Docker y el uso de `npm install` siguen siendo deuda de portabilidad; las validaciones de Actions y Jenkins no son idénticas.
+El `Jenkinsfile` de esta rama, aún sin validar en Jenkins, sondea cambios cada cinco minutos (`pollSCM`), espera a que SonarQube informe `UP` y, si un análisis falla mientras el servidor responde, realiza hasta cuatro reintentos. Si todos fallan, bloquea el despliegue; si SonarQube deja de responder, espera su recuperación. El script de espera de GitHub Actions exige que `ci.yml` y `android-apk.yml` terminen exitosamente para el mismo SHA, rama y evento `push`. Espera hasta 60 minutos y bloquea el despliegue ante un fallo o vencimiento del plazo. Las rutas locales de Node y Docker son específicas del agente Windows.
 
 Con Vitest, la etapa de pruebas de Jenkins usa `npm test` y genera
 `coverage/app/lcov.info`, la ruta configurada para SonarQube. La ejecución
@@ -44,12 +44,12 @@ en el entorno de CI; generar el archivo localmente no demuestra su análisis.
 
 ### Flujo del despliegue local en esta rama
 
-1. GitHub Actions valida lint, pruebas, compilación y el smoke test Docker.
-2. Jenkins detecta el cambio por SCM polling y ejecuta sus verificaciones locales.
-3. Las ramas diferentes de `main` no despliegan.
-4. Si el análisis SonarQube falla tras tres intentos, Jenkins conserva el resultado `UNSTABLE`, completa las validaciones/build y espera igualmente el resultado de GitHub Actions, pero omite Deploy.
-5. Si SonarQube responde y la rama es `main`, Jenkins espera el resultado `success` de la ejecución `push` de `.github/workflows/ci.yml` para el mismo `GIT_COMMIT`.
-6. Jenkins usa el nombre de proyecto Compose `ova-nequi`, igual al de la instancia local existente, para que `up --force-recreate` reemplace el contenedor administrado por Compose en lugar de chocar con su nombre. Después comprueba que `/login` responda HTTP 2xx en el puerto 8080.
+1. Los trabajos Jenkins deben configurarse exclusivamente para las tres ramas permanentes. Cada rama ejecuta su propio `Jenkinsfile`; la configuración nueva llega a `Laboratory` y `main` solo después de promoverla mediante PR.
+2. Jenkins ejecuta validaciones y análisis Sonar en proyectos separados por rama: `OVA-Nequi-Integration`, `OVA-Nequi-Laboratory` y `OVA-Nequi` para `main`. El token debe tener permisos suficientes para analizar esos proyectos. El pipeline espera que la tarea de análisis termine correctamente; el resultado del Quality Gate permanece informativo.
+3. La imagen `ova-nequi:<rama>-<SHA>` se construye antes de detener el ambiente activo. Los workflows `ci.yml` y `android-apk.yml` deben aprobar para el mismo commit.
+4. El script de despliegue adquiere un bloqueo compartido y comprueba que el commit siga siendo la cabecera de la rama. Rechaza cambios si hay más de un ambiente de aplicación activo o un respaldo pendiente.
+5. Se detiene el ambiente de aplicación anterior y se inicia el destino en el puerto 8080. Si falla el inicio o `/login`, se intenta restaurar el contenedor anterior y se informa cualquier fallo de recuperación.
+6. La implementación y sus pruebas simuladas no equivalen a una ejecución real de Jenkins ni prueban las funcionalidades de la aplicación. Mantener el trabajo anterior desactivado hasta validar el flujo completo.
 
 La consulta requiere conectividad saliente del agente Jenkins a `api.github.com`. El despliegue es local, de un solo ambiente y puede interrumpir brevemente la instancia durante la recreación del contenedor.
 

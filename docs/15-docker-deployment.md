@@ -204,7 +204,7 @@ Multi Stage Build
 
 ```dockerfile
 
-node:20
+node:24
 
 ```
 
