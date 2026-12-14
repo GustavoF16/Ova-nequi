@@ -66,6 +66,7 @@
     "vitest": "4.1.12"
   },
   "overrides": {
+    "tar": "8.1.8",
     "@angular/cli": {
       "glob": "14.0.9",
       "minimatch": "11.0.12"
