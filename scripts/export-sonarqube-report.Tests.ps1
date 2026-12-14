@@ -12,6 +12,10 @@ $responderBody = {
     }
     if ($Uri -like '*/api/issues/search*') {
         if ($global:sonarResponderFailIssues) { throw 'Connection reset' }
+        if ([int]$global:sonarResponderFailIssuesTimes -gt 0) {
+            $global:sonarResponderFailIssuesTimes = [int]$global:sonarResponderFailIssuesTimes - 1
+            throw 'The operation has timed out.'
+        }
         return @{
             issues  = @(@{
                     key          = 'issue-1'
@@ -45,6 +49,7 @@ Describe 'SonarQube report export' {
         $global:sonarResponderAnalysisStatus = 'SUCCESS'
         $global:sonarResponderQualityGate = 'OK'
         $global:sonarResponderFailIssues = $false
+        $global:sonarResponderFailIssuesTimes = 0
         $global:sonarResponderFailQualityGate = $false
         $global:sonarResponderSha = $sha
         $script:oldToken = $env:SONAR_AUTH_TOKEN
@@ -56,13 +61,14 @@ Describe 'SonarQube report export' {
         New-Item -ItemType Directory -Path $script:outRoot -Force | Out-Null
         $script:taskReport = Join-Path $TestDrive 'report-task.txt'
         Set-Content -Path $script:taskReport -Value 'ceTaskId=task-42' -Encoding UTF8
+        Mock Start-Sleep {}
         Mock Invoke-RestMethod $responderBody
     }
 
     AfterEach {
         $env:SONAR_AUTH_TOKEN = $script:oldToken
         Remove-Variable -Name sonarResponderAnalysisStatus, sonarResponderQualityGate, `
-            sonarResponderFailIssues, sonarResponderFailQualityGate, sonarResponderSha `
+            sonarResponderFailIssues, sonarResponderFailIssuesTimes, sonarResponderFailQualityGate, sonarResponderSha `
             -Scope Global -ErrorAction SilentlyContinue
     }
 
@@ -138,6 +144,18 @@ Describe 'SonarQube report export' {
         $pointer.estado | Should Be 'completado'
         $manifest = Get-Content -LiteralPath (Join-Path (Join-Path $script:outRoot $pointer.carpeta) 'manifiesto.json') -Raw | ConvertFrom-Json
         $manifest.qualityGate | Should Be 'UNKNOWN'
+    }
+
+    # A timeout right after the analysis must not discard the whole export.
+    It 'retries a transient SonarQube timeout instead of failing the export' {
+        $global:sonarResponderFailIssuesTimes = 1
+
+        & $scriptPath -ServerUrl 'http://localhost:9000' -ProjectKey 'OVA-Nequi-Integration' `
+            -Branch 'Integration' -CommitSha $sha -OutputRoot $script:outRoot -TaskReport $script:taskReport
+
+        $pointer = Get-Content -LiteralPath (Join-Path $script:outRoot 'ultimo-manifiesto.json') -Raw | ConvertFrom-Json
+        $pointer.estado | Should Be 'completado'
+        Assert-MockCalled Start-Sleep -Times 1 -Exactly -Scope It
     }
 
     It 'refuses to export without a SonarQube token' {
