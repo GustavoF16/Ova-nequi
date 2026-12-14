@@ -51,6 +51,26 @@
 > configuradas Chrome/Edge 107-110, Firefox 106-111 y Safari/iOS 16.1-16.3:
 > comprobar los dispositivos destinatarios antes de promover.
 
+> Estado CI verificado (14 de diciembre de 2026, build #4 de Integration:
+> SUCCESS): Jenkins enciende y apaga SonarQube automáticamente con un bloqueo
+> compartido entre trabajos; el Quality Gate sigue siendo informativo. Imagen
+> Docker, despliegue de Integration y HTTP 200 quedaron demostrados con `main`
+> detenido. Consultar
+> [`26-current-state-baseline.md`](./26-current-state-baseline.md) y
+> [`24-ci-cd-strategy.md`](./24-ci-cd-strategy.md).
+>
+> Incidencias abiertas conocidas:
+> - `npm ci` reporta 6 vulnerabilidades (5 moderadas y 1 alta). Pendiente de
+>   revisión con `npm audit`; no se ha ejecutado `npm audit fix`.
+> - El scanner registra WARN de resaltado en `home.page.scss`
+>   (`IllegalArgumentException: ... is not a valid line offset`). No impide el
+>   análisis.
+> - No existe trabajo de Jenkins para `Laboratory`.
+> - Las ramas locales `Integration`, `Laboratory` y `main` están atrasadas
+>   respecto a `origin`; actualizarlas con `git pull --ff-only`.
+> - Si la conversación donde se inspeccionó la configuración de Jenkins puede
+>   salir del equipo, rotar `github-token` y `sonarqube-token`.
+
 
 
 \# Problemas Conocidos y Deuda Técnica
