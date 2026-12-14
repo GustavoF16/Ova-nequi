@@ -850,6 +850,18 @@ Checklist detallado de requisitos, estado, prioridad, responsables, evidencia
 por capturar y pasos reproducibles para GitHub Actions, Jenkins, SonarQube,
 SonarQube Cloud, pull request y video.
 
+### 29 - Limitación temporal: base de datos Supabase compartida
+
+```text
+
+docs/29-temporary-shared-supabase-database.md
+
+```
+
+Registra que `Integration`, `Laboratory` y `main` comparten el mismo
+proyecto Supabase durante la etapa académica, las reglas de prueba que
+protegen los datos existentes y la condición para separar los ambientes.
+
 ### Evidencias SonarQube local
 
 ```text
