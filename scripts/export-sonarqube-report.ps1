@@ -26,7 +26,17 @@ param(
     [int]$TimeoutMinutes = 10,
 
     [ValidateRange(5, 60)]
-    [int]$PollSeconds = 15
+    [int]$PollSeconds = 15,
+
+    # API reads right after an analysis can be slow while SonarQube indexes the report.
+    [ValidateRange(5, 300)]
+    [int]$ApiTimeoutSeconds = 60,
+
+    [ValidateRange(1, 5)]
+    [int]$ApiRetries = 3,
+
+    [ValidateRange(1, 60)]
+    [int]$RetrySleepSeconds = 10
 )
 
 $ErrorActionPreference = 'Stop'
@@ -90,7 +100,10 @@ function Export-SonarReports {
         [string]$Root,
         [string]$TaskReportPath,
         [int]$Timeout,
-        [int]$Poll
+        [int]$Poll,
+        [int]$ApiTimeout = 60,
+        [int]$ApiRetries = 3,
+        [int]$RetrySleep = 10
     )
 
     $headers = Get-SonarAuthHeaders
@@ -98,14 +111,26 @@ function Export-SonarReports {
 
     function Invoke-SonarApi {
         param([string]$Path)
-        if ((Get-Date) -ge $deadline) {
-            throw "SonarQube export exceeded the $Timeout minute timeout."
-        }
-        try {
-            return Invoke-RestMethod -Uri "$Uri/$Path" -Headers $headers -TimeoutSec 20
-        }
-        catch {
-            throw "Could not query SonarQube at $Uri/$Path`: $($_.Exception.Message)"
+        $attempt = 0
+        while ($true) {
+            $attempt++
+            if ((Get-Date) -ge $deadline) {
+                throw "SonarQube export exceeded the $Timeout minute timeout."
+            }
+            try {
+                return Invoke-RestMethod -Uri "$Uri/$Path" -Headers $headers -TimeoutSec $ApiTimeout
+            }
+            catch {
+                $reason = $_.Exception.Message
+                if ($attempt -ge $ApiRetries) {
+                    throw "Could not query SonarQube at $Uri/$Path`: $reason"
+                }
+                # Right after an analysis SonarQube may still be indexing, so a slow or
+                # dropped query is usually temporary: wait and try again.
+                Write-Host "SonarQube did not answer $Path (attempt $attempt of $ApiRetries): $reason"
+                Write-Host "Retrying in $RetrySleep seconds..."
+                Start-Sleep -Seconds $RetrySleep
+            }
         }
     }
 
@@ -268,5 +293,6 @@ function Export-SonarReports {
 if ($MyInvocation.InvocationName -ne '.') {
     $null = Export-SonarReports -Uri $ServerUrl.TrimEnd('/') -Key $ProjectKey -BranchName $Branch `
         -Sha $CommitSha -Root $OutputRoot -TaskReportPath $TaskReport `
-        -Timeout $TimeoutMinutes -Poll $PollSeconds
+        -Timeout $TimeoutMinutes -Poll $PollSeconds `
+        -ApiTimeout $ApiTimeoutSeconds -ApiRetries $ApiRetries -RetrySleep $RetrySleepSeconds
 }

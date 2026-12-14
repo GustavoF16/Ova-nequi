@@ -154,7 +154,7 @@ pipeline {
                             script: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\export-sonarqube-report.ps1 -ServerUrl "%SONAR_HOST_URL%" -ProjectKey "%OVA_SONAR_PROJECT%" -Branch "%OVA_BRANCH%" -CommitSha "%GIT_COMMIT%" -OutputRoot "%OVA_SONAR_REPORTS%"'
                         )
                         if (status != 0) {
-                            error 'La exportación de hallazgos SonarQube falló; SonarQube NO se detiene y el build se detiene aquí.'
+                            error 'La exportación de hallazgos SonarQube falló; el build se detiene aquí y la limpieza final apaga SonarQube si ningún otro trabajo lo usa.'
                         }
                     }
                 }
