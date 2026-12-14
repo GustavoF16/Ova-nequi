@@ -55,7 +55,8 @@ function Get-SonarAnalysisStatus {
         [hashtable]$Headers,
         [string]$TaskReportPath,
         [int]$Timeout,
-        [int]$Poll
+        [int]$Poll,
+        [int]$ApiTimeout = 60
     )
 
     if (-not (Test-Path -LiteralPath $TaskReportPath -PathType Leaf)) {
@@ -71,10 +72,16 @@ function Get-SonarAnalysisStatus {
 
     do {
         try {
-            $response = Invoke-RestMethod -Uri $taskUri -Headers $Headers -TimeoutSec 15
+            $response = Invoke-RestMethod -Uri $taskUri -Headers $Headers -TimeoutSec $ApiTimeout
         }
         catch {
-            throw "Could not query the SonarQube analysis task: $($_.Exception.Message)"
+            # The server may still be busy processing the analysis: keep polling until the deadline.
+            Write-Host "SonarQube did not answer the analysis task query: $($_.Exception.Message)"
+            if ((Get-Date) -ge $deadline) {
+                throw "Could not query the SonarQube analysis task: $($_.Exception.Message)"
+            }
+            Start-Sleep -Seconds $Poll
+            continue
         }
         switch ($response.task.status) {
             'SUCCESS' { return 'SUCCESS' }
@@ -135,7 +142,7 @@ function Export-SonarReports {
     }
 
     $analysisStatus = Get-SonarAnalysisStatus -Uri $Uri -Headers $headers `
-        -TaskReportPath $TaskReportPath -Timeout $Timeout -Poll $Poll
+        -TaskReportPath $TaskReportPath -Timeout $Timeout -Poll $Poll -ApiTimeout $ApiTimeout
 
     $project = Invoke-SonarApi -Path "api/projects/search?projectKeys=$([Uri]::EscapeDataString($Key))"
     $component = @($project.components | Where-Object { $_.key -ceq $Key })
