@@ -77,7 +77,7 @@ pipeline {
 
         stage('Test Deployment Scripts') {
             steps {
-                bat 'powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference = \'Stop\'; $r = Invoke-Pester -Script \'.\\scripts\\deploy-local-environment.Tests.ps1\', \'.\\scripts\\check-sonarqube-ready.Tests.ps1\', \'.\\scripts\\wait-for-sonarqube-task.Tests.ps1\', \'.\\scripts\\wait-for-github-actions.Tests.ps1\', \'.\\scripts\\export-sonarqube-report.Tests.ps1\', \'.\\scripts\\pause-sonarqube.Tests.ps1\', \'.\\scripts\\start-sonarqube.Tests.ps1\', '.\\scripts\\sonarqube-lock.Tests.ps1\' -PassThru; if ($r.TotalCount -eq 0 -or $r.FailedCount -gt 0) { exit 1 }"'
+                bat 'powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference = \'Stop\'; $r = Invoke-Pester -Script \'.\\scripts\\deploy-local-environment.Tests.ps1\', \'.\\scripts\\check-sonarqube-ready.Tests.ps1\', \'.\\scripts\\wait-for-sonarqube-task.Tests.ps1\', \'.\\scripts\\wait-for-github-actions.Tests.ps1\', \'.\\scripts\\export-sonarqube-report.Tests.ps1\', \'.\\scripts\\pause-sonarqube.Tests.ps1\', \'.\\scripts\\start-sonarqube.Tests.ps1\', \'.\\scripts\\sonarqube-lock.Tests.ps1\' -PassThru; if ($r.TotalCount -eq 0 -or $r.FailedCount -gt 0) { exit 1 }"'
             }
         }
 
