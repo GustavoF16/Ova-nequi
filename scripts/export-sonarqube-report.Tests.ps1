@@ -6,7 +6,13 @@ $sha = '0123456789abcdef0123456789abcdef01234567'
 # child script (the same way Jenkins runs it), so the responder reads $global: state.
 $responderBody = {
     if ($Uri -like '*/api/system/status*') { return @{ version = '26.12.0'; status = 'UP' } }
-    if ($Uri -like '*/api/ce/task*') { return @{ task = @{ status = $global:sonarResponderAnalysisStatus } } }
+    if ($Uri -like '*/api/ce/task*') {
+        if ([int]$global:sonarResponderFailTaskTimes -gt 0) {
+            $global:sonarResponderFailTaskTimes = [int]$global:sonarResponderFailTaskTimes - 1
+            throw 'The operation has timed out.'
+        }
+        return @{ task = @{ status = $global:sonarResponderAnalysisStatus } }
+    }
     if ($Uri -like '*/api/projects/search*') {
         return @{ components = @(@{ key = 'OVA-Nequi-Integration'; revision = $global:sonarResponderSha; lastAnalysisDate = '2026-12-14T00:00:00Z' }) }
     }
@@ -50,6 +56,7 @@ Describe 'SonarQube report export' {
         $global:sonarResponderQualityGate = 'OK'
         $global:sonarResponderFailIssues = $false
         $global:sonarResponderFailIssuesTimes = 0
+        $global:sonarResponderFailTaskTimes = 0
         $global:sonarResponderFailQualityGate = $false
         $global:sonarResponderSha = $sha
         $script:oldToken = $env:SONAR_AUTH_TOKEN
@@ -68,7 +75,7 @@ Describe 'SonarQube report export' {
     AfterEach {
         $env:SONAR_AUTH_TOKEN = $script:oldToken
         Remove-Variable -Name sonarResponderAnalysisStatus, sonarResponderQualityGate, `
-            sonarResponderFailIssues, sonarResponderFailIssuesTimes, sonarResponderFailQualityGate, sonarResponderSha `
+            sonarResponderFailIssues, sonarResponderFailIssuesTimes, sonarResponderFailTaskTimes, sonarResponderFailQualityGate, sonarResponderSha `
             -Scope Global -ErrorAction SilentlyContinue
     }
 
@@ -149,6 +156,18 @@ Describe 'SonarQube report export' {
     # A timeout right after the analysis must not discard the whole export.
     It 'retries a transient SonarQube timeout instead of failing the export' {
         $global:sonarResponderFailIssuesTimes = 1
+
+        & $scriptPath -ServerUrl 'http://localhost:9000' -ProjectKey 'OVA-Nequi-Integration' `
+            -Branch 'Integration' -CommitSha $sha -OutputRoot $script:outRoot -TaskReport $script:taskReport
+
+        $pointer = Get-Content -LiteralPath (Join-Path $script:outRoot 'ultimo-manifiesto.json') -Raw | ConvertFrom-Json
+        $pointer.estado | Should Be 'completado'
+        Assert-MockCalled Start-Sleep -Times 1 -Exactly -Scope It
+    }
+
+    # The task query can time out while SonarQube is still processing the analysis.
+    It 're-polls when the analysis task query times out instead of failing' {
+        $global:sonarResponderFailTaskTimes = 1
 
         & $scriptPath -ServerUrl 'http://localhost:9000' -ProjectKey 'OVA-Nequi-Integration' `
             -Branch 'Integration' -CommitSha $sha -OutputRoot $script:outRoot -TaskReport $script:taskReport
