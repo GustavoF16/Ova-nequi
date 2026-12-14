@@ -4,6 +4,31 @@
 
 \# Historial de Cambios
 
+## Actualización 14 de diciembre de 2026 — ciclo automático de SonarQube y despliegue de Integration
+
+- Jenkins controla el ciclo de vida de SonarQube local: lo enciende al
+  inicio, lo apaga tras exportar los reportes y verifica al final de la
+  pipeline que quede apagado. Se corrigió el `post.always` anterior, que
+  volvía a encenderlo.
+- Se añadió un bloqueo compartido entre trabajos de Jenkins
+  (`sonarqube-lock.ps1`) con identidad del build, espera acotada y
+  recuperación de bloqueos abandonados.
+- La exportación de hallazgos, métricas y Quality Gate se publica por
+  ejecución en `OVA NEQUI\SonarQube-Reportes\<fecha>_<rama>_<commit>`,
+  sin sobrescribir reportes anteriores, con el token de Jenkins
+  Credentials.
+- Las consultas de la API al exportar usan 60 s y tres intentos, después
+  de que un timeout de 20 s hiciera fallar el build #3.
+- El despliegue local verifica que `ova-nequi-app` quede detenido cuando
+  la rama no es `main`.
+- Build #4 de `OVA-Nequi-Integration`: **SUCCESS** completo (encender →
+  analizar → exportar → apagar → Docker → desplegar Integration →
+  HTTP 200), con `main` detenido.
+- Se documentó la limitación temporal de Supabase compartida en
+  [`29-temporary-shared-supabase-database.md`](./29-temporary-shared-supabase-database.md).
+- Se corrigieron dos vulnerabilidades `typescript:S2245` en
+  `logging.service.ts` usando `crypto.randomUUID()`.
+
 ## Actualización 6 de diciembre de 2026 — privacidad en el registro
 
 - Se eliminaron los mensajes de depuración que imprimían el correo durante el

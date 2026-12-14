@@ -203,6 +203,25 @@ detalles están en
   se recupera con la siguiente ejecución o con
   `docker start sonarqube-db sonarqube`.
 
+### Resultado real del build #4 (14 de diciembre de 2026)
+
+El build #4 de `OVA-Nequi-Integration`, sobre `Integration` en el commit
+`b9626df`, terminó `SUCCESS` y confirmó en un entorno real todo el ciclo:
+
+- SonarQube estaba apagado y `Start SonarQube` lo encendió hasta `UP`.
+- Vitest 40/40 y Pester 72/72.
+- El análisis SonarQube se completó (`EXECUTION SUCCESS`).
+- La exportación publicó `20261214-173626_Integration_b9626df` y la pausa
+  verificó el reporte antes de detener SonarQube.
+- El build Docker completó sus 11 pasos con SonarQube apagado.
+- GitHub Actions estaba en verde para el mismo commit.
+- `Deploy` reemplazó el contenedor de Integration y
+  `http://localhost:8080` respondió HTTP 200; `ova-nequi-app` siguió
+  detenido.
+
+Los builds #2 y #3 fallaron antes (comilla sin escapar en el `Jenkinsfile`
+y timeout de exportación sin reintentos); ambos defectos están corregidos.
+
 ## Coexistencia de SonarQube local y SonarQube Cloud
 
 La convivencia es técnicamente viable porque los dos análisis se ejecutan en servicios y contextos distintos:
