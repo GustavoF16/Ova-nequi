@@ -1,24 +1,39 @@
 # 24 - Estrategia de Integración Continua y Despliegue Continuo
 
-> **Estado revisado:** 5 de diciembre de 2026. Para los resultados técnicos de la entrega, consultar el [informe de integración CI](./27-ci-platform-integration-report.md) y el [checklist de entrega](./28-entrega-checklist.xlsx).
+> **Actualización del 10 de diciembre de 2026:** El PR #36 llegó a
+> `Integration`, pero el primer despliegue Jenkins se canceló tras quedar
+> bloqueada la compilación Docker. Los trabajos locales están deshabilitados;
+> GitHub Actions sigue activo. El servicio Windows Jenkins aún requiere
+> detenerse con permisos de administrador. Consultar el estado, el respaldo
+> y el traslado en la [línea base vigente](./26-current-state-baseline.md).
+> Las secciones y cifras anteriores a esta fecha son históricas.
+
+> **Actualización del 14 de diciembre de 2026:** La rama
+> `chore/jenkins-three-environments` incorpora un ciclo automático para
+> SonarQube local (encender, analizar, exportar y apagar), un bloqueo
+> compartido entre los trabajos de Jenkins y la verificación de que `main`
+> permanece detenido. Los detalles y sus límites están en la sección
+> «Ciclo automático de SonarQube y despliegue de los tres ambientes», que
+> prevalece sobre las descripciones anteriores del ciclo de SonarQube.
+> Estos cambios todavía no se han ejecutado en el pipeline completo.
 
 ## Propósito
 
-Establecer una estrategia reproducible de integración continua para OVA Nequi y conservar la instancia local de Jenkins/SonarQube. Esta rama temporal prepara despliegues locales para `Integration`, `Laboratory` y `main`; todavía deben publicarse y validarse en Jenkins. No publica imágenes en un registry.
+Establecer una estrategia reproducible de integración continua para OVA Nequi. La automatización de ambientes se fusionó en `Integration`; su ejecución completa y su despliegue real siguen pendientes. No publica imágenes en un registry.
 
 ## Estado vigente de las herramientas
 
 | Componente | Estado | Evidencia y límite |
 |---|---|---|
-| Jenkins | CI anterior desactivada; nueva CD local sin validar | El `Jenkinsfile` de esta rama prepara validaciones y despliegue para las tres ramas permanentes. Todavía debe validarse en Jenkins y promoverse progresivamente; el Quality Gate local es informativo. |
-| SonarQube Community local | Configurado y con análisis visible | `sonar-project.properties` apunta a `http://localhost:9000`. Las capturas muestran Quality Gate Passed, cobertura de 33,6 % y hallazgos abiertos; no demuestran por sí solas que el análisis haya sido ejecutado desde Jenkins. |
+| Jenkins | Trabajos deshabilitados; servicio aún activo | La ejecución #1 de Integration se canceló en Docker Build. El despliegue real y la promoción siguen pendientes; Quality Gate local es informativo. |
+| SonarQube Community local | Análisis de Integration procesado; Docker detenido | El análisis fue ejecutado desde Jenkins. Tras reiniciar Docker, Sonar comenzó a iniciar, pero no se confirmó su disponibilidad antes de que Docker quedara detenido. |
 | GitHub Actions | Configurado y validado | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) ejecuta lint, pruebas con cobertura, build de producción, validación Compose, build Docker y smoke test HTTP. Runs exitosos: [47579271233](https://github.com/GustavoF16/Ova-nequi/actions/runs/47579271233), [47580627707](https://github.com/GustavoF16/Ova-nequi/actions/runs/47580627707) y [47581742602](https://github.com/GustavoF16/Ova-nequi/actions/runs/47581742602). |
 | SonarQube Cloud Free | Workflow configurado en esta rama; primera ejecución pendiente | `.github/workflows/ci.yml` analiza solo los pushes a `main`, después de generar cobertura. Faltan importar el proyecto y agregar `SONAR_TOKEN`, `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY`; el plan Free no entrega un Quality Gate de Sonar antes del merge del PR. |
-| Docker | Construcción y prueba en Actions; nuevo despliegue pendiente de validación | El pipeline propuesto construye una imagen por rama y SHA. Un script serializa los cambios entre los contenedores de aplicación; SonarQube y su base de datos no se detienen. |
+| Docker | Desktop detenido; despliegue pendiente | La imagen local del nuevo SHA no terminó de construirse. Las pruebas del script de cambio y recuperación fueron simuladas, no un despliegue real. |
 | Travis CI | No integrado | Servicio activo. La página oficial publica planes mensuales de USD 15 por uso y USD 78+ ilimitado; los créditos OSS requieren solicitud. La página de facturación indica que el trial gratuito no está disponible. |
 | CodeShip | No integrado; fuera de ciclo de vida activo | CloudBees anunció su fin de vida. GitHub Actions cubre la función de CI alojada que se necesitaba. |
 
-## Pipeline actual
+## Pipeline y propuesta de despliegue
 
 El workflow de GitHub Actions se dispara en `push`, `pull_request` y `workflow_dispatch`, usando runners estándar hospedados en Ubuntu. Para un repositorio público, GitHub anuncia uso gratuito de runners estándar sujeto a sus condiciones vigentes.
 
@@ -35,12 +50,12 @@ El workflow de GitHub Actions se dispara en `push`, `pull_request` y `workflow_d
 
 En PR, el workflow conserva sus verificaciones habituales de lint, pruebas y compilación. El plan Free no ejecuta un análisis Sonar con Quality Gate antes de fusionar; el análisis Cloud ocurre en el push a `main` generado por el merge.
 
-El `Jenkinsfile` de esta rama, aún sin validar en Jenkins, sondea cambios cada cinco minutos (`pollSCM`), espera a que SonarQube informe `UP` y, si un análisis falla mientras el servidor responde, realiza hasta cuatro reintentos. Si todos fallan, bloquea el despliegue; si SonarQube deja de responder, espera su recuperación. El script de espera de GitHub Actions exige que `ci.yml` y `android-apk.yml` terminen exitosamente para el mismo SHA, rama y evento `push`. Espera hasta 60 minutos y bloquea el despliegue ante un fallo o vencimiento del plazo. Las rutas locales de Node y Docker son específicas del agente Windows.
+El `Jenkinsfile` fusionado en `Integration` sondea cambios cada cinco minutos (`pollSCM`), espera a que SonarQube informe `UP` y, si un análisis falla mientras el servidor responde, realiza hasta cuatro reintentos. Si todos fallan, bloquea el despliegue; si SonarQube deja de responder, espera su recuperación. El script de espera de GitHub Actions exige que `ci.yml` y `android-apk.yml` terminen exitosamente para el mismo SHA, rama y evento `push`. Espera hasta 60 minutos y bloquea el despliegue ante un fallo o vencimiento del plazo. Las rutas locales de Node y Docker son específicas del agente Windows.
 
 Con Vitest, la etapa de pruebas de Jenkins usa `npm test` y genera
-`coverage/app/lcov.info`, la ruta configurada para SonarQube. La ejecución
-completa de Jenkins y la importación de cobertura por Sonar deben verificarse
-en el entorno de CI; generar el archivo localmente no demuestra su análisis.
+`coverage/app/lcov.info`, la ruta configurada para SonarQube. El scanner de
+Jenkins informó que analizó ese archivo; la ejecución completa del pipeline
+y el despliegue todavía no se han validado.
 
 ### Flujo del despliegue local en esta rama
 
@@ -52,6 +67,141 @@ en el entorno de CI; generar el archivo localmente no demuestra su análisis.
 6. La implementación y sus pruebas simuladas no equivalen a una ejecución real de Jenkins ni prueban las funcionalidades de la aplicación. Mantener el trabajo anterior desactivado hasta validar el flujo completo.
 
 La consulta requiere conectividad saliente del agente Jenkins a `api.github.com`. El despliegue es local, de un solo ambiente y puede interrumpir brevemente la instancia durante la recreación del contenedor.
+
+## Ciclo automático de SonarQube y despliegue de los tres ambientes
+
+Lo descrito en esta sección está implementado en la rama
+`chore/jenkins-three-environments`. Está probado con pruebas unitarias y
+con los contenedores reales de SonarQube, pero todavía no con una
+ejecución completa del pipeline en Jenkins.
+
+### Ciclo automático de SonarQube
+
+Jenkins controla el ciclo de vida de SonarQube local. El orden de las
+etapas del `Jenkinsfile` es:
+
+1. `Start SonarQube`: comprueba `sonarqube-db` y `sonarqube`, enciende los
+   que estén detenidos (primero la base de datos) y espera, como máximo
+   15 minutos, a que SonarQube responda `UP`.
+2. `Install`, `Lint`, `Test` y `Test Deployment Scripts`.
+3. `SonarQube Analysis`: vuelve a comprobar que SonarQube esté encendido,
+   ejecuta el scanner y espera a que la tarea de análisis termine. Si el
+   análisis falla con el servidor disponible, realiza hasta cuatro
+   reintentos; si todos fallan, bloquea el despliegue.
+4. `Quality Gate (informativo)` y `Export SonarQube Report`: exporta los
+   hallazgos, las métricas y el estado del Quality Gate.
+5. `Pause SonarQube`: verifica que los reportes de este commit existan y
+   detiene `sonarqube` y `sonarqube-db` de forma ordenada.
+6. `Build`, `Docker Build`, espera de GitHub Actions y `Deploy`.
+
+Al terminar, la limpieza final comprueba que SonarQube quede apagado. Solo
+lo deja encendido si otro trabajo de Jenkins lo está utilizando. Si una
+ejecución falla o se interrumpe, la siguiente la recupera en
+`Start SonarQube`, porque esa etapa no depende de ningún estado previo.
+Los scripts de SonarQube solo encienden y detienen contenedores
+existentes: nunca crean ni eliminan contenedores, imágenes o volúmenes.
+
+### Optimización de memoria
+
+La máquina virtual de Docker Desktop tiene un límite de 3,47 GiB. Con
+SonarQube encendido, `sonarqube` ocupa 1,73 GiB y `sonarqube-db` unos
+60 MiB, más de la mitad de ese límite (medido el 14 de diciembre de
+2026). La primera ejecución de Jenkins se bloqueó en `RUN npm run build`
+con SonarQube encendido. Detener SonarQube antes del build deja esa
+memoria disponible para construir la imagen.
+
+Medido con los contenedores reales: la detención ordenada tardó 12
+segundos y el encendido hasta responder `UP` tardó 64 segundos. La
+memoria se libera dentro de la máquina virtual de Docker; el contador de
+memoria libre de Windows no cambió de forma apreciable.
+
+### Bloqueo compartido entre trabajos de Jenkins
+
+Jenkins puede ejecutar dos trabajos a la vez. Para que dos trabajos
+independientes no interfieran, las operaciones sobre SonarQube (encender,
+analizar, exportar y apagar) están protegidas por un bloqueo compartido,
+implementado en `scripts/sonarqube-lock.ps1`:
+
+- Un trabajo solo usa SonarQube mientras posee el bloqueo. Lo toma en
+  `Start SonarQube` y lo libera al terminar `Pause SonarQube`.
+- Si otro trabajo en ejecución posee el bloqueo, el nuevo espera como
+  máximo 15 minutos. Si no se libera, falla con un mensaje que indica
+  qué trabajo lo tiene. Nunca usa SonarQube sin el bloqueo.
+- El bloqueo registra qué trabajo y qué número de compilación lo poseen.
+  Si esa compilación ya terminó, o lleva más de 15 minutos sin escribir
+  en su registro, el bloqueo se considera abandonado y el siguiente
+  trabajo lo toma.
+- Solo el trabajo que posee el bloqueo puede detener SonarQube. Antes de
+  detenerlo también respeta a los demás trabajos activos que todavía no
+  usan el bloqueo, por ejemplo uno que ejecute un `Jenkinsfile` anterior.
+
+La protección es completa únicamente cuando los dos trabajos ejecutan
+este `Jenkinsfile`.
+
+### Quality Gate informativo
+
+El Quality Gate es informativo. Un Quality Gate en estado `ERROR` no
+bloquea el despliegue: el reporte se publica con ese estado y la pipeline
+continúa. Si no se puede consultar, el reporte se publica como `UNKNOWN`.
+Lo que sí bloquea el despliegue es un análisis que no termina
+correctamente, porque el scanner falla en todos los reintentos o porque
+la tarea de análisis termina en `FAILED`. En ese caso no se publica el
+reporte y SonarQube no se detiene.
+
+### Reportes automáticos
+
+Cada ejecución exporta sus reportes en `OVA NEQUI\SonarQube-Reportes`,
+dentro de una carpeta nueva denominada `<fecha>_<rama>_<commit>`, con
+`hallazgos.json`, `hallazgos.csv` cuando hay hallazgos, `metricas.json` y
+`manifiesto.json`. El manifiesto identifica la rama, el commit, la fecha y
+el resultado del análisis. Las carpetas anteriores no se sobrescriben.
+El token se obtiene de la credencial `sonarqube-token` de Jenkins mediante
+`withSonarQubeEnv`; no se guarda en el repositorio ni en los reportes.
+
+### Promoción manual y despliegue exclusivo
+
+La promoción sigue siendo `Integration → Laboratory → main` mediante Pull
+Requests aprobados manualmente. Ni el `Jenkinsfile` ni los workflows de
+GitHub Actions fusionan ramas ni promocionan cambios de forma automática.
+
+Solo un ambiente web de OVA Nequi permanece activo. El script de
+despliegue rechaza la operación si ya hay dos ambientes corriendo y, al
+desplegar una rama distinta de `main`, verifica que el contenedor de
+producción (`ova-nequi-app`) quede detenido antes de dar el despliegue
+por válido. El script reemplaza el contenedor del ambiente y conserva las
+imágenes; solo elimina su propio contenedor de respaldo temporal.
+
+### Base de datos Supabase compartida
+
+Durante la etapa académica, `Integration`, `Laboratory` y `main` utilizan
+el mismo proyecto Supabase. Es una limitación temporal: no se crean bases
+de datos nuevas, no se modifican esquemas ni credenciales, y las pruebas
+deben usar datos ficticios y evitar operaciones destructivas. Los
+detalles están en
+[29 - Limitación temporal: base de datos Supabase compartida](./29-temporary-shared-supabase-database.md).
+
+### Limitaciones pendientes
+
+- El `Jenkinsfile` con estos cambios no se ha validado con el validador
+  de Jenkins ni con una ejecución completa. Falta demostrar el flujo
+  completo: encender SonarQube, analizar, exportar, apagar, construir la
+  imagen Docker, desplegar `Integration` y verificar HTTP 200 con `main`
+  detenido.
+- El beneficio de memoria está medido dentro de la máquina virtual de
+  Docker. Falta confirmar que `RUN npm run build` avanza con SonarQube
+  apagado.
+- El trabajo de `main` (`OVA-Nequi-Pipeline`) usa el `Jenkinsfile` de esa
+  rama. Hasta que estos cambios lleguen a `main` debe permanecer
+  deshabilitado: con el `Jenkinsfile` anterior espera que SonarQube esté
+  siempre encendido y no usa el bloqueo.
+- No existe un trabajo de Jenkins para `Laboratory`. Solo están
+  `OVA-Nequi-Integration` (rama `Integration`) y `OVA-Nequi-Pipeline`
+  (rama `main`), ambos deshabilitados, por lo que un merge en
+  `Laboratory` todavía no se despliega.
+- La limpieza final detiene SonarQube aunque la ejecución haya fallado
+  antes de usararlo. Si se había encendido a mano, se detiene igualmente;
+  se recupera con la siguiente ejecución o con
+  `docker start sonarqube-db sonarqube`.
 
 ## Coexistencia de SonarQube local y SonarQube Cloud
 

@@ -147,10 +147,26 @@ function Invoke-LocalDeployment {
             '--label', "ova-nequi.deploy-attempt=$attempt", $image
         )
         Wait-LocalApplication -ContainerName $target
+
+        # Verificación explícita posterior al despliegue: fuera de main, producción
+        # (ova-nequi-app) debe quedar detenida. Se valida ANTES de eliminar el backup
+        # para que un fallo permita restaurar el entorno anterior por completo.
+        if ($BranchName -ne 'main') {
+            $appNames = @(Invoke-DockerCommand @('ps', '-a', '--format', '{{.Names}}'))
+            if ($appNames -ccontains 'ova-nequi-app') {
+                $appState = @(Invoke-DockerCommand @('inspect', '--format', '{{.State.Running}}', 'ova-nequi-app'))
+                if ($appState.Count -eq 1 -and $appState[0] -ceq 'true') {
+                    throw 'ova-nequi-app is running after deploying a non-main branch; production must remain stopped.'
+                }
+            }
+            Write-Host 'Verified ova-nequi-app is not running; production stays stopped for non-main branches.'
+        }
+
         if ($backupMade) {
             $null = Invoke-DockerCommand @('rm', $backup)
             $backupMade = $false
         }
+
         Write-Host "Deployed $BranchName at commit $Sha."
     }
     catch {

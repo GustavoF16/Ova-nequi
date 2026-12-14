@@ -58,6 +58,7 @@ yarn-error.log
 /.angular
 /.angular/cache
 .scannerwork/
+sonarqube-pause-state.json
 .sass-cache/
 /.nx
 /.nx/cache
