@@ -5,7 +5,8 @@ import {
   inject,
   OnDestroy,
   OnInit,
-  ViewChild
+  ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 import { RouterModule } from '@angular/router';
@@ -18,6 +19,7 @@ import { StorageService } from '../../services/storage.service';
   templateUrl: 'modulos.page.html',
   styleUrls: ['modulos.page.scss'],
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [IonicModule, RouterModule]
 })
 export class ModulosPage implements OnInit, AfterViewInit, OnDestroy {
