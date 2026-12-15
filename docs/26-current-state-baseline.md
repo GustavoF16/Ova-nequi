@@ -118,6 +118,23 @@ Los tres ambientes usan temporalmente el mismo proyecto Supabase. Ver
 - La promoción fue manual con PR: #43 `Integration` → `Laboratory` y
   #44 `Laboratory` → `main`.
 
+### 15 de diciembre de 2026: Angular 22 en producción
+
+- Angular **22.3.3**, CLI 22.3.1, @angular-eslint 22.8.0 y TypeScript
+  **6.0.3** (PR #48 y #49).
+- `npm audit`: **0 vulnerabilidades** (antes 5 moderadas y 1 alta).
+- Builds finales de la cadena, todos `SUCCESS`: Integration #11
+  (`b6156e7`), Laboratory #3 (`6d0e6fb`) y main #24 (`e39086f`).
+- Estado final: `ova-nequi-app` activo con `ova-nequi:main-e39086f…` y
+  `http://localhost:8080` con HTTP 200; `ova-nequi-laboratory` y
+  `ova-nequi-integration` detenidos; SonarQube apagado.
+- El Quality Gate salió `ERROR` en los tres ambientes y no bloqueó
+  ningún despliegue.
+- Limitaciones que permanecen: el aviso cosmético de
+  `polyfills.ts`/`zone-flags.ts` del builder de pruebas de Angular 22
+  (el archivo se incluye igual en el bundle) y la migración pendiente de
+  `ChangeDetectionStrategy.Eager` a OnPush.
+
 ## Pausa y traslado de equipo — 10 de diciembre de 2026
 
 Esta sección prevalece sobre las fotografías históricas de CI/CD de este

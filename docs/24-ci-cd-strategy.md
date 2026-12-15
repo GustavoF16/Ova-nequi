@@ -233,6 +233,11 @@ Integration #7 (`223cbc6`), Laboratory #1 (`ee5bc7a`) y main #22 (`0050d8c`).
 - El Quality Gate de main resultó `ERROR` y no bloqueó el despliegue.
 - La promoción entre ramas fue manual mediante PR (#43 y #44).
 
+El 15 de diciembre se promovió **Angular 22** a producción: builds #11
+(Integration, `b6156e7`), #3 (Laboratory, `6d0e6fb`) y #24 (main,
+`e39086f`), todos `SUCCESS`. `npm audit` quedó en 0 vulnerabilidades y
+producción sirve `ova-nequi:main-e39086f…` con HTTP 200.
+
 ## Coexistencia de SonarQube local y SonarQube Cloud
 
 La convivencia es técnicamente viable porque los dos análisis se ejecutan en servicios y contextos distintos:

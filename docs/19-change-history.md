@@ -4,6 +4,18 @@
 
 \# Historial de Cambios
 
+## Actualización 15 de diciembre de 2026 — Angular 22 en producción
+
+- Se actualizó el proyecto a Angular 22.3.3, CLI 22.3.1, @angular-eslint
+  22.8.0 y TypeScript 6.0.3 (PR #48). Un PR posterior migró la
+  configuración de ESLint al formato flat y pasó el config de Vitest a
+  `.mts` (PR #49).
+- `npm audit` quedó en **0 vulnerabilidades** (antes 5 moderadas y 1 alta).
+- La cadena completa se desplegó en verde: Integration #11, Laboratory #3
+  y main #24, con un solo ambiente web activo en cada paso y el Quality
+  Gate informativo (salió `ERROR` sin bloquear).
+- Producción sirve `ova-nequi:main-e39086f…` con HTTP 200.
+
 ## Actualización 14 de diciembre de 2026 — Laboratory y producción desplegados
 
 - Se creó el trabajo `OVA-Nequi-Laboratory` y su build #1 desplegó

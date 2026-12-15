@@ -18,7 +18,7 @@
 > se validó de extremo a extremo en el build #4 (SUCCESS), con SonarQube
 > encendido y apagado automático y `main` detenido. Próximos pasos:
 > 1. (Hecho) El trabajo `OVA-Nequi-Laboratory` existe y está validado (build #1).
-> 2. Resolver las 6 vulnerabilidades de `npm ci` tras revisar `npm audit`.
+> 2. (Hecho) Angular 22 con 0 vulnerabilidades de npm, promovido a producción (build #24).
 > 3. Actualizar las ramas locales atrasadas con `git pull --ff-only`.
 > 4. Promover el `Jenkinsfile` a `Laboratory` y `main` mediante PR para que
 >    esos trabajos usen el ciclo y el bloqueo nuevos.

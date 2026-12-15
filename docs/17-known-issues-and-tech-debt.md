@@ -60,8 +60,11 @@
 > [`24-ci-cd-strategy.md`](./24-ci-cd-strategy.md).
 >
 > Incidencias abiertas conocidas:
-> - `npm ci` reporta 6 vulnerabilidades (5 moderadas y 1 alta). Pendiente de
->   revisión con `npm audit`; no se ha ejecutado `npm audit fix`.
+> - `npm ci` reportaba 6 vulnerabilidades (5 moderadas y 1 alta); tras
+>   Angular 22 y el override de `tar` quedan **0**.
+> - El builder de pruebas de Angular 22 emite WARN de `polyfills.ts` y
+>   `zone-flags.ts` «not found in TypeScript compilation»: el archivo se
+>   incluye igual en el bundle y solo se omite su comprobación de tipos.
 > - El scanner registra WARN de resaltado en `home.page.scss`
 >   (`IllegalArgumentException: ... is not a valid line offset`). No impide el
 >   análisis.
