@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import {
   IonApp,
   IonRouterOutlet,
@@ -23,7 +23,6 @@ import { Router } from '@angular/router';
   selector: 'app-root',
   standalone: true,
   templateUrl: 'app.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     IonApp,
     IonHeader,
