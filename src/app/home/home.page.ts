@@ -1,4 +1,4 @@
-import { Component, inject, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 import { Router, RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -10,7 +10,6 @@ import { NetworkService } from '../services/network.service';
   templateUrl: 'home.page.html',
   styleUrls: ['home.page.scss'], // <-- ESTA ES LA CORRECCIÓN
   standalone: true,
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [IonicModule, RouterModule]
 })
 export class HomePage implements OnInit, OnDestroy {
