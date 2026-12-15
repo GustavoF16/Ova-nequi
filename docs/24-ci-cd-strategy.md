@@ -219,8 +219,12 @@ El build #4 de `OVA-Nequi-Integration`, sobre `Integration` en el commit
   `http://localhost:8080` respondió HTTP 200; `ova-nequi-app` siguió
   detenido.
 
-Los builds #2 y #3 fallaron antes (comilla sin escapar en el `Jenkinsfile`
-y timeout de exportación sin reintentos); ambos defectos están corregidos.
+Los builds #2, #3 y #5 fallaron antes (comilla sin escapar en el `Jenkinsfile`,
+timeout al exportar y timeout al consultar la tarea de análisis); los tres
+defectos están corregidos. El build #6 (`5acb828`) repitió el ciclo completo
+con éxito: Pester 74/74 en Jenkins, exportación
+`20261214-191425_Integration_5acb828`, Docker Build de 11 pasos, despliegue
+de Integration y HTTP 200, con `main` detenido y SonarQube apagado al final.
 
 ## Coexistencia de SonarQube local y SonarQube Cloud
 
