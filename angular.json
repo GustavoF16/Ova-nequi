@@ -124,7 +124,7 @@
           "options": {
             "buildTarget": "app:vitest-build",
             "tsConfig": "tsconfig.spec.json",
-            "runnerConfig": "vitest.config.ts",
+            "runnerConfig": "vitest.config.mts",
             "coverageInclude": ["src/app/**/*.ts"],
             "coverageExclude": ["src/**/*.spec.ts"],
             "include": ["src/app/**/*.spec.ts"]

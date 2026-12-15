@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
@@ -12,6 +12,7 @@ import { SendMoneyLessonAnswers, SendMoneyLessonRecord, StorageService } from '.
   templateUrl: 'enviar-dinero.page.html',
   styleUrls: ['enviar-dinero.page.scss'],
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [IonicModule, CommonModule, FormsModule, RouterModule]
 })
 export class EnviarDineroPage implements OnInit, OnDestroy {

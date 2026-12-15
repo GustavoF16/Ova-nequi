@@ -1,6 +1,6 @@
 import type { MockedObject } from "vitest";
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { Router, provideRouter } from '@angular/router';
 import { LoginPage } from './login.page';
 import { StorageService } from '../../services/storage.service';
@@ -34,7 +34,7 @@ describe('LoginPage', () => {
         TestBed.configureTestingModule({
             imports: [LoginPage],
             providers: [
-                provideHttpClient(),
+                provideHttpClient(withXhr()),
                 provideRouter([]),
                 { provide: StorageService, useValue: storageService }
             ]

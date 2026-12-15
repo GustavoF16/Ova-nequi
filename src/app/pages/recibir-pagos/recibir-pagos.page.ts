@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { Subscription } from 'rxjs';
@@ -17,6 +17,7 @@ interface DraggableOption {
   templateUrl: 'recibir-pagos.page.html',
   styleUrls: ['recibir-pagos.page.scss'],
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [IonicModule, CommonModule, RouterModule]
 })
 export class RecibirPagosPage implements OnInit, OnDestroy {
