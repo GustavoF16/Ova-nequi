@@ -77,7 +77,7 @@ en la sección siguiente.
 |---|---|
 | Integration | Activo con el commit `b9626df`; HTTP 200 en el puerto 8080 |
 | main | `ova-nequi-app` detenido; imagen estable `main-preserved-462f528` conservada |
-| Laboratory | Sin contenedor; no existe trabajo de Jenkins para esa rama |
+| Laboratory | Desplegado (build #1); detenido desde que main tomó el relevo |
 | SonarQube | Apagado tras la pipeline; se enciende en la siguiente ejecución |
 
 La imagen anterior de Integration (`ova-nequi:integration-17ef009`) se
@@ -87,14 +87,36 @@ conserva. Los scripts no eliminan imágenes ni volúmenes.
 
 - `OVA-Nequi-Integration` compila `*/Integration`; se habilitó para la
   validación del 14 de diciembre.
-- `OVA-Nequi-Pipeline` compila `*/main` y sigue deshabilitado: usa el
-  `Jenkinsfile` de `main`, que aún no tiene el ciclo nuevo.
-- No existe trabajo para `Laboratory`. Jenkins escucha en el puerto 8085.
+- `OVA-Nequi-Pipeline` compila `*/main` y se habilitó para el build #22;
+  `main` ya contiene el `Jenkinsfile` nuevo.
+- `OVA-Nequi-Laboratory` se creó el 14 de diciembre (rama `Laboratory`).
+  Jenkins escucha en el puerto 8085.
 
 ### Base de datos Supabase compartida
 
 Los tres ambientes usan temporalmente el mismo proyecto Supabase. Ver
 [29 - Limitación temporal](./29-temporary-shared-supabase-database.md).
+
+### Los tres ambientes desplegados y verificados (14 de diciembre de 2026)
+
+| Ambiente | Trabajo de Jenkins | Build | Commit | Resultado |
+|---|---|---|---|---|
+| Integration | `OVA-Nequi-Integration` | #7 | `223cbc6` | SUCCESS |
+| Laboratory | `OVA-Nequi-Laboratory` | #1 | `ee5bc7a` | SUCCESS |
+| main (producción) | `OVA-Nequi-Pipeline` | #22 | `0050d8c` | SUCCESS |
+
+- Cada despliegue detiene el ambiente anterior: nunca hay dos activos.
+  Integration se apagó al desplegar Laboratory, y este al desplegar main.
+- Estado final: `ova-nequi-app` activo con
+  `ova-nequi:main-0050d8caefd49342a9cabec19f51a0511da24c5d` y
+  `http://localhost:8080` respondiendo HTTP 200; `ova-nequi-laboratory` y
+  `ova-nequi-integration` detenidos; SonarQube apagado.
+- En main el Quality Gate resultó `ERROR` y no bloqueó el despliegue:
+  confirma que es informativo.
+- Todas las imágenes anteriores se conservan (`integration-17ef009`,
+  `latest`, `main-preserved-462f528`, entre otras).
+- La promoción fue manual con PR: #43 `Integration` → `Laboratory` y
+  #44 `Laboratory` → `main`.
 
 ## Pausa y traslado de equipo — 10 de diciembre de 2026
 

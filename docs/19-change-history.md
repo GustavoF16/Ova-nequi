@@ -4,6 +4,21 @@
 
 \# Historial de Cambios
 
+## Actualización 14 de diciembre de 2026 — Laboratory y producción desplegados
+
+- Se creó el trabajo `OVA-Nequi-Laboratory` y su build #1 desplegó
+  Laboratory (`ee5bc7a`, SUCCESS), deteniendo Integration.
+- El build #22 de `OVA-Nequi-Pipeline` desplegó `main` en producción
+  (`0050d8c`, SUCCESS), deteniendo Laboratory; `http://localhost:8080`
+  respondió HTTP 200.
+- El Quality Gate de main resultó `ERROR` sin bloquear el despliegue:
+  confirma que es informativo.
+- La promoción entre ambientes fue manual mediante PR (#43
+  `Integration` → `Laboratory` y #44 `Laboratory` → `main`).
+- Se aplicaron parches de dependencias y un override de `tar` 8.1.8 que
+  eliminó la vulnerabilidad alta; quedan 5 moderadas de `css-what` hasta
+  una actualización mayor de Angular.
+
 ## Actualización 14 de diciembre de 2026 — ciclo automático de SonarQube y despliegue de Integration
 
 - Jenkins controla el ciclo de vida de SonarQube local: lo enciende al
