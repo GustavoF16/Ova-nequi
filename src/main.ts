@@ -15,7 +15,7 @@ bootstrapApplication(AppComponent, {
     provideZoneChangeDetection(),
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
     provideIonicAngular(),
-    provideHttpClient(withXhr(), withXhr(), withInterceptors([loggingInterceptor])),
+    provideHttpClient(withXhr(), withInterceptors([loggingInterceptor])),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     provideRouter(routes, withPreloading(PreloadAllModules)), provideServiceWorker('ngsw-worker.js', {
             enabled: !isDevMode(),
