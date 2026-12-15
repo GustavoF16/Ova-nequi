@@ -1,6 +1,26 @@
 import { ErrorHandler, Injectable, inject } from '@angular/core';
+import { Capacitor } from '@capacitor/core';
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+export type LogExportFormat = 'json' | 'txt' | 'csv';
+
+export interface LogExportMetadata {
+  application: string;
+  exportedAt: string;
+  platform: string;
+  isNative: boolean;
+  route: string;
+  userAgent: string;
+  sessionId: string;
+  totalEntries: number;
+  counts: Record<LogLevel, number>;
+}
+
+export interface LogExportResult {
+  fileName: string;
+  destination: string;
+}
 
 export interface AppLogEntry {
   id: string;
@@ -56,15 +76,137 @@ export class LoggingService {
     localStorage.removeItem(LOG_STORAGE_KEY);
   }
 
-  export(): void {
-    const blob = new Blob(
-      [JSON.stringify(this.getEntries(), null, 2)],
-      { type: 'application/json' }
-    );
+  /**
+   * Exporta los registros en el formato pedido con el detalle del entorno.
+   *
+   * En web descarga el archivo; en la APK lo escribe en Documentos
+   * (OVA-Nequi/...) para poder sacarlo por cable, y si no hay permiso
+   * cae al almacenamiento caché de la aplicación.
+   */
+  async export(format: LogExportFormat = 'json'): Promise<LogExportResult> {
+    const fileName = `ova-nequi-logs-${new Date().toISOString().replace(/[:.]/g, '-')}.${format}`;
+    const content = this.buildExport(format);
+    if (Capacitor.isNativePlatform()) {
+      return { fileName, destination: await this.saveNative(fileName, content) };
+    }
+    this.download(fileName, content, format);
+    return { fileName, destination: 'descarga del navegador' };
+  }
+
+  /** Construye el contenido exportable; separado de la escritura para poder probarlo. */
+  buildExport(format: LogExportFormat): string {
+    const entries = this.getEntries();
+    const metadata = this.buildMetadata(entries);
+    if (format === 'json') {
+      return JSON.stringify({ metadata, entries }, null, 2);
+    }
+    if (format === 'csv') {
+      return this.toCsv(entries);
+    }
+    return this.toText(metadata, entries);
+  }
+
+  private buildMetadata(entries: AppLogEntry[]): LogExportMetadata {
+    const counts: Record<LogLevel, number> = { debug: 0, info: 0, warn: 0, error: 0 };
+    for (const entry of entries) {
+      counts[entry.level] += 1;
+    }
+    const isNative = Capacitor.isNativePlatform();
+    return {
+      application: 'OVA Nequi',
+      exportedAt: new Date().toISOString(),
+      platform: isNative ? Capacitor.getPlatform() : 'web',
+      isNative,
+      route: typeof location !== 'undefined' ? location.pathname : '',
+      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+      sessionId: this.sessionId,
+      totalEntries: entries.length,
+      counts
+    };
+  }
+
+  private toText(metadata: LogExportMetadata, entries: AppLogEntry[]): string {
+    const separator = '='.repeat(70);
+    const lines: string[] = [
+      'OVA Nequi - registros de diagnostico',
+      `Exportado:  ${metadata.exportedAt}`,
+      `Plataforma: ${metadata.platform}${metadata.isNative ? ' (aplicacion nativa)' : ' (navegador)'}`,
+      `Ruta:       ${metadata.route}`,
+      `Sesion:     ${metadata.sessionId}`,
+      `Equipo:     ${metadata.userAgent}`,
+      `Entradas:   ${metadata.totalEntries} (error=${metadata.counts.error}, warn=${metadata.counts.warn}, info=${metadata.counts.info}, debug=${metadata.counts.debug})`,
+      separator,
+      ''
+    ];
+    for (const entry of entries) {
+      lines.push(`[${entry.timestamp}] ${entry.level.toUpperCase().padEnd(5)} ${entry.source} | ${entry.message}`);
+      if (entry.route) {
+        lines.push(`  ruta: ${entry.route}`);
+      }
+      if (entry.details) {
+        lines.push('  detalles:');
+        for (const line of JSON.stringify(entry.details, null, 2).split('\n')) {
+          lines.push(`    ${line}`);
+        }
+      }
+      lines.push('');
+    }
+    return lines.join('\n');
+  }
+
+  private toCsv(entries: AppLogEntry[]): string {
+    const rows: string[] = ['timestamp,level,source,route,message,details'];
+    for (const entry of entries) {
+      const details = entry.details ? JSON.stringify(entry.details) : '';
+      rows.push([
+        this.csvCell(entry.timestamp),
+        this.csvCell(entry.level),
+        this.csvCell(entry.source),
+        this.csvCell(entry.route ?? ''),
+        this.csvCell(entry.message),
+        this.csvCell(details)
+      ].join(','));
+    }
+    return rows.join('\r\n');
+  }
+
+  private csvCell(value: string): string {
+    return `"${value.replace(/"/g, '""')}"`;
+  }
+
+  private async saveNative(fileName: string, content: string): Promise<string> {
+    const path = `OVA-Nequi/${fileName}`;
+    try {
+      const saved = await Filesystem.writeFile({
+        path,
+        data: content,
+        directory: Directory.Documents,
+        encoding: Encoding.UTF8,
+        recursive: true
+      });
+      return saved.uri;
+    } catch {
+      const cached = await Filesystem.writeFile({
+        path: fileName,
+        data: content,
+        directory: Directory.Cache,
+        encoding: Encoding.UTF8
+      });
+      return cached.uri;
+    }
+  }
+
+  private download(fileName: string, content: string, format: LogExportFormat): void {
+    const types: Record<LogExportFormat, string> = {
+      json: 'application/json',
+      txt: 'text/plain',
+      csv: 'text/csv'
+    };
+    const blob = new Blob([content], { type: `${types[format]};charset=utf-8` });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `ova-nequi-logs-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+    link.download = fileName;
     link.click();
     URL.revokeObjectURL(url);
   }

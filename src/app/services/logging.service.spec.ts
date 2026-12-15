@@ -68,4 +68,39 @@ describe('LoggingService', () => {
     expect(stored).toBeTruthy();
     expect(stored!.length).toBeGreaterThanOrEqual(16);
   });
+
+  it('builds a detailed JSON export with environment metadata', () => {
+    service.error('http', 'Solicitud HTTP fallida', { status: '504', url: 'https://example.test/x' });
+
+    const parsed = JSON.parse(service.buildExport('json'));
+
+    expect(parsed.metadata.application).toBe('OVA Nequi');
+    expect(parsed.metadata.platform).toBe('web');
+    expect(parsed.metadata.isNative).toBe(false);
+    expect(parsed.metadata.exportedAt).toBeTruthy();
+    expect(parsed.metadata.totalEntries).toBe(1);
+    expect(parsed.metadata.counts.error).toBe(1);
+    expect(parsed.entries[0].message).toBe('Solicitud HTTP fallida');
+  });
+
+  it('builds a readable TXT export with a header and entry details', () => {
+    service.warn('sync', 'No se pudo sincronizar', { status: '504' });
+
+    const text = service.buildExport('txt');
+
+    expect(text).toContain('OVA Nequi - registros de diagnostico');
+    expect(text).toContain('Plataforma: web');
+    expect(text).toContain('WARN  sync | No se pudo sincronizar');
+    expect(text).toContain('"status": "504"');
+  });
+
+  it('builds a CSV export with one escaped row per entry', () => {
+    service.info('app', 'Mensaje con, coma y "comillas"');
+
+    const lines = service.buildExport('csv').split('\r\n');
+
+    expect(lines[0]).toBe('timestamp,level,source,route,message,details');
+    expect(lines.length).toBe(2);
+    expect(lines[1]).toContain('"Mensaje con, coma y ""comillas"""');
+  });
 });
