@@ -57,9 +57,11 @@
       </ion-segment>
     </div>
 
-    <div *ngIf="mensaje" class="status-note" role="status">
-      {{ mensaje }}
-    </div>
+    @if (mensaje) {
+      <div class="status-note" role="status">
+        {{ mensaje }}
+      </div>
+    }
 
     <section class="diagnostic-panel" aria-labelledby="diagnostic-title">
       <h3 id="diagnostic-title">Diagnóstico de la aplicación</h3>

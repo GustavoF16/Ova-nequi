@@ -11,6 +11,66 @@
 > Capacitor CLI; estos hallazgos deben revalidarse y no se consideran
 > corregidos por la integración de CI.
 
+> Dependencias antes del corte a Vitest (9 de diciembre de 2026): se aplicaron overrides para actualizar
+> `http-proxy-middleware` 3.0.7 a 3.0.11 y `terser` 5.43.1 a 5.51.4 en
+> `@angular-devkit/build-angular`, conservando `http-proxy-middleware` 2.0.12
+> para `webpack-dev-server`. Además, se actualizó `websocket-driver` de 0.7.5
+> a 0.8.3 solo bajo `sockjs`, fuera del rango declarado por este último; deben
+> verificarse los transportes WebSocket y XHR al modificar esa cadena.
+> También se aplicaron overrides fuera de rango para `uuid` 11.1.1 en
+> `sockjs`, y para `glob` 14.0.9 y `minimatch` 11.0.12 bajo `@angular/cli`.
+> En esa auditoría previa se registraron 7 alertas moderadas vinculadas a la
+> cadena de pruebas de Karma y una alta para `tar`. Estos resultados pueden
+> cambiar con nuevos avisos.
+> Revisar los overrides al actualizar Angular y retirarlos cuando ya no sean
+> necesarios. Las alertas restantes requieren evaluación y validación antes de
+> actualizar dependencias fuera de sus rangos compatibles.
+
+> Deuda pendiente: al guardar nuevamente una encuesta o un certificado se
+> insertan filas adicionales en Supabase. Los reintentos de sincronización
+> también pueden duplicar operaciones; las capturas no identifican por sí solas
+> cuál fue la causa de cada fila. Se acordó conservar cada simulación
+> intencional como historial y actualizar la encuesta y el certificado por
+> usuario. Antes de aplicar esas reglas se requiere identidad remota verificada,
+> idempotencia y una estrategia para conservar los datos antiguos y la cola
+> offline. No se han modificado ni eliminado los registros existentes.
+
+> Deuda aceptada temporalmente: el Quality Gate de SonarQube será informativo
+> en Integration, Laboratory y main durante el desarrollo. Antes de pasar a un
+> esquema productivo debe evaluarse convertirlo en un control bloqueante. Esto
+> es distinto de un fallo del análisis: el despliegue no debe continuar si no
+> se completa el análisis de SonarQube.
+
+> Corte a Vitest (9 de diciembre de 2026): `npm test` ejecuta 14 suites y
+> 34 pruebas en Chrome mediante Playwright; la cobertura Istanbul se conserva
+> en `coverage/app/lcov.info` para Sonar. El corte quitó dos alertas moderadas
+> de desarrollo; la auditoría actual registra 5 moderadas y 1 alta, sin
+> vulnerabilidades de producción. Las alertas restantes pertenecen a la
+> cadena de herramientas Angular y a `tar`; deben revisarse por separado antes
+> de actualizar versiones mayores. Angular 21 no soporta las versiones
+> configuradas Chrome/Edge 107-110, Firefox 106-111 y Safari/iOS 16.1-16.3:
+> comprobar los dispositivos destinatarios antes de promover.
+
+> Estado CI verificado (14 de diciembre de 2026, build #4 de Integration:
+> SUCCESS): Jenkins enciende y apaga SonarQube automáticamente con un bloqueo
+> compartido entre trabajos; el Quality Gate sigue siendo informativo. Imagen
+> Docker, despliegue de Integration y HTTP 200 quedaron demostrados con `main`
+> detenido. Consultar
+> [`26-current-state-baseline.md`](./26-current-state-baseline.md) y
+> [`24-ci-cd-strategy.md`](./24-ci-cd-strategy.md).
+>
+> Incidencias abiertas conocidas:
+> - `npm ci` reporta 6 vulnerabilidades (5 moderadas y 1 alta). Pendiente de
+>   revisión con `npm audit`; no se ha ejecutado `npm audit fix`.
+> - El scanner registra WARN de resaltado en `home.page.scss`
+>   (`IllegalArgumentException: ... is not a valid line offset`). No impide el
+>   análisis.
+> - No existe trabajo de Jenkins para `Laboratory`.
+> - Las ramas locales `Integration`, `Laboratory` y `main` están atrasadas
+>   respecto a `origin`; actualizarlas con `git pull --ff-only`.
+> - Si la conversación donde se inspeccionó la configuración de Jenkins puede
+>   salir del equipo, rotar `github-token` y `sonarqube-token`.
+
 
 
 \# Problemas Conocidos y Deuda Técnica

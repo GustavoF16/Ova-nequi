@@ -1,5 +1,252 @@
 # 26 - Línea Base Técnica Actual
 
+## Actualización de CI/CD verificada — 14 de diciembre de 2026
+
+Esta sección prevalece sobre las fotografías anteriores de CI/CD de este
+documento, incluida la pausa del 10 de diciembre. Fecha local del equipo
+en Colombia.
+
+### Build #4 de Integration: primer pipeline completo exitoso
+
+- Rama `Integration`, commit `b9626df7ffc2844da113dcec4a0919c686f07b99`
+  (merge del PR #39). El build **#4** de `OVA-Nequi-Integration` terminó
+  `SUCCESS`.
+- Secuencia verificada en esa ejecución: encendido automático de SonarQube
+  (estaba apagado tras el build anterior), lint, pruebas, análisis
+  SonarQube, exportación de reportes, **apagado de SonarQube**, build
+  Angular, build Docker, espera de GitHub Actions y despliegue de
+  Integration.
+- `RUN npm run build` dentro del build Docker, que había quedado
+  bloqueado en la ejecución #1 del 10 de diciembre, completó esta vez. Es
+  la evidencia práctica de que liberar la memoria de SonarQube antes del
+  build ayuda en esta laptop.
+- `ova-nequi-integration` quedó activo con la imagen
+  `ova-nequi:integration-b9626df7ffc2844da113dcec4a0919c686f07b99` y
+  `http://localhost:8080` respondió **HTTP 200** después del despliegue.
+- `ova-nequi-app` (producción de `main`) permaneció **detenido**.
+- SonarQube quedó **apagado** al terminar la pipeline. La siguiente
+  ejecución lo enciende sola.
+- Reporte exportado en
+  `OVA NEQUI\SonarQube-Reportes\20261214-173626_Integration_b9626df`:
+  27 hallazgos, resultado del análisis `SUCCESS`, Quality Gate `OK`
+  (informativo), manifiesto `estado: completado`.
+
+### Ejecuciones del 14 de diciembre y sus correcciones
+
+| Build | Resultado | Causa | Corrección |
+|---|---|---|---|
+| #2 | FAILURE | Error de compilación Groovy: comilla sin escapar en la lista Pester del `Jenkinsfile` | `fb52f69` |
+| #3 | FAILURE | Timeout de 20 s consultando `/api/issues/search` al exportar | `6d1aa56`: 60 s y 3 intentos |
+| #4 | **SUCCESS** | — | — |
+| #5 | FAILURE | Timeout de 15 s al consultar la tarea de análisis (`Get-SonarAnalysisStatus`) | `c960759`: timeout de API y reintento hasta el límite del export |
+| #6 | **SUCCESS** | — | — |
+
+El build #1 (10 de diciembre) se canceló en Docker Build y está descrito
+en la sección siguiente.
+
+### Build #6: confirmación tras las correcciones (14 de diciembre de 2026)
+
+- Rama `Integration`, commit `5acb8282075663245b8ba29d9f6919066e8f35b2`
+  (merge del PR #41). `Finished: SUCCESS`.
+- Pester en Jenkins: **74/74**. Vitest: 40/40. Lint limpio.
+- `npm ci` reportó **5 vulnerabilidades moderadas y ninguna alta**: el
+  override de `tar` 8.1.8 surte efecto también en Jenkins.
+- Exportación publicada: `20261214-191425_Integration_5acb828`; la pausa
+  verificó el reporte antes de apagar SonarQube.
+- Docker Build completó los 11 pasos:
+  `ova-nequi:integration-5acb8282075663245b8ba29d9f6919066e8f35b2`.
+- El despliegue verificó que `ova-nequi-app` seguía detenido y desplegó
+  Integration. `http://localhost:8080` respondió **HTTP 200**.
+- SonarQube quedó apagado al terminar.
+
+### Ciclo de vida y bloqueo de SonarQube
+
+- Jenkins enciende SonarQube al inicio (`start-sonarqube.ps1`), espera
+  `UP` como máximo 15 minutos, lo apaga tras exportar (`pause-sonarqube.ps1`)
+  y comprueba al final que quede apagado.
+- Un bloqueo compartido (`sonarqube-lock.ps1`) impide que dos trabajos de
+  Jenkins usen SonarQube a la vez. Un bloqueo de un build terminado se
+  considera abandonado y se recupera.
+- Medido en esta máquina: la VM de Docker tiene 3,47 GiB de límite;
+  `sonarqube` ocupa 1,73 GiB y `sonarqube-db` unos 60 MiB; el apagado
+  ordenado tardó 12 s y el encendido hasta `UP`, 64 s.
+
+### Estado de los ambientes al 14 de diciembre de 2026
+
+| Ambiente | Estado |
+|---|---|
+| Integration | Activo con el commit `b9626df`; HTTP 200 en el puerto 8080 |
+| main | `ova-nequi-app` detenido; imagen estable `main-preserved-462f528` conservada |
+| Laboratory | Sin contenedor; no existe trabajo de Jenkins para esa rama |
+| SonarQube | Apagado tras la pipeline; se enciende en la siguiente ejecución |
+
+La imagen anterior de Integration (`ova-nequi:integration-17ef009`) se
+conserva. Los scripts no eliminan imágenes ni volúmenes.
+
+### Trabajos de Jenkins
+
+- `OVA-Nequi-Integration` compila `*/Integration`; se habilitó para la
+  validación del 14 de diciembre.
+- `OVA-Nequi-Pipeline` compila `*/main` y sigue deshabilitado: usa el
+  `Jenkinsfile` de `main`, que aún no tiene el ciclo nuevo.
+- No existe trabajo para `Laboratory`. Jenkins escucha en el puerto 8085.
+
+### Base de datos Supabase compartida
+
+Los tres ambientes usan temporalmente el mismo proyecto Supabase. Ver
+[29 - Limitación temporal](./29-temporary-shared-supabase-database.md).
+
+## Pausa y traslado de equipo — 10 de diciembre de 2026
+
+Esta sección prevalece sobre las fotografías históricas de CI/CD de este
+documento. La fecha corresponde a la hora local del equipo en Colombia.
+
+### Punto exacto de la pausa
+
+- El PR [#36](https://github.com/GustavoF16/Ova-nequi/pull/36) se fusionó
+  en `Integration`, commit `ad117d66af59279bba33d054ed9776c670ef97b6`.
+  CI y Android APK de GitHub Actions finalizaron correctamente para ese
+  commit.
+- `Laboratory` estaba en `9ea3b058ac004dd9c34f34462f5ed245da0ac1df` y
+  `main` en `2240ccc60f19bffa33740933ccae1c9a974e7be8`. No se promovió
+  el PR #36 a esas ramas.
+- El trabajo local `OVA-Nequi-Integration` ejecutó la compilación #1:
+  checkout y Node 24, lint, 38 pruebas de aplicación, 21 pruebas PowerShell,
+  análisis Sonar procesado, build Angular y validación Compose pasaron.
+  Una consulta Sonar agotó el tiempo de espera y el siguiente análisis
+  terminó correctamente. Sonar también registró advertencias de resaltado
+  SCSS; deben revisarse, aunque no impidieron completar el análisis.
+- La construcción de la imagen Docker quedó sin progreso visible en
+  `RUN npm run build`. Se canceló la ejecución #1, que Jenkins registró
+  como `Aborted`. No se completaron la imagen, la validación final de
+  Actions dentro de Jenkins ni el despliegue. El rollback solo se probó
+  mediante simulaciones, no ante un fallo de despliegue real.
+- Se observaron aproximadamente 0,5 GB de RAM física disponible y falta de
+  respuesta de Docker, Sonar y la aplicación. La presión de memoria es una
+  posible causa, no un diagnóstico definitivo. El disco C: tenía espacio
+  libre; no se identificó falta de almacenamiento.
+- Docker Desktop se reinició para recuperación; Integration y el contenedor
+  de Sonar volvieron a arrancar y el login respondió HTTP 200. Después,
+  Docker Desktop quedó detenido y su API no estaba disponible. No se
+  verificó que Sonar terminara de iniciar antes de la detención. No se
+  borraron volúmenes ni datos durante estas operaciones.
+- La última imagen de Integration observada fue
+  `ova-nequi:integration-17ef009`, **no** el commit del PR #36. El
+  contenedor `ova-nequi-app` de producción estaba detenido. No asumir que
+  la aplicación desplegada o los tres ambientes están actualizados.
+- Los dos trabajos locales, `OVA-Nequi-Integration` y
+  `OVA-Nequi-Pipeline`, se verificaron deshabilitados. El servicio Windows
+  `Jenkins` continúa **en ejecución y con inicio automático**: se intentó
+  detenerlo, pero Windows denegó el acceso sin privilegios de administrador.
+  GitHub Actions `CI` y `Android APK` permanece activo por decisión del
+  propietario; los nuevos pushes y PR pueden ejecutarlos remotamente.
+- El `npm ci` de Jenkins informó 6 vulnerabilidades: 5 moderadas y 1 alta.
+  Es un resultado de esa ejecución, no una evaluación de explotabilidad.
+  No se ejecutó `npm audit fix` ni `npm audit fix --force`.
+
+### Suspender el servicio Jenkins por completo
+
+Si se desea que Jenkins tampoco consuma recursos ni arranque al reiniciar
+Windows, abrir **PowerShell como administrador** y ejecutar:
+
+```powershell
+Stop-Service -Name Jenkins
+Set-Service -Name Jenkins -StartupType Manual
+Get-Service -Name Jenkins | Select-Object Name, Status, StartType
+```
+
+Confirmar `Stopped` y `Manual`. Esto afecta al servicio Jenkins completo,
+no solo a un trabajo. Los trabajos ya están deshabilitados; no es necesario
+detener el servicio para evitar sus disparos. Para reanudarlo en el futuro,
+un administrador puede ejecutar `Start-Service -Name Jenkins`; restaurar el
+inicio automático solo si se desea. No habilitar los trabajos hasta revisar
+la configuración y autorizar una prueba controlada.
+
+### Respaldo y traslado a otro equipo
+
+1. **No borrar ni formatear el equipo anterior** hasta verificar la
+   recuperación. El repositorio remoto no incluye automáticamente archivos
+   locales sin commit: hay cambios en `docs/27-ci-platform-integration-report.md`
+   y su `.docx`, además de `.tsupgrader/`, una presentación y evidencias
+   sin seguimiento. Esta actualización de documentación también es local.
+   Revisar `git status --short --branch` y guardar lo necesario en una copia
+   privada y cifrada; no publicar archivos sin revisarlos.
+2. Clonar el repositorio en el equipo nuevo y comprobar las cabeceras de
+   `Integration`, `Laboratory` y `main` antes de cambiar de rama. La rama
+   local al documentar era `chore/jenkins-three-environments`; el commit de
+   merge está en `Integration`, no en su cabecera local.
+3. Identificar y respaldar, solo si se necesita conservar historial y
+   configuración, el directorio de Jenkins
+   `C:\ProgramData\Jenkins\.jenkins`, las configuraciones Docker y los
+   volúmenes de Sonar/PostgreSQL. Verificar nombres y dependencias antes de
+   copiarlos. Hacer un respaldo consistente de PostgreSQL con el procedimiento
+   apropiado y probar su restauración; no copiar archivos de una base activa
+   suponiendo que forman un respaldo consistente.
+4. El respaldo de Jenkins puede contener credenciales, claves y datos
+   sensibles. Mantenerlo cifrado y privado; nunca subirlo a GitHub.
+   Recrear credenciales mediante el gestor del destino cuando sea posible.
+   Los secretos de GitHub, Sonar y Supabase no deben incluirse en
+   documentación, capturas, comandos compartidos ni commits. El historial
+   remoto de Supabase no está incluido en un clon de Git.
+5. Instalar y verificar las herramientas necesarias en el equipo destino:
+   Git, Node 24, Docker Desktop/WSL, Java y herramientas Android, según el
+   uso previsto. Si se conserva Jenkins local, instalar y configurar Jenkins,
+   Pester y SonarScanner. El `Jenkinsfile` usa rutas absolutas del equipo
+   anterior; deben revisarse y hacerse portables antes de ejecutar Jenkins.
+6. El arranque de Docker puede reiniciar contenedores con políticas de
+   reinicio. Antes de iniciarlo, revisar el impacto sobre puertos y ambientes.
+   Mantener Jenkins deshabilitado y comprobar los datos restaurados antes de
+   permitir escrituras o despliegues.
+7. Volver a ejecutar lint, pruebas, build y pruebas PowerShell; comprobar
+   Sonar y los checks de Actions del SHA exacto. Investigar primero el
+   bloqueo de Docker y luego repetir una sola prueba de Integration,
+   supervisada. Validar funcionalmente la aplicación; HTTP 200 solo prueba
+   respuesta básica. Promover mediante PR a `Laboratory` y después a `main`
+   únicamente cuando se complete la validación correspondiente.
+
+### Capacidad y alternativa remota
+
+- Para ejecutar simultáneamente IDE, Android, Docker, Jenkins y Sonar, se
+  recomienda una laptop x86-64 con **32 GB de RAM** o más, procesador
+  moderno de al menos 8 núcleos, SSD NVMe de 1 TB y virtualización habilitable.
+  Con presupuesto limitado, 16 GB ampliables son un mínimo práctico, no una
+  garantía de fluidez. No se requiere GPU dedicada para este flujo. Como
+  ejemplos a comparar según disponibilidad y precio, Lenovo ThinkPad E16
+  Gen 2 AMD y Dell Latitude 5550 admiten hasta 64 GB según sus fabricantes;
+  confirmar la configuración concreta y garantía antes de comprar.
+- Como alternativa sin servidor local permanente, conservar GitHub Actions
+  para CI/APK y evaluar SonarQube Cloud para análisis. Los runners estándar
+  hospedados por GitHub son gratuitos en repositorios públicos bajo sus
+  condiciones; al consultar la documentación, el runner Linux estándar
+  `ubuntu-latest` para repositorios públicos indica 4 CPU y 16 GB de RAM.
+  Los límites cambian si el repositorio pasa a privado. Esto no sustituye
+  automáticamente Jenkins ni el despliegue local.
+- Cloudflare Pages Free puede alojar el frontend estático: documenta 500
+  builds/mes y comportamiento SPA sin `404.html` raíz. Deben verificarse
+  rutas, PWA, acceso de prueba, límites, privacidad y compatibilidad con
+  Supabase antes de publicar; no proporciona tres contenedores ni Jenkins.
+- SonarQube Cloud Free permite proyectos públicos, pero el alcance de ramas
+  y PR es limitado. El plan OSS puede ampliar análisis de ramas y PR si se
+  cumplen sus requisitos; comprobar elegibilidad. El workflow actual debe
+  revisarse y configurarse antes de afirmar que el análisis remoto funciona.
+- Oracle Cloud Always Free ofrece una alternativa de VM Arm con recursos y
+  disponibilidad sujetos a cuenta y región. La documentación consultada
+  indica hasta 2 OCPU y 12 GB para cuentas Always Free; puede requerir
+  verificación de pago, puede no haber capacidad y las instancias inactivas
+  pueden recuperarse. No es equivalente al agente Windows: rutas,
+  PowerShell, Docker y despliegue requieren adaptación y validación.
+  Revisar límites y posibles cargos antes de crear recursos.
+
+Referencias consultadas:
+[GitHub Actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions),
+[runners de GitHub](https://docs.github.com/en/actions/reference/runners/github-hosted-runners),
+[planes SonarQube Cloud](https://docs.sonarsource.com/sonarqube-cloud/administering-sonarcloud/managing-subscription/subscription-plans),
+[límites de Cloudflare Pages](https://developers.cloudflare.com/pages/platform/limits/),
+[rutas SPA en Pages](https://developers.cloudflare.com/pages/configuration/serving-pages/) y
+[Oracle Always Free](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm).
+Ejemplos de hardware: [Lenovo](https://psref.lenovo.com/Detail/ThinkPad_E16_Gen_2_AMD?M=21M5004KGP)
+y [Dell](https://www.dell.com/support/kbdoc/en-ph/000223024/dell-latitude-5550-laptop-system-guide).
+
 ## Propósito
 
 Este documento es el punto de partida oficial para las siguientes fases de
@@ -7,6 +254,13 @@ desarrollo. Describe el estado verificado del proyecto al 14 de noviembre de
 2026. El estado de CI/CD se complementa con la actualización del 5 de
 diciembre de 2026; los resultados anteriores conservan sus fechas y no deben
 interpretarse como una nueva ejecución.
+
+## Actualización verificada — 9 de diciembre de 2026
+
+El runner activo es Vitest 4 con Chrome mediante Playwright. `npm test`
+ejecuta las pruebas y genera cobertura Istanbul en `coverage/app`, conservando
+la ruta que consume SonarQube. La línea base histórica posterior conserva las
+versiones y comandos que estaban vigentes en su fecha.
 
 ## Identidad del proyecto
 

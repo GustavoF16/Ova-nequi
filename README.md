@@ -144,8 +144,8 @@ duplicados por doble clic, reconexiones simultáneas o eventos repetidos de red.
 
 ## Testing
 
-- Jasmine
-- Karma
+- Vitest
+- Playwright (Chrome)
 - Angular TestBed
 
 ---

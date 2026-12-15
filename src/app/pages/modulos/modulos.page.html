@@ -33,9 +33,11 @@
       </article>
     </div>
 
-    <div *ngIf="!isOnline" class="status-note hero-status" role="status">
-      No hay conexión. Puedes seguir navegando; algunos recursos visuales podrían tardar en cargar.
-    </div>
+    @if (!isOnline) {
+      <div class="status-note hero-status" role="status">
+        No hay conexión. Puedes seguir navegando; algunos recursos visuales podrían tardar en cargar.
+      </div>
+    }
   </section>
 
   <section class="page-card" role="region" aria-labelledby="module-list-title">
@@ -101,57 +103,57 @@
             src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"
             type="video/mp4">
 
-          <track
-            #subtitleTrack
-            kind="subtitles"
-            src="assets/spanish-subtitles.vtt"
-            srclang="es"
-            label="Español"
-            default>
+            <track
+              #subtitleTrack
+              kind="subtitles"
+              src="assets/spanish-subtitles.vtt"
+              srclang="es"
+              label="Español"
+              default>
 
-          Tu navegador no soporta el elemento de video.
-        </video>
-      </div>
+              Tu navegador no soporta el elemento de video.
+            </video>
+          </div>
 
-      <div class="subtitle-controls">
-        <label for="subtitles" class="subtitles-label">
-          Cargar subtítulos VTT:
-        </label>
+          <div class="subtitle-controls">
+            <label for="subtitles" class="subtitles-label">
+              Cargar subtítulos VTT:
+            </label>
 
-        <input
-          id="subtitles"
-          type="file"
-          accept=".vtt"
-          (change)="onSubtitleFileSelected($event)"
-          aria-label="Seleccionar archivo de subtítulos VTT" />
-      </div>
+            <input
+              id="subtitles"
+              type="file"
+              accept=".vtt"
+              (change)="onSubtitleFileSelected($event)"
+              aria-label="Seleccionar archivo de subtítulos VTT" />
+            </div>
 
-      <p class="status-note" role="status" aria-live="polite">
-        {{ captionNotice }}
-      </p>
-    </div>
+            <p class="status-note" role="status" aria-live="polite">
+              {{ captionNotice }}
+            </p>
+          </div>
 
-    <p class="status-note" role="note">
-      Consejo: si no puedes reproducir el video, intenta ver el contenido en otra red o recargar la página.
-    </p>
-  </section>
+          <p class="status-note" role="note">
+            Consejo: si no puedes reproducir el video, intenta ver el contenido en otra red o recargar la página.
+          </p>
+        </section>
 
-  <section class="page-card" aria-labelledby="accessibility-title">
-    <h3 id="accessibility-title">Consejos de accesibilidad</h3>
+        <section class="page-card" aria-labelledby="accessibility-title">
+          <h3 id="accessibility-title">Consejos de accesibilidad</h3>
 
-    <ul>
-      <li>Activa el modo oscuro en Configuración si prefieres menos brillo.</li>
-      <li>Usa los subtítulos del video para leer el contenido.</li>
-      <li>Amplía el texto desde los ajustes del sistema si necesitas mayor legibilidad.</li>
-    </ul>
-  </section>
+          <ul>
+            <li>Activa el modo oscuro en Configuración si prefieres menos brillo.</li>
+            <li>Usa los subtítulos del video para leer el contenido.</li>
+            <li>Amplía el texto desde los ajustes del sistema si necesitas mayor legibilidad.</li>
+          </ul>
+        </section>
 
-  <ion-button
-    expand="block"
-    class="contrast-btn back-button"
-    routerLink="/home"
-    aria-label="Volver al menú principal">
-    ⬅ Volver al menú
-  </ion-button>
+        <ion-button
+          expand="block"
+          class="contrast-btn back-button"
+          routerLink="/home"
+          aria-label="Volver al menú principal">
+          ⬅ Volver al menú
+        </ion-button>
 
-</ion-content>
+      </ion-content>

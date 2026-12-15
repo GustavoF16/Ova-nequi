@@ -5,11 +5,11 @@ param(
     [string]$CommitSha,
 
     [Parameter(Mandatory = $true)]
-    [ValidateSet('main')]
+    [ValidateSet('Integration', 'Laboratory', 'main')]
     [string]$Branch,
 
-    [ValidateRange(1, 60)]
-    [int]$TimeoutMinutes = 15,
+    [ValidateRange(1, 120)]
+    [int]$TimeoutMinutes = 60,
 
     [ValidateRange(5, 120)]
     [int]$PollSeconds = 30
@@ -27,41 +27,50 @@ $headers = @{
     'X-GitHub-Api-Version' = '2022-11-28'
     'User-Agent' = 'Ova-Nequi-Jenkins'
 }
+$requiredWorkflows = @(
+    '.github/workflows/ci.yml',
+    '.github/workflows/android-apk.yml'
+)
 
 do {
     try {
         $response = Invoke-RestMethod -Uri $uri -Headers $headers -TimeoutSec 20
     }
     catch {
-        Write-Error "Could not query GitHub Actions for commit $CommitSha`: $($_.Exception.Message)"
-        exit 1
+        throw "Could not query GitHub Actions for commit $CommitSha`: $($_.Exception.Message)"
     }
 
-    $run = $response.workflow_runs |
-        Where-Object {
-            $_.path -eq '.github/workflows/ci.yml' -and
-            $_.head_sha -eq $CommitSha -and
-            $_.head_branch -eq $Branch -and
-            $_.event -eq 'push'
-        } |
-        Sort-Object { [DateTime]$_.created_at } -Descending |
-        Select-Object -First 1
+    $allSucceeded = $true
+    foreach ($workflow in $requiredWorkflows) {
+        $run = $response.workflow_runs |
+            Where-Object {
+                $_.path -eq $workflow -and
+                $_.head_sha -eq $CommitSha -and
+                $_.head_branch -ceq $Branch -and
+                $_.event -eq 'push'
+            } |
+            Sort-Object { [DateTime]$_.created_at } -Descending |
+            Select-Object -First 1
 
-    if ($null -ne $run) {
-        Write-Host "GitHub Actions run #$($run.run_number) for $CommitSha is $($run.status)."
-
-        if ($run.status -eq 'completed') {
-            if ($run.conclusion -eq 'success') {
-                Write-Host "GitHub Actions succeeded for commit $CommitSha."
-                exit 0
-            }
-
-            Write-Error "GitHub Actions concluded '$($run.conclusion)' for commit $CommitSha; deployment is blocked."
-            exit 1
+        if ($null -eq $run) {
+            Write-Host "No push run found yet for $workflow on $Branch at $CommitSha."
+            $allSucceeded = $false
+        }
+        elseif ($run.status -ne 'completed') {
+            Write-Host "$workflow run #$($run.run_number) is $($run.status)."
+            $allSucceeded = $false
+        }
+        elseif ($run.conclusion -ne 'success') {
+            throw "$workflow run #$($run.run_number) concluded '$($run.conclusion)' for commit $CommitSha; deployment is blocked."
+        }
+        else {
+            Write-Host "$workflow run #$($run.run_number) succeeded for $CommitSha."
         }
     }
-    else {
-        Write-Host "No GitHub Actions push run found yet for commit $CommitSha on $Branch."
+
+    if ($allSucceeded) {
+        Write-Host "All required GitHub Actions workflows succeeded for $CommitSha on $Branch."
+        return
     }
 
     if ((Get-Date) -ge $deadline) {
@@ -71,5 +80,4 @@ do {
     Start-Sleep -Seconds $PollSeconds
 } while ((Get-Date) -lt $deadline)
 
-Write-Error "Timed out after $TimeoutMinutes minutes waiting for GitHub Actions success for commit $CommitSha; deployment is blocked."
-exit 1
+throw "Timed out after $TimeoutMinutes minutes waiting for all required GitHub Actions workflows for commit $CommitSha; deployment is blocked."

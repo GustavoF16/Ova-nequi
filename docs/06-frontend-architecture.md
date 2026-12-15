@@ -489,15 +489,15 @@ para sincronización remota.
 ### Frameworks
 
 ```text
-Jasmine
-Karma
+Vitest
+Playwright (Chrome)
 Angular TestBed
 ```
 
 ### Estado Actual
 
 ```text
-Pruebas básicas de inicialización.
+14 suites de Vitest en Chrome mediante Playwright.
 ```
 
 ### Pendiente
