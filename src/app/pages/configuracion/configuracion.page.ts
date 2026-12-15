@@ -3,7 +3,7 @@ import { IonicModule } from '@ionic/angular';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { StorageService, AppSettings } from '../../services/storage.service';
-import { LoggingService } from '../../services/logging.service';
+import { LoggingService, LogExportFormat } from '../../services/logging.service';
 
 @Component({
   selector: 'app-configuracion',
@@ -86,9 +86,14 @@ export class ConfiguracionPage {
 
   }
 
-  exportarLogs(): void {
-    this.loggingService.export();
-    this.mensaje = '📄 Registros de diagnóstico exportados';
+  async exportarLogs(formato: LogExportFormat = 'json'): Promise<void> {
+    try {
+      const result = await this.loggingService.export(formato);
+      this.mensaje = `📄 Registros exportados (${formato.toUpperCase()}): ${result.destination}`;
+    } catch (error) {
+      this.mensaje = '⚠️ No se pudieron exportar los registros';
+      this.loggingService.error('logs', 'No se pudieron exportar los registros', error);
+    }
   }
 
   limpiarLogs(): void {
