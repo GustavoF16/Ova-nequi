@@ -20,6 +20,7 @@ const REDACTED_KEYS = /password|token|secret|apikey|authorization|salt/i;
 export class LoggingService {
   private readonly sessionId = this.getOrCreateSessionId();
   private listenersRegistered = false;
+  private fallbackIdCounter = 0;
 
   constructor() {
     this.registerGlobalListeners();
@@ -70,7 +71,7 @@ export class LoggingService {
 
   private write(level: LogLevel, source: string, message: string, details?: unknown): void {
     const entry: AppLogEntry = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      id: `${Date.now()}-${this.createSecureId().slice(0, 8)}`,
       timestamp: new Date().toISOString(),
       level,
       source,
@@ -132,11 +133,36 @@ export class LoggingService {
       return existing;
     }
 
-    const id = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
+    const id = this.createSecureId();
     localStorage.setItem(key, id);
     return id;
+  }
+
+  /**
+   * Genera un identificador único usando el PRNG criptográfico del navegador.
+   *
+   * `crypto.randomUUID()` solo está disponible en contextos seguros (HTTPS o
+   * localhost), por lo que se usa `crypto.getRandomValues()` como alternativa
+   * segura cuando aquél no existe. `Math.random()` se ha eliminado por completo
+   * para no exponer un valor predecible en un contexto de sesión.
+   */
+  private createSecureId(): string {
+    if (typeof crypto !== 'undefined') {
+      if (typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID();
+      }
+
+      if (typeof crypto.getRandomValues === 'function') {
+        const bytes = new Uint8Array(16);
+        crypto.getRandomValues(bytes);
+        return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+      }
+    }
+
+    // Sin Web Crypto (entornos de test muy restringidos): se usa un contador
+    // monotónico en lugar de un generador pseudorandom predecible.
+    this.fallbackIdCounter += 1;
+    return `${Date.now()}-${this.fallbackIdCounter}`;
   }
 
   private registerGlobalListeners(): void {

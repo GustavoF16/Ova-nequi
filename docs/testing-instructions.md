@@ -7,7 +7,8 @@ persistencia, seguridad local y sincronización remota opcional.
 
 ## Prerrequisitos
 
-- Node.js compatible con Angular 20.
+- Node.js 24, igual que la versión configurada en CI. No se ha declarado ni
+  validado una versión mínima inferior.
 - npm.
 - JDK y Android SDK para compilar Android.
 - Teléfono Android o emulador.
@@ -18,8 +19,8 @@ persistencia, seguridad local y sincronización remota opcional.
 Desde la raíz:
 
 ```powershell
-npm install
-npm test -- --watch=false --browsers=ChromeHeadless
+npm ci
+npm test
 npm run lint
 npm run build
 npx cap sync android
@@ -27,8 +28,9 @@ Set-Location android
 .\gradlew.bat assembleDebug --no-daemon
 ```
 
-La última ejecución de Jenkins documentada reportó 17/17 pruebas exitosas.
-Revisa el resultado de la ejecución actual en lugar de asumir un conteo fijo.
+Vitest usa Chrome real mediante Playwright; instala Chrome para ejecutar las
+pruebas localmente. Revisa el resultado actual del runner para confirmar el
+conteo de pruebas.
 El build puede mostrar
 advertencias CommonJS de dependencias de generación PDF; no son fallos.
 
@@ -48,7 +50,9 @@ Prueba en este orden:
 4. Cerrar sesión y comprobar que las rutas internas quedan protegidas.
 5. Cerrar y abrir la app; verificar la sesión y el progreso esperados.
 6. Crear usuarios distintos y confirmar que no comparten progreso.
-7. Generar un certificado.
+7. Generar un certificado y descargarlo. Elegir una ubicación en el selector
+   de Android y abrir el PDF guardado; repetir sin conexión y comprobar que
+   cancelar el selector no informa que se guardó.
 8. Activar modo avión y esperar el cambio a “Sin conexión”.
 9. Completar la encuesta y confirmar el mensaje de guardado local.
 10. Desactivar modo avión y confirmar “En línea”.

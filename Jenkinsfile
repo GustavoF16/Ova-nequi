@@ -1,19 +1,65 @@
 pipeline {
     agent any
 
+    options {
+        disableConcurrentBuilds()
+    }
+
     triggers {
         pollSCM('H/5 * * * *')
     }
 
-    tools {
-        nodejs 'NodeJS-LTS'
+    environment {
+        PATH = "C:\\Program Files\\nodejs;C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin;${env.PATH}"
+        OVA_SONAR_REPORTS = 'C:\\Users\\forer\\Documents\\Politecnico Gran Colombiano Gustavo Forero\\OVA NEQUI\\SonarQube-Reportes'
     }
 
     stages {
 
+        stage('Deployment Preflight') {
+            steps {
+                script {
+                    def branch = env.BRANCH_NAME ?: env.GIT_BRANCH ?: ''
+                    branch = branch.replaceFirst(/^(refs\/heads\/|refs\/remotes\/origin\/|origin\/)/, '')
+                    if (!(branch in ['Integration', 'Laboratory', 'main'])) {
+                        error "Rama no habilitada para despliegue: ${branch}"
+                    }
+                    if (!(env.GIT_COMMIT ==~ /[0-9a-f]{40}/)) {
+                        error 'Jenkins no proporcionó un SHA de commit válido.'
+                    }
+                    env.OVA_BRANCH = branch
+                    def imageBranch = [Integration: 'integration', Laboratory: 'laboratory', main: 'main'][branch]
+                    env.OVA_IMAGE = "ova-nequi:${imageBranch}-${env.GIT_COMMIT}"
+                    env.OVA_SONAR_PROJECT = branch == 'main' ? 'OVA-Nequi' : "OVA-Nequi-${branch}"
+                }
+                bat 'node -e "if (Number(process.versions.node.split(\'.\')[0]) !== 24) { console.error(\'Node.js 24 is required\'); process.exit(1); }"'
+            }
+        }
+
+        stage('Start SonarQube') {
+            steps {
+                script {
+                    withSonarQubeEnv('SonarQube') {
+                        if (!env.SONAR_HOST_URL?.trim()) {
+                            error 'SonarQube no tiene una URL configurada en Jenkins.'
+                        }
+                        // Inicia sonarqube-db y sonarqube si están detenidos y espera (máximo 15 minutos)
+                        // a que SonarQube responda UP. Nunca crea ni elimina contenedores, imágenes o volúmenes.
+                        int started = bat(
+                            returnStatus: true,
+                            script: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\start-sonarqube.ps1 -ServerUrl "%SONAR_HOST_URL%"'
+                        )
+                        if (started != 0) {
+                            error 'SonarQube no está disponible: no se pudo iniciar o no respondió UP dentro del tiempo máximo.'
+                        }
+                    }
+                }
+            }
+        }
+
         stage('Install') {
             steps {
-                bat 'npm install'
+                bat 'npm ci'
             }
         }
 
@@ -25,7 +71,13 @@ pipeline {
 
         stage('Test') {
             steps {
-                bat 'npm test -- --watch=false --browsers=ChromeHeadless --code-coverage'
+                bat 'npm test'
+            }
+        }
+
+        stage('Test Deployment Scripts') {
+            steps {
+                bat 'powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference = \'Stop\'; $r = Invoke-Pester -Script \'.\\scripts\\deploy-local-environment.Tests.ps1\', \'.\\scripts\\check-sonarqube-ready.Tests.ps1\', \'.\\scripts\\wait-for-sonarqube-task.Tests.ps1\', \'.\\scripts\\wait-for-github-actions.Tests.ps1\', \'.\\scripts\\export-sonarqube-report.Tests.ps1\', \'.\\scripts\\pause-sonarqube.Tests.ps1\', \'.\\scripts\\start-sonarqube.Tests.ps1\', \'.\\scripts\\sonarqube-lock.Tests.ps1\' -PassThru; if ($r.TotalCount -eq 0 -or $r.FailedCount -gt 0) { exit 1 }"'
             }
         }
 
@@ -33,28 +85,55 @@ pipeline {
             steps {
                 script {
                     def scannerHome = tool 'SonarScanner'
-                    catchError(
-                        buildResult: 'UNSTABLE',
-                        stageResult: 'UNSTABLE',
-                        catchInterruptions: false
-                    ) {
-                        int attempt = 0
-                        retry(3) {
-                            attempt++
-                            if (attempt > 1) {
-                                int delaySeconds = 15 * (attempt - 1)
-                                echo "Reintentando SonarQube en ${delaySeconds} segundos (${attempt}/3)"
-                                sleep time: delaySeconds, unit: 'SECONDS'
-                            }
-
-                            withSonarQubeEnv('SonarQube') {
-                                bat "\"${scannerHome}\\bin\\sonar-scanner.bat\""
-                            }
+                    withSonarQubeEnv('SonarQube') {
+                        if (!env.SONAR_HOST_URL?.trim()) {
+                            error 'SonarQube no tiene una URL configurada en Jenkins.'
                         }
-                    }
 
-                    if (currentBuild.currentResult != 'SUCCESS') {
-                        echo 'No se pudo completar el análisis SonarQube tras 3 intentos; se continúa con validaciones, pero se omitirá Deploy.'
+                        int failures = 0
+                        while (true) {
+                            // SonarQube debe estar encendido y responder UP antes de cada análisis. El script lo
+                            // inicia si está detenido y su espera está acotada: la pipeline nunca espera indefinidamente.
+                            int ready = bat(
+                                returnStatus: true,
+                                script: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\start-sonarqube.ps1 -ServerUrl "%SONAR_HOST_URL%"'
+                            )
+                            if (ready != 0) {
+                                error 'SonarQube no quedó disponible en 15 minutos; se detiene la pipeline para no esperar indefinidamente.'
+                            }
+
+                            bat 'if exist ".scannerwork\\report-task.txt" del /q ".scannerwork\\report-task.txt"'
+                            int scannerStatus = bat(
+                                returnStatus: true,
+                                script: "\"${scannerHome}\\bin\\sonar-scanner.bat\" -Dsonar.projectKey=%OVA_SONAR_PROJECT% -Dsonar.projectName=%OVA_SONAR_PROJECT%"
+                            )
+                            if (scannerStatus == 0) {
+                                int taskStatus = bat(
+                                    returnStatus: true,
+                                    script: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\wait-for-sonarqube-task.ps1 -ServerUrl "%SONAR_HOST_URL%"'
+                                )
+                                if (taskStatus == 0) {
+                                    break
+                                }
+                            }
+
+                            int readyAfterFailure = bat(
+                                returnStatus: true,
+                                script: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\check-sonarqube-ready.ps1 -ServerUrl "%SONAR_HOST_URL%"'
+                            )
+                            if (readyAfterFailure != 0) {
+                                echo 'SonarQube dejó de estar disponible durante el análisis; se esperará su recuperación.'
+                                continue
+                            }
+
+                            failures++
+                            if (failures >= 5) {
+                                error 'El análisis SonarQube falló tras el intento inicial y cuatro reintentos; despliegue bloqueado.'
+                            }
+                            int delaySeconds = 15 * failures
+                            echo "Reintentando el análisis SonarQube en ${delaySeconds} segundos (${failures}/4)."
+                            sleep time: delaySeconds, unit: 'SECONDS'
+                        }
                     }
                 }
             }
@@ -63,6 +142,38 @@ pipeline {
         stage('Quality Gate (informativo)') {
             steps {
                 echo 'Consulta el Quality Gate en SonarQube. Jenkins no espera el webhook SonarQube -> Jenkins; el resultado no bloquea esta pipeline.'
+            }
+        }
+
+        stage('Export SonarQube Report') {
+            steps {
+                script {
+                    withSonarQubeEnv('SonarQube') {
+                        int status = bat(
+                            returnStatus: true,
+                            script: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\export-sonarqube-report.ps1 -ServerUrl "%SONAR_HOST_URL%" -ProjectKey "%OVA_SONAR_PROJECT%" -Branch "%OVA_BRANCH%" -CommitSha "%GIT_COMMIT%" -OutputRoot "%OVA_SONAR_REPORTS%"'
+                        )
+                        if (status != 0) {
+                            error 'La exportación de hallazgos SonarQube falló; el build se detiene aquí y la limpieza final apaga SonarQube si ningún otro trabajo lo usa.'
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Pause SonarQube') {
+            steps {
+                script {
+                    // Verifica el export publicado antes de tocar los contenedores; si otro build
+                    // necesita SonarQube espera hasta 10 minutos y si sigue ocupado omite la pausa.
+                    int status = bat(
+                        returnStatus: true,
+                        script: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\pause-sonarqube.ps1 -ReportsRoot "%OVA_SONAR_REPORTS%" -Branch "%OVA_BRANCH%" -CommitSha "%GIT_COMMIT%"'
+                    )
+                    if (status != 0) {
+                        error 'No fue posible pausar SonarQube de forma segura; se detiene el build antes del Docker build (post.always reanudará los servicios).'
+                    }
+                }
             }
         }
 
@@ -80,7 +191,7 @@ pipeline {
 
         stage('Docker Build') {
             steps {
-                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker.exe" build -t ova-nequi:latest .'
+                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker.exe" build -t "%OVA_IMAGE%" .'
             }
         }
 
@@ -94,34 +205,19 @@ pipeline {
         }
 
         stage('Wait for GitHub Actions') {
-            when {
-                expression {
-                    def branch = env.BRANCH_NAME ?: env.GIT_BRANCH ?: ''
-                    return branch == 'main' ||
-                        branch == 'origin/main' ||
-                        branch == 'refs/heads/main' ||
-                        branch == 'refs/remotes/origin/main'
-                }
-            }
             steps {
-                bat 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\wait-for-github-actions.ps1 -CommitSha "%GIT_COMMIT%" -Branch "main"'
+                bat 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\wait-for-github-actions.ps1 -CommitSha "%GIT_COMMIT%" -Branch "%OVA_BRANCH%"'
             }
         }
 
         stage('Deploy') {
             when {
                 expression {
-                    def branch = env.BRANCH_NAME ?: env.GIT_BRANCH ?: ''
-                    def isMain = branch == 'main' ||
-                        branch == 'origin/main' ||
-                        branch == 'refs/heads/main' ||
-                        branch == 'refs/remotes/origin/main'
-                    return isMain && currentBuild.currentResult == 'SUCCESS'
+                    return currentBuild.currentResult == 'SUCCESS'
                 }
             }
             steps {
-                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker-compose.exe" -p ova-nequi up -d --no-build --force-recreate ova-nequi'
-                bat 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\verify-local-deployment.ps1'
+                bat 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\deploy-local-environment.ps1 -CommitSha "%GIT_COMMIT%" -Branch "%OVA_BRANCH%"'
             }
         }
     }
@@ -129,7 +225,22 @@ pipeline {
     post {
 
         always {
-            echo 'Pipeline finalizado'
+            // SonarQube debe quedar apagado al terminar. Si otro trabajo de Jenkins todavía lo
+            // usa, se deja encendido. Si esta comprobación falla, nada se bloquea: la siguiente
+            // ejecución recupera SonarQube en la etapa Start SonarQube.
+            echo 'Pipeline finalizado; se comprueba que SonarQube quede apagado.'
+            script {
+                int stopped = bat(
+                    returnStatus: true,
+                    script: 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\pause-sonarqube.ps1 -ReportsRoot "%OVA_SONAR_REPORTS%" -Branch "%OVA_BRANCH%" -CommitSha "%GIT_COMMIT%" -FinalStop'
+                )
+                if (stopped != 0) {
+                    if (currentBuild.currentResult == 'SUCCESS') {
+                        currentBuild.result = 'UNSTABLE'
+                    }
+                    echo 'No se pudo confirmar el apagado de SonarQube; la siguiente ejecución intentará recuperarlo en la etapa Start SonarQube.'
+                }
+            }
         }
 
         success {
@@ -143,7 +254,7 @@ pipeline {
         }
 
         unstable {
-            echo 'Pipeline inestable: revisar la etapa SonarQube. Deploy fue omitido si el análisis no se completó.'
+            echo 'Pipeline inestable: revisar las etapas ejecutadas.'
         }
     }
 }

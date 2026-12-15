@@ -14,6 +14,18 @@
 > pendiente. Las menciones antiguas de `serviceWorker=false` describen una
 > auditoría histórica y han sido superadas por la configuración actual.
 
+> **Revisión 14 de diciembre de 2026:** el despliegue local de Integration ya
+> se validó de extremo a extremo en el build #4 (SUCCESS), con SonarQube
+> encendido y apagado automático y `main` detenido. Próximos pasos:
+> 1. Crear un trabajo de Jenkins para `Laboratory` (rama `Laboratory`).
+> 2. Resolver las 6 vulnerabilidades de `npm ci` tras revisar `npm audit`.
+> 3. Actualizar las ramas locales atrasadas con `git pull --ff-only`.
+> 4. Promover el `Jenkinsfile` a `Laboratory` y `main` mediante PR para que
+>    esos trabajos usen el ciclo y el bloqueo nuevos.
+> 5. Evaluar convertir el Quality Gate en bloqueante cuando haya una línea
+>    base alcanzable.
+> Ver [`26-current-state-baseline.md`](./26-current-state-baseline.md).
+
 ## Fase de sincronización remota completada
 
 La integración inicial con Supabase Free ya fue activada y validada:

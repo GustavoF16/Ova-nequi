@@ -18,39 +18,41 @@
           placeholder="name@example.com"
           required
           aria-required="true" />
-      </div>
+        </div>
 
-      <div class="form-field">
-        <label for="password">Contraseña</label>
-        <input
-          id="password"
-          [(ngModel)]="password"
-          name="password"
-          type="password"
-          autocomplete="current-password"
-          placeholder="Ingresa tu contraseña"
-          required
-          aria-required="true" />
-      </div>
+        <div class="form-field">
+          <label for="password">Contraseña</label>
+          <input
+            id="password"
+            [(ngModel)]="password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            placeholder="Ingresa tu contraseña"
+            required
+            aria-required="true" />
+          </div>
 
-      <ion-button
-        expand="full"
-        type="submit"
-        class="button-submit"
-        aria-label="Iniciar sesión">
-        Iniciar sesión
-      </ion-button>
-    </form>
+          <ion-button
+            expand="full"
+            type="submit"
+            class="button-submit"
+            aria-label="Iniciar sesión">
+            Iniciar sesión
+          </ion-button>
+        </form>
 
-    <div *ngIf="mensaje" class="status-note" role="status">
-      {{ mensaje }}
-    </div>
+        @if (mensaje) {
+          <div class="status-note" role="status">
+            {{ mensaje }}
+          </div>
+        }
 
-    <div class="page-help">
-      <p>
-        ¿No tienes una cuenta?
-        <a routerLink="/register">Crear cuenta</a>
-      </p>
-    </div>
-  </section>
-</ion-content>
+        <div class="page-help">
+          <p>
+            ¿No tienes una cuenta?
+            <a routerLink="/register">Crear cuenta</a>
+          </p>
+        </div>
+      </section>
+    </ion-content>

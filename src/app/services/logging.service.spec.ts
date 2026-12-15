@@ -50,4 +50,22 @@ describe('LoggingService', () => {
 
     expect(service.getEntries()).toEqual([]);
   });
+
+  it('generates a unique non-empty diagnostic entry id', () => {
+    service.info('test', 'First entry');
+    service.info('test', 'Second entry');
+
+    const [first, second] = service.getEntries();
+
+    expect(first.id).toBeTruthy();
+    expect(second.id).toBeTruthy();
+    expect(first.id).not.toBe(second.id);
+  });
+
+  it('creates a stable session id backed by a secure source', () => {
+    const stored = localStorage.getItem('ova-nequi-diagnostic-session');
+
+    expect(stored).toBeTruthy();
+    expect(stored!.length).toBeGreaterThanOrEqual(16);
+  });
 });

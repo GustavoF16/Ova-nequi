@@ -356,61 +356,14 @@ Almacenamiento de archivos
 
 
 
-OVA Nequi utiliza:
+El certificado se genera con jsPDF. En Android, el plugin nativo
+`CertificateDocumentPlugin` abre el selector del sistema
+(`ACTION_CREATE_DOCUMENT`) y escribe el PDF en la ubicación elegida. Cancelar
+el selector no guarda el archivo. La descarga también funciona sin conexión.
 
-
-
-```text
-
-jsPDF
-
-```
-
-
-
-y:
-
-
-
-```text
-
-Capacitor Filesystem
-
-```
-
-
-
-\---
-
-
-
-\## Flujo
-
-
-
-```text
-
-Certificado
-
-&#x20;     │
-
-&#x20;     ▼
-
-jsPDF
-
-&#x20;     │
-
-&#x20;     ▼
-
-Filesystem.writeFile()
-
-&#x20;     │
-
-&#x20;     ▼
-
-Android Documents
-
-```
+Al actualizar una instalación existente, el WebView puede conservar
+temporalmente la versión anterior del contenido web; cierra completamente y
+vuelve a abrir la aplicación si todavía muestra el comportamiento anterior.
 
 
 

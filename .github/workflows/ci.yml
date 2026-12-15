@@ -36,8 +36,11 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Type-check unit tests
+        run: npx tsc --noEmit -p tsconfig.spec.json
+
       - name: Run unit tests with coverage
-        run: npm test -- --configuration=ci --browsers=ChromeHeadless --code-coverage
+        run: npm test
 
       - name: Build Angular production bundle
         run: npm run build -- --configuration=production

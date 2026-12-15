@@ -13,9 +13,11 @@
         Prueba el flujo de envío con un número y monto para guardar tu simulación.
       </p>
 
-      <div *ngIf="!isOnline" class="status-note" role="status">
-        No hay conexión. La simulación se guarda localmente y se mantendrá en el dispositivo hasta la próxima vez que tengas red.
-      </div>
+      @if (!isOnline) {
+        <div class="status-note" role="status">
+          No hay conexión. La simulación se guarda localmente y se mantendrá en el dispositivo hasta la próxima vez que tengas red.
+        </div>
+      }
 
       <form novalidate>
         <div class="input-box">
@@ -29,44 +31,46 @@
             type="tel"
             aria-label="Número celular"
             aria-required="true"
-          />
-        </div>
+            />
+          </div>
 
-        <div class="input-box">
-          <label for="monto">Monto</label>
-          <input
-            id="monto"
-            [(ngModel)]="monto"
-            name="monto"
-            type="number"
-            placeholder="Monto"
-            aria-label="Monto a enviar"
-          />
-        </div>
+          <div class="input-box">
+            <label for="monto">Monto</label>
+            <input
+              id="monto"
+              [(ngModel)]="monto"
+              name="monto"
+              type="number"
+              placeholder="Monto"
+              aria-label="Monto a enviar"
+              />
+            </div>
 
-        <div class="button-group">
+            <div class="button-group">
+              <ion-button
+                expand="block"
+                class="contrast-btn"
+                [disabled]="enviando"
+                (click)="enviar()"
+                aria-label="Enviar simulación de dinero">
+                {{ enviando ? 'Enviando...' : 'Enviar dinero' }}
+              </ion-button>
+            </div>
+
+            @if (mensaje) {
+              <div class="status-note" role="status">
+                {{ mensaje }}
+              </div>
+            }
+          </form>
+
           <ion-button
             expand="block"
-            class="contrast-btn"
-            [disabled]="enviando"
-            (click)="enviar()"
-            aria-label="Enviar simulación de dinero">
-            {{ enviando ? 'Enviando...' : 'Enviar dinero' }}
+            class="contrast-btn back-button"
+            routerLink="/home"
+            aria-label="Volver al menú principal">
+            ⬅ Volver al menú
           </ion-button>
-        </div>
-
-        <div *ngIf="mensaje" class="status-note" role="status">
-          {{ mensaje }}
-        </div>
-      </form>
-
-      <ion-button
-        expand="block"
-        class="contrast-btn back-button"
-        routerLink="/home"
-        aria-label="Volver al menú principal">
-        ⬅ Volver al menú
-      </ion-button>
-    </section>
-  </div>
-</ion-content>
+        </section>
+      </div>
+    </ion-content>
