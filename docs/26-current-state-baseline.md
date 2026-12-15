@@ -38,9 +38,26 @@ en Colombia.
 | #2 | FAILURE | Error de compilación Groovy: comilla sin escapar en la lista Pester del `Jenkinsfile` | `fb52f69` |
 | #3 | FAILURE | Timeout de 20 s consultando `/api/issues/search` al exportar | `6d1aa56`: 60 s y 3 intentos |
 | #4 | **SUCCESS** | — | — |
+| #5 | FAILURE | Timeout de 15 s al consultar la tarea de análisis (`Get-SonarAnalysisStatus`) | `c960759`: timeout de API y reintento hasta el límite del export |
+| #6 | **SUCCESS** | — | — |
 
 El build #1 (10 de diciembre) se canceló en Docker Build y está descrito
 en la sección siguiente.
+
+### Build #6: confirmación tras las correcciones (14 de diciembre de 2026)
+
+- Rama `Integration`, commit `5acb8282075663245b8ba29d9f6919066e8f35b2`
+  (merge del PR #41). `Finished: SUCCESS`.
+- Pester en Jenkins: **74/74**. Vitest: 40/40. Lint limpio.
+- `npm ci` reportó **5 vulnerabilidades moderadas y ninguna alta**: el
+  override de `tar` 8.1.8 surte efecto también en Jenkins.
+- Exportación publicada: `20261214-191425_Integration_5acb828`; la pausa
+  verificó el reporte antes de apagar SonarQube.
+- Docker Build completó los 11 pasos:
+  `ova-nequi:integration-5acb8282075663245b8ba29d9f6919066e8f35b2`.
+- El despliegue verificó que `ova-nequi-app` seguía detenido y desplegó
+  Integration. `http://localhost:8080` respondió **HTTP 200**.
+- SonarQube quedó apagado al terminar.
 
 ### Ciclo de vida y bloqueo de SonarQube
 
