@@ -132,8 +132,8 @@ Los tres ambientes usan temporalmente el mismo proyecto Supabase. Ver
   ningún despliegue.
 - Limitaciones que permanecen: el aviso cosmético de
   `polyfills.ts`/`zone-flags.ts` del builder de pruebas de Angular 22
-  (el archivo se incluye igual en el bundle) y la migración pendiente de
-  `ChangeDetectionStrategy.Eager` a OnPush.
+  (el archivo se incluye igual en el bundle) y la validación manual
+  pendiente de la migración a OnPush (ya aplicada en el código).
 
 ## Pausa y traslado de equipo — 10 de diciembre de 2026
 
