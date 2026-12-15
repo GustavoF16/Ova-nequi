@@ -65,7 +65,7 @@
 > - El scanner registra WARN de resaltado en `home.page.scss`
 >   (`IllegalArgumentException: ... is not a valid line offset`). No impide el
 >   análisis.
-> - No existe trabajo de Jenkins para `Laboratory`.
+> - El trabajo `OVA-Nequi-Laboratory` ya existe y está validado (build #1).
 > - Las ramas locales `Integration`, `Laboratory` y `main` están atrasadas
 >   respecto a `origin`; actualizarlas con `git pull --ff-only`.
 > - Si la conversación donde se inspeccionó la configuración de Jenkins puede

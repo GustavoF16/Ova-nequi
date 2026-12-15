@@ -190,14 +190,9 @@ detalles están en
 - El beneficio de memoria está medido dentro de la máquina virtual de
   Docker. Falta confirmar que `RUN npm run build` avanza con SonarQube
   apagado.
-- El trabajo de `main` (`OVA-Nequi-Pipeline`) usa el `Jenkinsfile` de esa
-  rama. Hasta que estos cambios lleguen a `main` debe permanecer
-  deshabilitado: con el `Jenkinsfile` anterior espera que SonarQube esté
-  siempre encendido y no usa el bloqueo.
-- No existe un trabajo de Jenkins para `Laboratory`. Solo están
-  `OVA-Nequi-Integration` (rama `Integration`) y `OVA-Nequi-Pipeline`
-  (rama `main`), ambos deshabilitados, por lo que un merge en
-  `Laboratory` todavía no se despliega.
+- El trabajo de `main` (`OVA-Nequi-Pipeline`) ya ejecutó el build #22 con
+  el `Jenkinsfile` nuevo de `main` y desplegó producción.
+- `OVA-Nequi-Laboratory` existe y su build #1 desplegó Laboratory.
 - La limpieza final detiene SonarQube aunque la ejecución haya fallado
   antes de usararlo. Si se había encendido a mano, se detiene igualmente;
   se recupera con la siguiente ejecución o con
@@ -225,6 +220,18 @@ defectos están corregidos. El build #6 (`5acb828`) repitió el ciclo completo
 con éxito: Pester 74/74 en Jenkins, exportación
 `20261214-191425_Integration_5acb828`, Docker Build de 11 pasos, despliegue
 de Integration y HTTP 200, con `main` detenido y SonarQube apagado al final.
+
+### Resultado de los tres ambientes (14 de diciembre de 2026)
+
+Los tres ambientes se desplegaron y verificaron con Jenkins, todos `SUCCESS`:
+Integration #7 (`223cbc6`), Laboratory #1 (`ee5bc7a`) y main #22 (`0050d8c`).
+
+- Solo un ambiente web permanece activo: Integration se detuvo al
+  desplegar Laboratory, y este al desplegar main.
+- Producción (`ova-nequi-app`) sirve `ova-nequi:main-0050d8c…` y
+  `http://localhost:8080` responde HTTP 200.
+- El Quality Gate de main resultó `ERROR` y no bloqueó el despliegue.
+- La promoción entre ramas fue manual mediante PR (#43 y #44).
 
 ## Coexistencia de SonarQube local y SonarQube Cloud
 
