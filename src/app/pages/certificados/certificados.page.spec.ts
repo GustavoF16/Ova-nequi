@@ -1,6 +1,6 @@
 import type { MockedObject } from "vitest";
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { CertificateDocument, CertificadosPage } from './certificados.page';
 import { Capacitor } from '@capacitor/core';
@@ -34,7 +34,7 @@ describe('CertificadosPage', () => {
         TestBed.configureTestingModule({
             imports: [CertificadosPage],
             providers: [
-                provideHttpClient(),
+                provideHttpClient(withXhr()),
                 provideRouter([]),
                 {
                     provide: NetworkService,
