@@ -23,8 +23,8 @@
 > 4. (Hecho) El `Jenkinsfile` nuevo ya está en `Laboratory` y `main`.
 > 5. Evaluar convertir el Quality Gate en bloqueante cuando haya una línea
 >    base alcanzable.
-> 6. (Aplicado) Migrar `ChangeDetectionStrategy.Eager` a OnPush: requiere
->    validación manual página por página antes de promover.
+> 6. Migrar `ChangeDetectionStrategy.Eager` a OnPush: diferido con
+>    justificación; requiere validación página por página.
 > Ver [`26-current-state-baseline.md`](./26-current-state-baseline.md).
 
 ## Fase de sincronización remota completada
