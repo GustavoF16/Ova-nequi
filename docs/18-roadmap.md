@@ -20,10 +20,11 @@
 > 1. (Hecho) El trabajo `OVA-Nequi-Laboratory` existe y está validado (build #1).
 > 2. (Hecho) Angular 22 con 0 vulnerabilidades de npm, promovido a producción (build #24).
 > 3. Actualizar las ramas locales atrasadas con `git pull --ff-only`.
-> 4. Promover el `Jenkinsfile` a `Laboratory` y `main` mediante PR para que
->    esos trabajos usen el ciclo y el bloqueo nuevos.
+> 4. (Hecho) El `Jenkinsfile` nuevo ya está en `Laboratory` y `main`.
 > 5. Evaluar convertir el Quality Gate en bloqueante cuando haya una línea
 >    base alcanzable.
+> 6. Migrar `ChangeDetectionStrategy.Eager` a OnPush: diferido con
+>    justificación; requiere validación página por página.
 > Ver [`26-current-state-baseline.md`](./26-current-state-baseline.md).
 
 ## Fase de sincronización remota completada
