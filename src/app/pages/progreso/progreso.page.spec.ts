@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { ProgresoPage } from './progreso.page';
 
@@ -10,7 +10,7 @@ describe('ProgresoPage', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [ProgresoPage],
-      providers: [provideHttpClient(), provideRouter([])]
+      providers: [provideHttpClient(withXhr()), provideRouter([])]
     });
 
     fixture = TestBed.createComponent(ProgresoPage);

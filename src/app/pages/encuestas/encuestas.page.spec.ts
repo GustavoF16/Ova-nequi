@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { EncuestasPage } from './encuestas.page';
 
@@ -10,7 +10,7 @@ describe('EncuestasPage', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EncuestasPage],
-      providers: [provideHttpClient(), provideRouter([])]
+      providers: [provideHttpClient(withXhr()), provideRouter([])]
     });
 
     fixture = TestBed.createComponent(EncuestasPage);
