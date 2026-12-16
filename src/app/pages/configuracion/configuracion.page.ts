@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectorRef } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -18,6 +18,7 @@ import { LoggingService, LogExportFormat } from '../../services/logging.service'
 export class ConfiguracionPage {
   private storageService = inject(StorageService);
   private loggingService = inject(LoggingService);
+  private changeDetector = inject(ChangeDetectorRef);
 
   modoOscuro: boolean = false;
 
@@ -47,6 +48,7 @@ export class ConfiguracionPage {
       this.tamanoTexto = settings.tamanoTexto;
       this.aplicarConfiguracion(settings);
     }
+    this.changeDetector.markForCheck();
   }
 
   async cambiarModo() {
@@ -65,6 +67,7 @@ export class ConfiguracionPage {
 
     this.aplicarConfiguracion(settings);
     this.mensaje = this.modoOscuro ? '🌙 Modo oscuro activado' : '☀️ Modo claro activado';
+    this.changeDetector.markForCheck();
   }
 
   async cambiarTexto() {
@@ -83,6 +86,7 @@ export class ConfiguracionPage {
 
     this.aplicarConfiguracion(settings);
     this.mensaje = '🔤 Tamaño de texto cambiado';
+    this.changeDetector.markForCheck();
 
   }
 
@@ -94,6 +98,7 @@ export class ConfiguracionPage {
       this.mensaje = '⚠️ No se pudieron exportar los registros';
       this.loggingService.error('logs', 'No se pudieron exportar los registros', error);
     }
+    this.changeDetector.markForCheck();
   }
 
   limpiarLogs(): void {

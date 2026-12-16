@@ -250,7 +250,13 @@ export class StorageService {
 
   async loadUserProgressMap(email: string): Promise<UserProgressMap | null> {
     const value = await this.loadValue(this.getProgressKey(email));
-    return value ? JSON.parse(value) as UserProgressMap : null;
+    const progressMap = value ? JSON.parse(value) as UserProgressMap : null;
+    this.loggingService.trace('progress', 'Mapa de progreso leído', {
+      usuario: email,
+      claves: progressMap ? Object.keys(progressMap).join(',') : 'sin datos',
+      general: progressMap && typeof progressMap.overall === 'number' ? progressMap.overall : undefined
+    });
+    return progressMap;
   }
 
   async saveOverallProgressForUser(email: string, progreso: number) {
@@ -767,25 +773,34 @@ export class StorageService {
   private async loadValue(key: string): Promise<string | null> {
     await this.init();
 
+    let value: string | null;
     if (this.isNative) {
       if (this.shouldUseSecureStorage(key)) {
-        const value = await this.secureGet(key);
-        if (value !== null) return value;
-
-        const legacyValue = await this.databaseService.getItem(key);
-        if (legacyValue !== null) {
-          await this.secureSet(key, legacyValue);
-          await this.databaseService.removeItem(key);
-          return legacyValue;
+        value = await this.secureGet(key);
+        if (value === null) {
+          const legacyValue = await this.databaseService.getItem(key);
+          if (legacyValue !== null) {
+            await this.secureSet(key, legacyValue);
+            await this.databaseService.removeItem(key);
+            value = legacyValue;
+          }
         }
-
-        return null;
+      } else {
+        value = await this.databaseService.getItem(key);
       }
-
-      return this.databaseService.getItem(key);
+    } else {
+      value = this.getWebItem(key);
     }
 
-    return this.getWebItem(key);
+    this.loggingService.trace('storage', 'Leyendo valor', {
+      clave: key,
+      encontrado: value !== null,
+      bytes: value ? value.length : 0,
+      origen: this.isNative
+        ? (this.shouldUseSecureStorage(key) ? 'almacenamiento-seguro' : 'sqlite')
+        : 'localStorage'
+    });
+    return value;
   }
 
   private shouldUseSecureStorage(key: string): boolean {

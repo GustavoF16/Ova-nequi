@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { Subscription } from 'rxjs';
@@ -22,6 +22,7 @@ interface DraggableOption {
 export class RecibirPagosPage implements OnInit, OnDestroy {
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
+  private changeDetector = inject(ChangeDetectorRef);
   private networkSubscription!: Subscription;
 
   isOnline = true;
@@ -121,11 +122,13 @@ export class RecibirPagosPage implements OnInit, OnDestroy {
     this.dropMessage = isCorrect
       ? 'Validación completada. Puedes volver a probar para mejorar tu historial.'
       : 'Arrastra la opción correcta nuevamente para mejorar tu resultado.';
+    this.changeDetector.markForCheck();
   }
 
   private async loadHistory() {
     this.history = await this.storageService.loadReceivePaymentsHistory();
     this.attempts = this.history.length;
     this.correctAttempts = this.history.filter(item => item.isCorrect).length;
+    this.changeDetector.markForCheck();
   }
 }

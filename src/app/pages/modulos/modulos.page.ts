@@ -1,5 +1,6 @@
 import {
   AfterViewInit,
+  ChangeDetectorRef,
   Component,
   ElementRef,
   inject,
@@ -24,6 +25,7 @@ export class ModulosPage implements OnInit, AfterViewInit, OnDestroy {
 
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
+  private changeDetector = inject(ChangeDetectorRef);
 
   isOnline = true;
   private networkSubscription!: Subscription;
@@ -41,7 +43,10 @@ export class ModulosPage implements OnInit, AfterViewInit, OnDestroy {
 
     this.networkSubscription =
       this.networkService.online$.subscribe(
-        (status: boolean) => this.isOnline = status
+        (status: boolean) => {
+          this.isOnline = status;
+          this.changeDetector.markForCheck();
+        }
       );
 
     await this.updateModulesProgress();

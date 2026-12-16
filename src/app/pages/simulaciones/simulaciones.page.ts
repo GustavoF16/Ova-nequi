@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -20,6 +20,7 @@ import { NetworkService } from '../../services/network.service';
 export class SimulacionesPage implements OnInit, OnDestroy {
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
+  private changeDetector = inject(ChangeDetectorRef);
   isOnline = true;
   private networkSubscription!: Subscription;
 
@@ -49,6 +50,7 @@ export class SimulacionesPage implements OnInit, OnDestroy {
       this.numero = saved.numero;
       this.monto = saved.monto;
     }
+    this.changeDetector.markForCheck();
   }
 
   async enviar() {
@@ -72,6 +74,7 @@ export class SimulacionesPage implements OnInit, OnDestroy {
       this.mensaje = '✅ Dinero enviado correctamente';
     } finally {
       this.enviando = false;
+      this.changeDetector.markForCheck();
     }
   }
 

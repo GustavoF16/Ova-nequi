@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
@@ -17,6 +17,7 @@ import { SendMoneyLessonAnswers, SendMoneyLessonRecord, StorageService } from '.
 export class EnviarDineroPage implements OnInit, OnDestroy {
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
+  private changeDetector = inject(ChangeDetectorRef);
   private networkSubscription!: Subscription;
 
   isOnline = true;
@@ -57,7 +58,10 @@ export class EnviarDineroPage implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
-    this.networkSubscription = this.networkService.online$.subscribe(status => this.isOnline = status);
+    this.networkSubscription = this.networkService.online$.subscribe(status => {
+      this.isOnline = status;
+      this.changeDetector.markForCheck();
+    });
   }
 
   ngOnDestroy() {
@@ -80,6 +84,7 @@ export class EnviarDineroPage implements OnInit, OnDestroy {
     if (saved.completed) {
       this.mensaje = '✅ Ya completaste este módulo. Puedes volver a responder para mejorar tu puntaje.';
     }
+    this.changeDetector.markForCheck();
   }
 
   async calificarRespuestas() {
@@ -120,5 +125,6 @@ export class EnviarDineroPage implements OnInit, OnDestroy {
     this.mensaje = completed
       ? '🎉 Respuestas correctas. Ya dominas los pasos básicos para enviar dinero.'
       : '👍 Buen intento. Revisa la guía y vuelve a intentarlo para mejorar tu puntaje.';
+    this.changeDetector.markForCheck();
   }
 }

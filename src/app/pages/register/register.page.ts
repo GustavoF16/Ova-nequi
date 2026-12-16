@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectorRef } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -16,6 +16,7 @@ export class RegisterPage {
   private router = inject(Router);
   private storageService = inject(StorageService);
   private loggingService = inject(LoggingService);
+  private changeDetector = inject(ChangeDetectorRef);
 
   nombre: string = '';
   apellido: string = '';
@@ -76,6 +77,7 @@ export class RegisterPage {
 
       if (existingUser) {
         this.mensaje = '⚠️ Este usuario ya existe. Inicia sesión.';
+        this.changeDetector.markForCheck();
         return;
       }
 
@@ -99,6 +101,7 @@ export class RegisterPage {
 
       this.mensaje = '✅ Cuenta creada correctamente. Ahora inicia sesión.';
       this.loggingService.trace('register', 'Cuenta creada', { email, ruta: '/login' });
+      this.changeDetector.markForCheck();
 
       setTimeout(() => {
         this.router.navigate(['/login']);
@@ -107,6 +110,7 @@ export class RegisterPage {
     } catch {
       this.loggingService.error('register', 'No se pudo crear la cuenta');
       this.mensaje = '❌ No se pudo crear la cuenta. Inténtalo de nuevo.';
+      this.changeDetector.markForCheck();
     }
   }
 

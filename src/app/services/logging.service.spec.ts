@@ -1,4 +1,4 @@
-import { LoggingService } from './logging.service';
+import { LoggingService, MAX_LOG_ENTRIES } from './logging.service';
 
 describe('LoggingService', () => {
   let service: LoggingService;
@@ -32,15 +32,16 @@ describe('LoggingService', () => {
   });
 
   it('keeps only the most recent entries', () => {
-    for (let index = 0; index < 1005; index += 1) {
+    const total = MAX_LOG_ENTRIES + 5;
+    for (let index = 0; index < total; index += 1) {
       service.info('test', `Entry ${index}`);
     }
 
     const entries = service.getEntries();
 
-    expect(entries.length).toBe(1000);
+    expect(entries.length).toBe(MAX_LOG_ENTRIES);
     expect(entries[0].message).toBe('Entry 5');
-    expect(entries[999].message).toBe('Entry 1004');
+    expect(entries[MAX_LOG_ENTRIES - 1].message).toBe(`Entry ${total - 1}`);
   });
 
   it('clears stored entries', () => {
