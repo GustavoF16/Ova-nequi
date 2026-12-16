@@ -745,6 +745,11 @@ export class StorageService {
 
   private async saveValue(key: string, value: string) {
     await this.init();
+    this.loggingService.trace('storage', 'Guardando valor', {
+      clave: key,
+      bytes: value.length,
+      destino: this.isNative ? (this.shouldUseSecureStorage(key) ? 'almacenamiento-seguro' : 'sqlite') : 'localStorage'
+    });
 
     if (this.isNative) {
       if (this.shouldUseSecureStorage(key)) {

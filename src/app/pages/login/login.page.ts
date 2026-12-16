@@ -3,6 +3,7 @@ import { IonicModule } from '@ionic/angular';
 import { Router, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { StorageService } from '../../services/storage.service';
+import { LoggingService } from '../../services/logging.service';
 
 @Component({
   selector: 'app-login',
@@ -14,6 +15,7 @@ import { StorageService } from '../../services/storage.service';
 export class LoginPage {
   private router = inject(Router);
   private storageService = inject(StorageService);
+  private loggingService = inject(LoggingService);
 
   email: string = '';
   password: string = '';
@@ -34,6 +36,7 @@ export class LoginPage {
   async login() {
     const email = this.email.trim().toLowerCase();
     const password = this.password.trim();
+    this.loggingService.trace('login', 'Intento de inicio de sesión', { email });
 
     if (!email || !password) {
       this.mensaje = '⚠️ Ingresa correo y contraseña';
@@ -83,6 +86,7 @@ export class LoginPage {
     }
 
     await this.storageService.saveLogin({ email });
+    this.loggingService.trace('login', 'Sesión iniciada', { email, ruta: '/home' });
 
     this.router.navigate(['/home']);
   }

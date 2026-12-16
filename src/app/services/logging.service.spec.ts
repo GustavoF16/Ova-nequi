@@ -126,4 +126,14 @@ describe('LoggingService', () => {
     expect(entries.length).toBe(1);
     expect(entries[0].source).toBe('test');
   });
+
+  it('stores trace entries at debug level', () => {
+    service.trace('router', 'Navegación completada', { url: '/home' });
+
+    const entry = service.getEntries()[0];
+
+    expect(entry.level).toBe('debug');
+    expect(entry.source).toBe('router');
+    expect(entry.details).toEqual({ url: '/home' });
+  });
 });

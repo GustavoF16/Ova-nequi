@@ -67,6 +67,11 @@ export class LoggingService {
     this.write('error', source, message, details);
   }
 
+  /** Rastro de pasos clave (nivel debug), pensado para diagnosticar flujos. */
+  trace(source: string, message: string, details?: unknown): void {
+    this.write('debug', source, message, details);
+  }
+
   getEntries(): AppLogEntry[] {
     try {
       const stored = localStorage.getItem(LOG_STORAGE_KEY);

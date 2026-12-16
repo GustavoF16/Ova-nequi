@@ -7,8 +7,8 @@
 //   node scripts/debug-webapp.cjs [url] [routes]
 //   node scripts/debug-webapp.cjs http://localhost:8080 /,/login,/register
 //
-// It uses the Edge or Chrome installed on the machine (PW_CHANNEL overrides it),
-// so no Playwright browser download is required.
+// It uses the Chromium downloaded by Playwright; set PW_CHANNEL=msedge or
+// PW_CHANNEL=chrome to use the browser installed on the machine instead.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const os = require('os');
@@ -17,11 +17,11 @@ const path = require('path');
 const baseUrl = process.argv[2] || 'http://localhost:8080';
 const routes = (process.argv[3] || '/,/login,/register').split(',');
 const outputDir = path.join(os.tmpdir(), 'ova-nequi-debug');
-const channel = process.env.PW_CHANNEL || 'msedge';
+const channel = process.env.PW_CHANNEL;
 
 (async () => {
     fs.mkdirSync(outputDir, { recursive: true });
-    const browser = await chromium.launch({ channel });
+    const browser = await chromium.launch(channel ? { channel } : {});
     const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
     const page = await context.newPage();
     const events = [];

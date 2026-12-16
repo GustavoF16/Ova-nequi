@@ -36,6 +36,11 @@ export class RegisterPage {
       const email = this.email.trim().toLowerCase();
       const password = this.password.trim();
       const confirmPassword = this.confirmPassword.trim();
+      this.loggingService.trace('register', 'Intento de registro', {
+        campos: ['nombre', 'apellido', 'cedula', 'email', 'password', 'confirmPassword'],
+        email,
+        cedula
+      });
 
       if (!nombre || !apellido || !cedula) {
         this.mensaje = '⚠️ Ingresa nombre, apellido y cédula';
@@ -93,6 +98,7 @@ export class RegisterPage {
       await this.storageService.saveSettingsForUser(email, settings);
 
       this.mensaje = '✅ Cuenta creada correctamente. Ahora inicia sesión.';
+      this.loggingService.trace('register', 'Cuenta creada', { email, ruta: '/login' });
 
       setTimeout(() => {
         this.router.navigate(['/login']);
