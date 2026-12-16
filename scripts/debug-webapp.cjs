@@ -7,9 +7,9 @@
 //   node scripts/debug-webapp.cjs [url] [routes]
 //   node scripts/debug-webapp.cjs http://localhost:8080 /,/login,/register
 //
-// It uses the Chromium downloaded by Playwright; set PW_CHANNEL=msedge or
-// PW_CHANNEL=chrome to use the browser installed on the machine instead.
-const { chromium } = require('playwright');
+// It uses the browsers downloaded by Playwright (Chromium by default, Firefox
+// with PW_BROWSER=firefox); PW_BROWSER=msedge or chrome uses the installed one.
+const { chromium, firefox } = require('playwright');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -17,11 +17,22 @@ const path = require('path');
 const baseUrl = process.argv[2] || 'http://localhost:8080';
 const routes = (process.argv[3] || '/,/login,/register').split(',');
 const outputDir = path.join(os.tmpdir(), 'ova-nequi-debug');
-const channel = process.env.PW_CHANNEL;
+const browserName = (process.env.PW_BROWSER || 'chromium').toLowerCase();
+
+async function launchBrowser() {
+    if (browserName === 'firefox') {
+        return firefox.launch();
+    }
+    if (browserName === 'chromium') {
+        return chromium.launch();
+    }
+    // msedge, chrome or any other installed Chromium channel.
+    return chromium.launch({ channel: browserName });
+}
 
 (async () => {
     fs.mkdirSync(outputDir, { recursive: true });
-    const browser = await chromium.launch(channel ? { channel } : {});
+    const browser = await launchBrowser();
     const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
     const page = await context.newPage();
     const events = [];
