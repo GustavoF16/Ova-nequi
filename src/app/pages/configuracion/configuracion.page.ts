@@ -67,6 +67,7 @@ export class ConfiguracionPage {
 
     this.aplicarConfiguracion(settings);
     this.mensaje = this.modoOscuro ? '🌙 Modo oscuro activado' : '☀️ Modo claro activado';
+    this.changeDetector.markForCheck();
   }
 
   async cambiarTexto() {

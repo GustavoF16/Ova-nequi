@@ -396,6 +396,8 @@ export class CertificadosPage implements OnInit, OnDestroy {
       this.mensaje =
         '📄 PDF descargado correctamente';
     }
+
+    this.changeDetector.markForCheck();
   }
 
 }
