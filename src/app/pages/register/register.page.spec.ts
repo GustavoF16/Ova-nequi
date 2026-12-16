@@ -10,7 +10,7 @@ describe('RegisterPage', () => {
     let fixture: ComponentFixture<RegisterPage>;
     let storageService: MockedObject<Pick<StorageService,
         'loadUserProfile' | 'hashPassword' | 'saveUserProfile' | 'saveSettingsForUser'>>;
-    let loggingService: MockedObject<Pick<LoggingService, 'error'>>;
+    let loggingService: MockedObject<Pick<LoggingService, 'error' | 'trace'>>;
 
     beforeEach(() => {
         storageService = {
@@ -24,7 +24,8 @@ describe('RegisterPage', () => {
         storageService.saveUserProfile.mockResolvedValue();
         storageService.saveSettingsForUser.mockResolvedValue();
         loggingService = {
-            error: vi.fn().mockName("LoggingService.error")
+            error: vi.fn().mockName("LoggingService.error"),
+            trace: vi.fn().mockName("LoggingService.trace")
         };
 
         TestBed.configureTestingModule({

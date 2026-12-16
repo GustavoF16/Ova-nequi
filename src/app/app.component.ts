@@ -15,9 +15,12 @@ import {
   AlertController
 } from '@ionic/angular/standalone';
 import { Subscription } from 'rxjs';
+import { addIcons } from 'ionicons';
+import { logOutOutline, wifi } from 'ionicons/icons';
 import { NetworkService } from './services/network.service';
 import { StorageService } from './services/storage.service';
-import { Router } from '@angular/router';
+import { Router, NavigationEnd } from '@angular/router';
+import { LoggingService } from './services/logging.service';
 
 @Component({
   selector: 'app-root',
@@ -42,12 +45,20 @@ export class AppComponent implements OnInit, OnDestroy {
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
   private router = inject(Router);
+  private loggingService = inject(LoggingService);
   private alertController = inject(AlertController);
   isOnline = true;
   showToast = false;
   toastMessage = '';
   private networkSubscription!: Subscription;
+  private navigationSubscription!: Subscription;
   private initialStatusSet = false;
+
+  constructor() {
+    // Ionicons only loads the icons registered here; without this the header
+    // icons fail with "URL constructor: is not a valid URL".
+    addIcons({ logOutOutline, wifi });
+  }
 
   ngOnInit() {
     this.networkSubscription = this.networkService.online$.subscribe(
@@ -63,10 +74,17 @@ export class AppComponent implements OnInit, OnDestroy {
         this.initialStatusSet = true;
       }
     );
+
+    this.navigationSubscription = this.router.events.subscribe(event => {
+      if (event instanceof NavigationEnd) {
+        this.loggingService.trace('router', 'Navegación completada', { url: event.urlAfterRedirects });
+      }
+    });
   }
 
   ngOnDestroy() {
     this.networkSubscription?.unsubscribe();
+    this.navigationSubscription?.unsubscribe();
   }
 
   async logout() {
