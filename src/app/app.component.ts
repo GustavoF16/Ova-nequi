@@ -15,6 +15,8 @@ import {
   AlertController
 } from '@ionic/angular/standalone';
 import { Subscription } from 'rxjs';
+import { addIcons } from 'ionicons';
+import { logOutOutline, wifi } from 'ionicons/icons';
 import { NetworkService } from './services/network.service';
 import { StorageService } from './services/storage.service';
 import { Router } from '@angular/router';
@@ -48,6 +50,12 @@ export class AppComponent implements OnInit, OnDestroy {
   toastMessage = '';
   private networkSubscription!: Subscription;
   private initialStatusSet = false;
+
+  constructor() {
+    // Ionicons only loads the icons registered here; without this the header
+    // icons fail with "URL constructor: is not a valid URL".
+    addIcons({ logOutOutline, wifi });
+  }
 
   ngOnInit() {
     this.networkSubscription = this.networkService.online$.subscribe(

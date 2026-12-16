@@ -103,4 +103,27 @@ describe('LoggingService', () => {
     expect(lines.length).toBe(2);
     expect(lines[1]).toContain('"Mensaje con, coma y ""comillas"""');
   });
+
+  it('captures console errors and warnings from any origin in the log', () => {
+    console.error('Fallo de terceros', { status: 504 });
+    console.warn('Aviso de terceros');
+
+    const entries = service.getEntries();
+    const errorEntry = entries.find(item => item.source === 'console' && item.level === 'error');
+    const warnEntry = entries.find(item => item.source === 'console' && item.level === 'warn');
+
+    expect(errorEntry).toBeTruthy();
+    expect(errorEntry!.message).toBe('Fallo de terceros');
+    expect(warnEntry).toBeTruthy();
+    expect(warnEntry!.message).toBe('Aviso de terceros');
+  });
+
+  it('does not duplicate entries when the service logs its own errors', () => {
+    service.error('test', 'Own failure');
+
+    const entries = service.getEntries();
+
+    expect(entries.length).toBe(1);
+    expect(entries[0].source).toBe('test');
+  });
 });

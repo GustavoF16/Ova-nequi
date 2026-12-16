@@ -36,6 +36,11 @@ const LOG_STORAGE_KEY = 'ova-nequi-diagnostic-logs';
 const MAX_LOG_ENTRIES = 200;
 const REDACTED_KEYS = /password|token|secret|apikey|authorization|salt/i;
 
+// Console hooks are process-wide, not per instance, so several LoggingService
+// instances never wrap console more than once and never capture duplicates.
+let consoleHooked = false;
+let capturingConsole = false;
+
 @Injectable({ providedIn: 'root' })
 export class LoggingService {
   private readonly sessionId = this.getOrCreateSessionId();
@@ -211,7 +216,7 @@ export class LoggingService {
     URL.revokeObjectURL(url);
   }
 
-  private write(level: LogLevel, source: string, message: string, details?: unknown): void {
+  private write(level: LogLevel, source: string, message: string, details?: unknown, echo = true): void {
     const entry: AppLogEntry = {
       id: `${Date.now()}-${this.createSecureId().slice(0, 8)}`,
       timestamp: new Date().toISOString(),
@@ -229,11 +234,60 @@ export class LoggingService {
       // Logging must never interrupt the application.
     }
 
-    if (level === 'error') {
-      console.error(`[${source}] ${message}`, details);
-    } else if (level === 'warn') {
-      console.warn(`[${source}] ${message}`, details);
+    if (!echo) {
+      return;
     }
+
+    // The echo itself is not captured again by the console hook.
+    capturingConsole = true;
+    try {
+      if (level === 'error') {
+        console.error(`[${source}] ${message}`, details);
+      } else if (level === 'warn') {
+        console.warn(`[${source}] ${message}`, details);
+      }
+    } finally {
+      capturingConsole = false;
+    }
+  }
+
+  /**
+   * Registra en el log los `console.error` y `console.warn` de cualquier
+   * origen (por ejemplo, errores internos de Ionic), de forma que también
+   * lleguen al archivo exportado y no solo a la consola del navegador.
+   */
+  private hookConsole(): void {
+    if (consoleHooked || typeof console === 'undefined') {
+      return;
+    }
+
+    consoleHooked = true;
+    const originalError = console.error.bind(console);
+    const originalWarn = console.warn.bind(console);
+    console.error = (...args: unknown[]) => {
+      this.captureConsole('error', args);
+      originalError(...args);
+    };
+    console.warn = (...args: unknown[]) => {
+      this.captureConsole('warn', args);
+      originalWarn(...args);
+    };
+  }
+
+  private captureConsole(level: 'error' | 'warn', args: unknown[]): void {
+    if (capturingConsole) {
+      return;
+    }
+
+    const [first, ...rest] = args;
+    const message = typeof first === 'string'
+      ? first
+      : first instanceof Error
+        ? first.message
+        : 'Mensaje de consola';
+    const extra = rest.length > 0 ? rest : (typeof first === 'string' ? [] : [first]);
+    const details = extra.length > 0 ? { args: extra } : undefined;
+    this.write(level, 'console', message, details, false);
   }
 
   private sanitize(value: unknown): Record<string, unknown> | undefined {
@@ -313,6 +367,7 @@ export class LoggingService {
     }
 
     this.listenersRegistered = true;
+    this.hookConsole();
     window.addEventListener('error', event => {
       this.error('window', event.message || 'Error global del navegador', event.error);
     });
