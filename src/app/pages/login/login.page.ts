@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectorRef } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 import { Router, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -16,6 +16,7 @@ export class LoginPage {
   private router = inject(Router);
   private storageService = inject(StorageService);
   private loggingService = inject(LoggingService);
+  private changeDetector = inject(ChangeDetectorRef);
 
   email: string = '';
   password: string = '';
@@ -31,6 +32,7 @@ export class LoginPage {
     if (login) {
       this.email = login.email;
     }
+    this.changeDetector.markForCheck();
   }
 
   async login() {
@@ -52,6 +54,7 @@ export class LoginPage {
 
     if (!profile) {
       this.mensaje = '⚠️ Usuario no encontrado. Regístrate primero.';
+      this.changeDetector.markForCheck();
       return;
     }
 
@@ -82,11 +85,13 @@ export class LoginPage {
 
     if (!ok) {
       this.mensaje = '⚠️ Contraseña incorrecta. Intenta de nuevo.';
+      this.changeDetector.markForCheck();
       return;
     }
 
     await this.storageService.saveLogin({ email });
     this.loggingService.trace('login', 'Sesión iniciada', { email, ruta: '/home' });
+    this.changeDetector.markForCheck();
 
     this.router.navigate(['/home']);
   }

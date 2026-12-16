@@ -1,4 +1,4 @@
-import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
@@ -21,6 +21,7 @@ export class ProgresoPage implements OnInit, OnDestroy {
 
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
+  private changeDetector = inject(ChangeDetectorRef);
 
   isOnline = true;
   private networkSubscription!: Subscription;
@@ -66,7 +67,10 @@ export class ProgresoPage implements OnInit, OnDestroy {
   ngOnInit() {
     this.networkSubscription =
       this.networkService.online$.subscribe(
-        status => this.isOnline = status
+        status => {
+          this.isOnline = status;
+          this.changeDetector.markForCheck();
+        }
       );
   }
 
@@ -101,6 +105,8 @@ export class ProgresoPage implements OnInit, OnDestroy {
       this.mensaje =
         '🚀 Comienza a aprender con los módulos.';
     }
+
+    this.changeDetector.markForCheck();
   }
 
   getModuleProgress(key: keyof UserProgressMap): number {

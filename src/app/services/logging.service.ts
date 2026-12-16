@@ -33,7 +33,7 @@ export interface AppLogEntry {
 }
 
 const LOG_STORAGE_KEY = 'ova-nequi-diagnostic-logs';
-const MAX_LOG_ENTRIES = 1000;
+export const MAX_LOG_ENTRIES = 3000;
 const REDACTED_KEYS = /password|token|secret|apikey|authorization|salt/i;
 
 // Console hooks are process-wide, not per instance, so several LoggingService
@@ -271,6 +271,7 @@ export class LoggingService {
     const originalWarn = console.warn.bind(console);
     const originalLog = console.log.bind(console);
     const originalInfo = console.info.bind(console);
+    const originalDebug = console.debug ? console.debug.bind(console) : originalLog;
     console.error = (...args: unknown[]) => {
       this.captureConsole('error', args);
       originalError(...args);
@@ -286,6 +287,10 @@ export class LoggingService {
     console.info = (...args: unknown[]) => {
       this.captureConsole('info', args);
       originalInfo(...args);
+    };
+    console.debug = (...args: unknown[]) => {
+      this.captureConsole('debug', args);
+      originalDebug(...args);
     };
   }
 

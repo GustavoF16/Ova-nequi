@@ -1,4 +1,4 @@
-import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 import { Router, RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -17,6 +17,7 @@ export class HomePage implements OnInit, OnDestroy {
   private router = inject(Router);
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
+  private changeDetector = inject(ChangeDetectorRef);
 
   isOnline = true;
   private networkSubscription!: Subscription;
@@ -29,7 +30,10 @@ export class HomePage implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.networkSubscription = this.networkService.online$.subscribe(
-      status => this.isOnline = status
+      status => {
+        this.isOnline = status;
+        this.changeDetector.markForCheck();
+      }
     );
   }
 
@@ -55,11 +59,13 @@ export class HomePage implements OnInit, OnDestroy {
         this.aplicarConfiguracion(settings);
       }
 
+      this.changeDetector.markForCheck();
       return;
     }
 
     this.bienvenida =
       'Bienvenido a OVA NEQUI';
+    this.changeDetector.markForCheck();
   }
 
   async logout() {
