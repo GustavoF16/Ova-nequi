@@ -15,6 +15,7 @@ import {
   AlertController
 } from '@ionic/angular/standalone';
 import { Subscription } from 'rxjs';
+import { SwUpdate } from '@angular/service-worker';
 import { addIcons } from 'ionicons';
 import { logOutOutline, wifi } from 'ionicons/icons';
 import { NetworkService } from './services/network.service';
@@ -54,6 +55,8 @@ export class AppComponent implements OnInit, OnDestroy {
   private networkSubscription!: Subscription;
   private navigationSubscription!: Subscription;
   private initialStatusSet = false;
+  private swUpdate = inject(SwUpdate, { optional: true });
+  private updatePrompted = false;
 
   constructor() {
     // Ionicons only loads the icons registered here; without this the header
@@ -83,6 +86,54 @@ export class AppComponent implements OnInit, OnDestroy {
         this.loggingService.trace('router', 'Navegación completada', { url: event.urlAfterRedirects });
       }
     });
+
+    this.watchForUpdates();
+  }
+
+  /**
+   * Avisa de una versión nueva de la PWA y recarga solo si el usuario acepta.
+   * Sin esto, el Service Worker mantiene la versión anterior en pantalla.
+   */
+  private watchForUpdates(): void {
+    if (!this.swUpdate) {
+      return;
+    }
+    this.swUpdate.versionUpdates.subscribe(event => {
+      if (event.type === 'VERSION_READY') {
+        void this.promptUpdate();
+      }
+    });
+    this.swUpdate.unrecoverable.subscribe(event => {
+      this.loggingService.error('sw', 'Service Worker en estado irrecuperable', { reason: event.reason });
+    });
+  }
+
+  async promptUpdate(): Promise<void> {
+    if (!this.swUpdate || this.updatePrompted) {
+      return;
+    }
+    this.updatePrompted = true;
+    this.loggingService.trace('sw', 'Nueva versión disponible; se pide confirmación');
+    const alert = await this.alertController.create({
+      header: 'Nueva versión disponible',
+      message: 'Hay una actualización de la aplicación con mejoras y correcciones.',
+      buttons: [
+        { text: 'Más tarde', role: 'cancel' },
+        { text: 'Actualizar', role: 'confirm' }
+      ]
+    });
+    await alert.present();
+    const { role } = await alert.onDidDismiss();
+    if (role !== 'confirm') {
+      this.updatePrompted = false;
+      return;
+    }
+    await this.swUpdate.activateUpdate();
+    this.reloadApplication();
+  }
+
+  private reloadApplication(): void {
+    location.reload();
   }
 
   ngOnDestroy() {
