@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import {
   IonApp,
   IonRouterOutlet,
@@ -47,6 +47,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private loggingService = inject(LoggingService);
   private alertController = inject(AlertController);
+  private changeDetector = inject(ChangeDetectorRef);
   isOnline = true;
   showToast = false;
   toastMessage = '';
@@ -72,6 +73,8 @@ export class AppComponent implements OnInit, OnDestroy {
 
         this.isOnline = status;
         this.initialStatusSet = true;
+        // The component uses OnPush: mark it so the header reflects the new status.
+        this.changeDetector.markForCheck();
       }
     );
 
@@ -107,6 +110,7 @@ export class AppComponent implements OnInit, OnDestroy {
     await this.storageService.logout();
     this.toastMessage = 'Sesión cerrada';
     this.showToast = true;
+    this.changeDetector.markForCheck();
     this.router.navigate(['/login'], { replaceUrl: true });
   }
 }
