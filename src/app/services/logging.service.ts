@@ -269,6 +269,8 @@ export class LoggingService {
     consoleHooked = true;
     const originalError = console.error.bind(console);
     const originalWarn = console.warn.bind(console);
+    const originalLog = console.log.bind(console);
+    const originalInfo = console.info.bind(console);
     console.error = (...args: unknown[]) => {
       this.captureConsole('error', args);
       originalError(...args);
@@ -277,9 +279,67 @@ export class LoggingService {
       this.captureConsole('warn', args);
       originalWarn(...args);
     };
+    console.log = (...args: unknown[]) => {
+      this.captureConsole('debug', args);
+      originalLog(...args);
+    };
+    console.info = (...args: unknown[]) => {
+      this.captureConsole('info', args);
+      originalInfo(...args);
+    };
   }
 
-  private captureConsole(level: 'error' | 'warn', args: unknown[]): void {
+  /**
+   * Registra lo observable del Service Worker desde la pagina: registro,
+   * actualizaciones, mensajes y cambios de control. Los errores internos del
+   * propio script del Service Worker no pueden reenviarse sin modificarlo.
+   */
+  private hookServiceWorker(): void {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+      return;
+    }
+
+    const container = navigator.serviceWorker;
+    const describe = (registration: ServiceWorkerRegistration) => {
+      this.trace('sw', 'Service Worker disponible', {
+        scope: registration.scope,
+        instalando: Boolean(registration.installing),
+        esperando: Boolean(registration.waiting),
+        activo: Boolean(registration.active)
+      });
+    };
+
+    try {
+      container.addEventListener('message', event => {
+        this.trace('sw', 'Mensaje del Service Worker', { data: event.data });
+      });
+      container.addEventListener('controllerchange', () => {
+        this.trace('sw', 'El Service Worker tomó el control de la página');
+      });
+      container.ready.then(registration => describe(registration)).catch(error => {
+        this.error('sw', 'El Service Worker no pudo activarse', error);
+      });
+
+      const originalRegister = container.register.bind(container);
+      container.register = ((...args: Parameters<ServiceWorkerContainer['register']>) => {
+        this.trace('sw', 'Registrando Service Worker', { script: String(args[0]) });
+        return originalRegister(...args).then(registration => {
+          describe(registration);
+          registration.addEventListener('updatefound', () => {
+            this.trace('sw', 'Nueva versión de la PWA instalándose');
+          });
+          return registration;
+        }).catch(error => {
+          this.error('sw', 'No se pudo registrar el Service Worker', error);
+          throw error;
+        });
+      }) as ServiceWorkerContainer['register'];
+    } catch (error) {
+      this.warn('sw', 'No se pudo observar el Service Worker', error);
+    }
+  }
+
+  private captureConsole(level: LogLevel, args: unknown[]): void {
     if (capturingConsole) {
       return;
     }
@@ -373,6 +433,7 @@ export class LoggingService {
 
     this.listenersRegistered = true;
     this.hookConsole();
+    this.hookServiceWorker();
     window.addEventListener('error', event => {
       this.error('window', event.message || 'Error global del navegador', event.error);
     });

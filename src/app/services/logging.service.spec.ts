@@ -127,6 +127,16 @@ describe('LoggingService', () => {
     expect(entries[0].source).toBe('test');
   });
 
+  it('captures console logs and infos as well as errors and warnings', () => {
+    console.log('Depuración de terceros', { paso: 1 });
+    console.info('Información de terceros');
+
+    const entries = service.getEntries();
+
+    expect(entries.some(item => item.source === 'console' && item.level === 'debug' && item.message === 'Depuración de terceros')).toBe(true);
+    expect(entries.some(item => item.source === 'console' && item.level === 'info' && item.message === 'Información de terceros')).toBe(true);
+  });
+
   it('stores trace entries at debug level', () => {
     service.trace('router', 'Navegación completada', { url: '/home' });
 
