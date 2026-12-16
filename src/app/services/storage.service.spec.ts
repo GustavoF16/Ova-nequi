@@ -84,6 +84,20 @@ describe('StorageService', () => {
         expect(await service.loadPendingSyncQueue()).toEqual([]);
     });
 
+    it('envía la cola automáticamente al recuperar la red, sin guardar otro dato', async () => {
+        network.setOnline(false);
+        await service.saveLogin({ email: 'ana@example.com' });
+        await service.saveSurvey(survey);
+        expect((await service.loadPendingSyncQueue()).length).toBe(1);
+
+        network.setOnline(true);
+
+        await vi.waitFor(async () => {
+            expect(await service.loadPendingSyncQueue()).toEqual([]);
+        });
+        expect(api.saveSurvey).toHaveBeenCalledWith(survey, 'ana@example.com');
+    });
+
     it('conserva los pendientes cuando la API falla', async () => {
         api.saveSurvey.mockReturnValue(throwError(() => new Error('API no disponible')));
         await service.saveLogin({ email: 'ana@example.com' });

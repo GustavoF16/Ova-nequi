@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { DestroyRef, Injectable, inject } from '@angular/core';
 import { BehaviorSubject, firstValueFrom } from 'rxjs';
 import { Capacitor } from '@capacitor/core';
 import { SecureStorage } from '@aparajita/capacitor-secure-storage';
@@ -6,6 +6,9 @@ import { DatabaseService } from './database.service';
 import { NetworkService } from './network.service';
 import { ApiService } from './api.service';
 import { LoggingService } from './logging.service';
+
+/** Cada cuánto se reintenta enviar la cola si sigue habiendo pendientes. */
+const PENDING_SYNC_RETRY_MS = 60_000;
 
 export interface AppSettings {
   modoOscuro: boolean;
@@ -103,13 +106,44 @@ export class StorageService {
 
   constructor() {
     this.networkService.online$.subscribe(async online => {
-      if (online && this.initialized) {
-        const count = await this.flushPendingSyncQueue();
-        if (count > 0) {
-          this.loggingService.info('sync', 'Elementos pendientes sincronizados', { count });
-        }
+      this.loggingService.trace('sync', 'Cambio de conexión', {
+        enLinea: online,
+        inicializado: this.initialized
+      });
+      if (online) {
+        await this.retryPendingSync('red recuperada');
       }
     });
+
+    const retryTimer = setInterval(() => {
+      void this.retryPendingSync('reintento periódico');
+    }, PENDING_SYNC_RETRY_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(retryTimer));
+  }
+
+  /**
+   * Intenta vaciar la cola pendiente. Se llama al recuperar la red y cada
+   * minuto: antes solo se enviaba al guardar un dato nuevo, así que si la red
+   * volvía sin disparar el evento "online" los pendientes se quedaban ahí.
+   */
+  private async retryPendingSync(reason: string): Promise<void> {
+    if (!this.initialized || !this.networkService.isOnline) {
+      return;
+    }
+
+    if (this.pendingSyncSubject.value === 0) {
+      return;
+    }
+
+    const count = await this.flushPendingSyncQueue();
+    if (count > 0) {
+      this.loggingService.info('sync', 'Elementos pendientes sincronizados', { count, motivo: reason });
+    } else {
+      this.loggingService.trace('sync', 'La cola pendiente sigue sin sincronizarse', {
+        motivo: reason,
+        pendientes: this.pendingSyncSubject.value
+      });
+    }
   }
 
   async init() {
@@ -669,22 +703,39 @@ export class StorageService {
     const pendingForCurrentUser = queue.filter(
       item => item.userEmail === currentUserEmail
     );
-    const failedItems: PendingSyncItem[] = queue.filter(
-      item => item.userEmail !== currentUserEmail
-    );
+    this.loggingService.trace('sync', 'Procesando cola pendiente', {
+      total: queue.length,
+      delUsuario: pendingForCurrentUser.length,
+      usuario: currentUserEmail
+    });
+
+    const processedIds = new Set(pendingForCurrentUser.map(item => item.id));
+    const failedItems: PendingSyncItem[] = [];
 
     for (const item of pendingForCurrentUser) {
       try {
         await this.sendPendingItem(item);
-      } catch {
+        this.loggingService.trace('sync', 'Elemento sincronizado', {
+          tipo: item.type,
+          usuario: item.userEmail
+        });
+      } catch (error) {
         failedItems.push(item);
+        this.loggingService.warn('sync', 'Elemento sigue pendiente', {
+          tipo: item.type,
+          usuario: item.userEmail,
+          error: error instanceof Error ? error.message : String(error)
+        });
       }
     }
 
-    await this.savePendingSyncQueue(failedItems);
-    return pendingForCurrentUser.length - failedItems.filter(
-      item => item.userEmail === currentUserEmail
-    ).length;
+    // Se relee la cola por si se encolaron elementos nuevos mientras se
+    // enviaba: así no se pierden al reescribir la cola al final.
+    const latestQueue = await this.loadPendingSyncQueue();
+    const remaining = latestQueue.filter(item => !processedIds.has(item.id));
+
+    await this.savePendingSyncQueue([...remaining, ...failedItems]);
+    return pendingForCurrentUser.length - failedItems.length;
   }
 
   private async sendPendingItem(item: PendingSyncItem): Promise<void> {

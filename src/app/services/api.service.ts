@@ -1,8 +1,11 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable, throwError } from 'rxjs';
+import { Observable, throwError, timeout } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { CertificateData, SimulationData, SurveyAnswers } from './storage.service';
+
+/** Las peticiones no pueden quedarse colgadas cuando no hay internet. */
+const HTTP_TIMEOUT_MS = 10_000;
 
 @Injectable({
   providedIn: 'root'
@@ -54,6 +57,13 @@ export class ApiService {
       `${this.apiUrl.replace(/\/$/, '')}/${resource}`,
       payload,
       { headers }
+    ).pipe(
+      timeout({
+        first: HTTP_TIMEOUT_MS,
+        with: () => throwError(() => new Error(
+          `La petición a ${resource} no respondió en ${HTTP_TIMEOUT_MS / 1000} s; el dato permanecerá en la cola local.`
+        ))
+      })
     );
   }
 }

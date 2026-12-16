@@ -1,0 +1,90 @@
+import { TestBed } from '@angular/core/testing';
+import { NetworkService } from './network.service';
+
+describe('NetworkService', () => {
+    let fetchMock: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+        fetchMock = vi.fn();
+        vi.stubGlobal('fetch', fetchMock);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.useRealTimers();
+        TestBed.resetTestingModule();
+    });
+
+    function createService(): NetworkService {
+        TestBed.configureTestingModule({ providers: [NetworkService] });
+        return TestBed.inject(NetworkService);
+    }
+
+    it('confirma la conexión con una petición real al servicio de la app', async () => {
+        fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
+
+        const service = createService();
+        await service.probeNow();
+
+        expect(service.isOnline).toBe(true);
+        expect(fetchMock).toHaveBeenCalledWith(
+            expect.stringContaining('/rest/v1/'),
+            expect.objectContaining({ method: 'HEAD', mode: 'no-cors' })
+        );
+    });
+
+    it('marca sin conexión cuando la petición falla aunque el navegador diga que hay red', async () => {
+        fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+        const service = createService();
+        await service.probeNow();
+
+        expect(navigator.onLine).toBe(true);
+        expect(service.isOnline).toBe(false);
+    });
+
+    it('pasa a sin conexión de inmediato con el evento offline', async () => {
+        fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+
+        const service = createService();
+        await service.probeNow();
+        expect(service.isOnline).toBe(true);
+
+        window.dispatchEvent(new Event('offline'));
+
+        expect(service.isOnline).toBe(false);
+    });
+
+    it('vuelve a comprobar al recibir el evento online en vez de confiar en él', async () => {
+        fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+        const service = createService();
+        await service.probeNow();
+        window.dispatchEvent(new Event('offline'));
+        expect(service.isOnline).toBe(false);
+
+        fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+        const callsBefore = fetchMock.mock.calls.length;
+        window.dispatchEvent(new Event('online'));
+
+        await vi.waitFor(() => expect(service.isOnline).toBe(false));
+        expect(fetchMock.mock.calls.length).toBeGreaterThan(callsBefore);
+    });
+
+    it('corta la prueba a los 5 segundos y queda sin conexión', async () => {
+        vi.useFakeTimers();
+        fetchMock.mockImplementation((_url: string, init: RequestInit) =>
+            new Promise((_resolve, reject) => {
+                init.signal?.addEventListener('abort', () =>
+                    reject(new DOMException('Aborted', 'AbortError'))
+                );
+            })
+        );
+
+        const service = createService();
+        const probe = service.probeNow();
+        await vi.advanceTimersByTimeAsync(5_000);
+
+        expect(await probe).toBe(false);
+        expect(service.isOnline).toBe(false);
+    });
+});
