@@ -33,7 +33,7 @@ export interface AppLogEntry {
 }
 
 const LOG_STORAGE_KEY = 'ova-nequi-diagnostic-logs';
-const MAX_LOG_ENTRIES = 200;
+const MAX_LOG_ENTRIES = 1000;
 const REDACTED_KEYS = /password|token|secret|apikey|authorization|salt/i;
 
 // Console hooks are process-wide, not per instance, so several LoggingService
@@ -339,6 +339,53 @@ export class LoggingService {
     }
   }
 
+  /**
+   * Parchea el constructor global Worker para registrar los errores que
+   * ocurren dentro de un Web Worker: su contexto es aparte, pero el objeto
+   * Worker de la pagina recibe sus eventos de error.
+   */
+  private hookWorker(): void {
+    if (typeof window === 'undefined' || typeof window.Worker !== 'function') {
+      return;
+    }
+
+    const OriginalWorker = window.Worker;
+    const logger = this;
+    window.Worker = class extends OriginalWorker {
+      constructor(...args: ConstructorParameters<typeof Worker>) {
+        super(...args);
+        logger.trace('worker', 'Web Worker creado', { script: String(args[0]) });
+        this.addEventListener('error', event => {
+          logger.error('worker', 'Error en un Web Worker', {
+            message: event.message,
+            file: event.filename,
+            line: event.lineno
+          });
+        });
+        this.addEventListener('messageerror', () => {
+          logger.error('worker', 'Mensaje inválido de un Web Worker');
+        });
+      }
+    } as typeof Worker;
+  }
+
+  /** Recoge los errores capturados por el script temprano de index.html. */
+  private drainEarlyDiagnostics(): void {
+    const holder = window as unknown as {
+      __ovaEarlyDiagnostics?: Array<{ level?: string; message?: string; details?: unknown; timestamp?: string }>;
+    };
+    const buffer = holder.__ovaEarlyDiagnostics;
+    if (!Array.isArray(buffer) || buffer.length === 0) {
+      return;
+    }
+
+    for (const item of buffer.splice(0, buffer.length)) {
+      const level: LogLevel = item.level === 'warn' ? 'warn' : item.level === 'info' ? 'info' : item.level === 'debug' ? 'debug' : 'error';
+      const details = { ...(item.details as Record<string, unknown> | null), capturedAt: item.timestamp };
+      this.write(level, 'early', item.message ?? 'Evento previo al arranque', details);
+    }
+  }
+
   private captureConsole(level: LogLevel, args: unknown[]): void {
     if (capturingConsole) {
       return;
@@ -434,6 +481,8 @@ export class LoggingService {
     this.listenersRegistered = true;
     this.hookConsole();
     this.hookServiceWorker();
+    this.hookWorker();
+    this.drainEarlyDiagnostics();
     window.addEventListener('error', event => {
       this.error('window', event.message || 'Error global del navegador', event.error);
     });

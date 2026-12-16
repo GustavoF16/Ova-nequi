@@ -31,16 +31,16 @@ describe('LoggingService', () => {
     });
   });
 
-  it('keeps only the most recent 200 entries', () => {
-    for (let index = 0; index < 205; index += 1) {
+  it('keeps only the most recent entries', () => {
+    for (let index = 0; index < 1005; index += 1) {
       service.info('test', `Entry ${index}`);
     }
 
     const entries = service.getEntries();
 
-    expect(entries.length).toBe(200);
+    expect(entries.length).toBe(1000);
     expect(entries[0].message).toBe('Entry 5');
-    expect(entries[199].message).toBe('Entry 204');
+    expect(entries[999].message).toBe('Entry 1004');
   });
 
   it('clears stored entries', () => {
@@ -135,6 +135,25 @@ describe('LoggingService', () => {
 
     expect(entries.some(item => item.source === 'console' && item.level === 'debug' && item.message === 'Depuración de terceros')).toBe(true);
     expect(entries.some(item => item.source === 'console' && item.level === 'info' && item.message === 'Información de terceros')).toBe(true);
+  });
+
+  it('imports the errors captured before the application started', () => {
+    const holder = window as unknown as { __ovaEarlyDiagnostics?: unknown[] };
+    holder.__ovaEarlyDiagnostics = [
+      { level: 'error', message: 'Fallo temprano', details: { source: 'main.js', line: 1 }, timestamp: '2026-12-15T10:00:00.000Z' }
+    ];
+    try {
+      const lateService = new LoggingService();
+
+      const entry = lateService.getEntries().find(item => item.source === 'early');
+
+      expect(entry).toBeTruthy();
+      expect(entry!.level).toBe('error');
+      expect(entry!.message).toBe('Fallo temprano');
+      expect(holder.__ovaEarlyDiagnostics!.length).toBe(0);
+    } finally {
+      delete holder.__ovaEarlyDiagnostics;
+    }
   });
 
   it('stores trace entries at debug level', () => {
