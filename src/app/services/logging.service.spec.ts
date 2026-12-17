@@ -71,6 +71,33 @@ describe('LoggingService', () => {
     expect(entries.length).toBeLessThan(5);
   });
 
+  it('archiva en IndexedDB los registros que no caben y los incluye en la exportación', async () => {
+    await (service as unknown as { clearArchive(): Promise<void> }).clearArchive();
+    for (let index = 0; index < 4; index += 1) {
+      service.info('test', `Entry ${index}`);
+    }
+
+    const setItem = Storage.prototype.setItem;
+    let calls = 0;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (calls === 0) {
+        calls += 1;
+        throw new DOMException('Quota exceeded', 'QuotaExceededError');
+      }
+      return setItem.call(this, key, value);
+    });
+
+    service.info('test', 'Entry 4');
+    vi.restoreAllMocks();
+
+    const exported = JSON.parse(await service.buildExportWithArchive('json')) as {
+      entries: Array<{ message: string }>;
+    };
+
+    expect(exported.entries.map(item => item.message)).toContain('Entry 0');
+    expect(exported.entries.length).toBeGreaterThanOrEqual(5);
+  });
+
   it('clears stored entries', () => {
     service.info('test', 'Temporary entry');
 

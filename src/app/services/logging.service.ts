@@ -33,7 +33,10 @@ export interface AppLogEntry {
 }
 
 const LOG_STORAGE_KEY = 'ova-nequi-diagnostic-logs';
-export const MAX_LOG_ENTRIES = 10000;
+export const MAX_LOG_ENTRIES = 50000;
+const LOG_ARCHIVE_DB = 'ova-nequi-diagnostic-logs-archive';
+const LOG_ARCHIVE_STORE = 'entries';
+const LOG_ARCHIVE_VERSION = 1;
 const REDACTED_KEYS = /password|token|secret|apikey|authorization|salt/i;
 
 // Console hooks are process-wide, not per instance, so several LoggingService
@@ -47,6 +50,7 @@ export class LoggingService {
   private listenersRegistered = false;
   private fallbackIdCounter = 0;
   private maxEntries = MAX_LOG_ENTRIES;
+  private archiveQueue: Promise<void> = Promise.resolve();
 
   constructor() {
     this.registerGlobalListeners();
@@ -85,6 +89,7 @@ export class LoggingService {
 
   clear(): void {
     localStorage.removeItem(LOG_STORAGE_KEY);
+    void this.clearArchive();
   }
 
   /**
@@ -96,7 +101,7 @@ export class LoggingService {
    */
   async export(format: LogExportFormat = 'json'): Promise<LogExportResult> {
     const fileName = `ova-nequi-logs-${new Date().toISOString().replace(/[:.]/g, '-')}.${format}`;
-    const content = this.buildExport(format);
+    const content = await this.buildExportWithArchive(format);
     if (Capacitor.isNativePlatform()) {
       return { fileName, destination: await this.saveNative(fileName, content) };
     }
@@ -106,7 +111,19 @@ export class LoggingService {
 
   /** Construye el contenido exportable; separado de la escritura para poder probarlo. */
   buildExport(format: LogExportFormat): string {
-    const entries = this.getEntries();
+    return this.formatExport(this.getEntries(), format);
+  }
+
+  /**
+   * Igual que `buildExport`, pero incluye los registros que se archivaron en
+   * IndexedDB cuando localStorage se llenó. Es lo que usa la exportación real.
+   */
+  async buildExportWithArchive(format: LogExportFormat): Promise<string> {
+    const archived = await this.loadArchivedEntries();
+    return this.formatExport([...archived, ...this.getEntries()], format);
+  }
+
+  private formatExport(entries: AppLogEntry[], format: LogExportFormat): string {
     const metadata = this.buildMetadata(entries);
     if (format === 'json') {
       return JSON.stringify({ metadata, entries }, null, 2);
@@ -115,6 +132,149 @@ export class LoggingService {
       return this.toCsv(entries);
     }
     return this.toText(metadata, entries);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Archivo de registros en IndexedDB
+  //
+  // localStorage tiene una cuota pequeña (~5-10 MB); IndexedDB permite cientos
+  // de MB. Cuando localStorage se llena, los registros más antiguos se mueven
+  // aquí en lugar de perderse, y la exportación los vuelve a unir en orden.
+  // ---------------------------------------------------------------------------
+
+  private archiveEntries(entries: AppLogEntry[]): void {
+    if (entries.length === 0) {
+      return;
+    }
+
+    this.archiveQueue = this.archiveQueue
+      .then(() => this.appendToArchive(entries))
+      .catch(() => undefined);
+  }
+
+  private async appendToArchive(entries: AppLogEntry[]): Promise<void> {
+    const db = await this.openArchive();
+    if (!db) {
+      return;
+    }
+
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const transaction = db.transaction(LOG_ARCHIVE_STORE, 'readwrite');
+        const store = transaction.objectStore(LOG_ARCHIVE_STORE);
+        for (const entry of entries) {
+          store.add(entry);
+        }
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(transaction.error);
+      });
+      await this.pruneArchive(db);
+    } catch {
+      // El diagnóstico nunca debe interrumpir la aplicación.
+    } finally {
+      db.close();
+    }
+  }
+
+  /** Mantiene el archivo dentro del mismo límite que el log en memoria. */
+  private async pruneArchive(db: IDBDatabase): Promise<void> {
+    const count = await new Promise<number>((resolve, reject) => {
+      const transaction = db.transaction(LOG_ARCHIVE_STORE, 'readonly');
+      const request = transaction.objectStore(LOG_ARCHIVE_STORE).count();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+
+    const excess = count - this.maxEntries;
+    if (excess <= 0) {
+      return;
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(LOG_ARCHIVE_STORE, 'readwrite');
+      const request = transaction.objectStore(LOG_ARCHIVE_STORE).openCursor();
+      let deleted = 0;
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) {
+          return;
+        }
+        if (deleted >= excess) {
+          return;
+        }
+        cursor.delete();
+        deleted += 1;
+        cursor.continue();
+      };
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+    });
+  }
+
+  private async loadArchivedEntries(): Promise<AppLogEntry[]> {
+    await this.archiveQueue;
+
+    const db = await this.openArchive();
+    if (!db) {
+      return [];
+    }
+
+    try {
+      return await new Promise<AppLogEntry[]>((resolve, reject) => {
+        const transaction = db.transaction(LOG_ARCHIVE_STORE, 'readonly');
+        const request = transaction.objectStore(LOG_ARCHIVE_STORE).getAll();
+        request.onsuccess = () => resolve(request.result as AppLogEntry[]);
+        request.onerror = () => reject(request.error);
+      });
+    } catch {
+      return [];
+    } finally {
+      db.close();
+    }
+  }
+
+  private async clearArchive(): Promise<void> {
+    const db = await this.openArchive();
+    if (!db) {
+      return;
+    }
+
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const transaction = db.transaction(LOG_ARCHIVE_STORE, 'readwrite');
+        transaction.objectStore(LOG_ARCHIVE_STORE).clear();
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+      });
+    } catch {
+      // Best effort: si IndexedDB no está disponible no hay nada que borrar.
+    } finally {
+      db.close();
+    }
+  }
+
+  private openArchive(): Promise<IDBDatabase | null> {
+    if (typeof indexedDB === 'undefined') {
+      return Promise.resolve(null);
+    }
+
+    return new Promise(resolve => {
+      try {
+        const request = indexedDB.open(LOG_ARCHIVE_DB, LOG_ARCHIVE_VERSION);
+        request.onupgradeneeded = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains(LOG_ARCHIVE_STORE)) {
+            db.createObjectStore(LOG_ARCHIVE_STORE, { autoIncrement: true });
+          }
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => resolve(null);
+        request.onblocked = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
   }
 
   private buildMetadata(entries: AppLogEntry[]): LogExportMetadata {
@@ -234,14 +394,19 @@ export class LoggingService {
     };
 
     let entries = [...this.getEntries(), entry].slice(-this.maxEntries);
-    for (let attempt = 0; attempt < 3 && entries.length > 0; attempt += 1) {
+    while (entries.length > 0) {
       try {
         localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(entries));
         break;
       } catch {
-        // Cuota llena: se conserva la mitad más reciente y se reintenta, así
-        // el log nunca deja de funcionar por quedarse sin espacio.
-        entries = entries.slice(Math.ceil(entries.length / 2));
+        if (entries.length === 1) {
+          break;
+        }
+        // Cuota llena: el bloque más antiguo se archiva en IndexedDB (para que
+        // la exportación no lo pierda) y se reintenta con el resto.
+        const remove = Math.max(1, Math.floor(entries.length / 4));
+        this.archiveEntries(entries.slice(0, remove));
+        entries = entries.slice(remove);
       }
     }
 
