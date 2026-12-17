@@ -154,4 +154,57 @@ describe('StorageService', () => {
         expect(await service.loadLogin()).toBeNull();
         expect(localStorage.getItem('login')).toBe('');
     });
+
+    it('guarda y lee los ajustes por usuario', async () => {
+        const settings = { modoOscuro: true, tamanoTexto: 'grande' as const };
+
+        await service.saveSettingsForUser('ana@example.com', settings);
+
+        expect(await service.loadSettingsForUser('ana@example.com')).toEqual(settings);
+        expect(await service.loadSettingsForUser('otro@example.com')).toBeNull();
+    });
+
+    it('conserva los ajustes globales cuando no hay usuario', async () => {
+        const settings = { modoOscuro: false, tamanoTexto: 'pequeno' as const };
+
+        await service.saveSettings(settings);
+
+        expect(await service.loadSettings()).toEqual(settings);
+        expect(await service.loadSettingsForUser('')).toEqual(settings);
+    });
+
+    it('calcula el progreso general a partir de los módulos', async () => {
+        await service.saveModuleProgress('ana@example.com', 'sendMoney', 1);
+        await service.saveModuleProgress('ana@example.com', 'receivePayments', 0.5);
+
+        expect(await service.loadModuleProgress('ana@example.com', 'sendMoney')).toBe(1);
+        const all = await service.loadAllModuleProgressForUser('ana@example.com');
+        expect(all['sendMoney']).toBe(1);
+        expect(all['receivePayments']).toBe(0.5);
+        expect(all['survey']).toBe(0);
+        expect(await service.loadOverallProgressForUser('ana@example.com')).toBeCloseTo(0.25, 5);
+    });
+
+    it('guarda el progreso general de la sesión activa', async () => {
+        await service.saveLogin({ email: 'ana@example.com' });
+
+        await service.saveProgress(0.4);
+
+        expect(await service.loadProgress()).toBeCloseTo(0.4, 5);
+        expect(await service.loadOverallProgressForCurrentUser()).toBeCloseTo(0.4, 5);
+    });
+
+    it('guarda y recupera el perfil del usuario', async () => {
+        await service.saveUserProfile({
+            email: 'ana@example.com',
+            nombre: 'Ana',
+            cedula: '1234567890'
+        });
+
+        const profile = await service.loadUserProfile('ana@example.com');
+
+        expect(profile?.nombre).toBe('Ana');
+        expect(profile?.cedula).toBe('1234567890');
+        expect(await service.loadUserProfile('otro@example.com')).toBeNull();
+    });
 });
