@@ -192,7 +192,7 @@ export class StorageService {
     }
 
     const value = await this.loadValue('progress');
-    return value !== null ? parseFloat(value) || 0 : 0;
+    return value !== null ? Number.parseFloat(value) || 0 : 0;
   }
 
   async saveSettings(settings: AppSettings) {
@@ -256,7 +256,7 @@ export class StorageService {
     const email = await this.getCurrentUserEmail();
     if (!email) {
       const value = await this.loadValue('progress');
-      return value !== null ? parseFloat(value) || 0 : 0;
+      return value !== null ? Number.parseFloat(value) || 0 : 0;
     }
 
     return await this.loadOverallProgressForUser(email);

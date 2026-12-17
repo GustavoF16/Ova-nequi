@@ -29,11 +29,11 @@ export class EncuestasPage implements OnInit, OnDestroy {
   mensaje: string = '';
   enviando = false;
 
-  constructor() {
-    this.cargarEncuesta();
-  }
-
   ngOnInit() {
+    void this.cargarEncuesta().catch(error =>
+      console.error('No se pudo cargar la encuesta guardada', error)
+    );
+
     this.networkSubscription = this.networkService.online$.subscribe(
       status => this.isOnline = status
     );

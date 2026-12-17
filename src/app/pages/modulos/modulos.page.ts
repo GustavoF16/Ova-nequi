@@ -39,8 +39,7 @@ export class ModulosPage implements OnInit, AfterViewInit, OnDestroy {
   captionNotice =
     'Subtítulos en español cargados automáticamente.';
 
-  async ngOnInit() {
-
+  ngOnInit(): void {
     this.networkSubscription =
       this.networkService.online$.subscribe(
         (status: boolean) => {
@@ -49,7 +48,9 @@ export class ModulosPage implements OnInit, AfterViewInit, OnDestroy {
         }
       );
 
-    await this.updateModulesProgress();
+    void this.updateModulesProgress().catch(error =>
+      console.error('No se pudo actualizar el progreso de módulos', error)
+    );
   }
 
   /**

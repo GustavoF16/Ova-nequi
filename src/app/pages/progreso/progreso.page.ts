@@ -60,11 +60,11 @@ export class ProgresoPage implements OnInit, OnDestroy {
 
   mensaje: string = '';
 
-  constructor() {
-    this.cargarProgreso();
-  }
-
   ngOnInit() {
+    void this.cargarProgreso().catch(error =>
+      console.error('No se pudo cargar el progreso', error)
+    );
+
     this.networkSubscription =
       this.networkService.online$.subscribe(
         status => {

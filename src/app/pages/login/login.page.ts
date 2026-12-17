@@ -1,9 +1,10 @@
-import { Component, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, inject, ChangeDetectorRef, OnInit } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 import { Router, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { StorageService } from '../../services/storage.service';
 import { LoggingService } from '../../services/logging.service';
+import { isValidEmail } from '../../utils/email';
 
 @Component({
   selector: 'app-login',
@@ -12,7 +13,7 @@ import { LoggingService } from '../../services/logging.service';
   standalone: true,
   imports: [IonicModule, FormsModule, RouterModule]
 })
-export class LoginPage {
+export class LoginPage implements OnInit {
   private router = inject(Router);
   private storageService = inject(StorageService);
   private loggingService = inject(LoggingService);
@@ -22,8 +23,10 @@ export class LoginPage {
   password: string = '';
   mensaje: string = '';
 
-  constructor() {
-    this.cargarLogin();
+  ngOnInit(): void {
+    void this.cargarLogin().catch(error =>
+      console.error('No se pudo cargar el inicio de sesión guardado', error)
+    );
   }
 
   async cargarLogin() {
@@ -45,7 +48,7 @@ export class LoginPage {
       return;
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!isValidEmail(email)) {
       this.mensaje = '⚠️ Ingresa un correo electrónico válido';
       return;
     }
@@ -93,6 +96,6 @@ export class LoginPage {
     this.loggingService.trace('login', 'Sesión iniciada', { email, ruta: '/home' });
     this.changeDetector.markForCheck();
 
-    this.router.navigate(['/home']);
+    await this.router.navigate(['/home']);
   }
 }

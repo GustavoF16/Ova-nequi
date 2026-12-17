@@ -51,7 +51,7 @@ describe('AppComponent', () => {
             providers: [
                 provideRouter([]),
                 { provide: AlertController, useValue: alertController },
-                { provide: NetworkService, useValue: { online$: of(true) } },
+                { provide: NetworkService, useValue: { online$: of(true), init: vi.fn() } },
                 { provide: StorageService, useValue: storageService },
                 { provide: SwUpdate, useValue: swUpdate }
             ]

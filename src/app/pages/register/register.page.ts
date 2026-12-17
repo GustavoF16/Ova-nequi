@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { StorageService, AppSettings } from '../../services/storage.service';
 import { LoggingService } from '../../services/logging.service';
+import { isValidEmail } from '../../utils/email';
 
 @Component({
   selector: 'app-register',
@@ -53,7 +54,7 @@ export class RegisterPage {
         return;
       }
 
-      if (!this.isValidEmail(email)) {
+      if (!isValidEmail(email)) {
         this.mensaje = '⚠️ Ingresa un correo electrónico válido';
         return;
       }
@@ -104,7 +105,7 @@ export class RegisterPage {
       this.changeDetector.markForCheck();
 
       setTimeout(() => {
-        this.router.navigate(['/login']);
+        void this.router.navigate(['/login']);
       }, 1500);
 
     } catch {
@@ -115,11 +116,7 @@ export class RegisterPage {
   }
 
   goToLogin() {
-    this.router.navigate(['/login']);
-  }
-
-  private isValidEmail(email: string): boolean {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    void this.router.navigate(['/login']);
   }
 
   private isStrongPassword(password: string): boolean {
