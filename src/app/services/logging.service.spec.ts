@@ -1,4 +1,5 @@
-import { LoggingService } from './logging.service';
+import { TestBed } from '@angular/core/testing';
+import { LoggingService, GlobalErrorHandler } from './logging.service';
 
 describe('LoggingService', () => {
   let service: LoggingService;
@@ -285,5 +286,98 @@ describe('LoggingService', () => {
     const entry = service.getEntries().find(item => item.source === 'console');
 
     expect(entry?.message).toBe('error de terceros');
+  });
+
+  it('usa un mensaje genérico para valores que no son texto ni Error', () => {
+    console.log(42);
+
+    const entry = service.getEntries().find(item => item.source === 'console');
+
+    expect(entry?.message).toBe('Mensaje de consola');
+    expect(entry?.details).toEqual({ args: { '0': '42' } });
+  });
+
+  it('registra el nivel debug y captura console.debug', () => {
+    service.debug('test', 'detalle de depuración');
+    console.debug('Depuración de consola');
+
+    const entries = service.getEntries();
+
+    expect(entries[0].level).toBe('debug');
+    expect(entries.some(item => item.message === 'Depuración de consola')).toBe(true);
+  });
+
+  it('no vuelve a enganchar la consola con otra instancia', () => {
+    const second = new LoggingService();
+
+    second.info('test', 'desde la segunda instancia');
+
+    expect(service.getEntries().filter(item => item.message === 'desde la segunda instancia').length).toBe(1);
+  });
+
+  it('captura errores globales y promesas rechazadas', () => {
+    const handlers: Record<string, (event: unknown) => void> = {};
+    const add = vi.spyOn(window, 'addEventListener').mockImplementation(((
+      type: string,
+      handler: (event: unknown) => void
+    ) => {
+      handlers[type] = handler;
+    }) as typeof window.addEventListener);
+
+    const isolated = new LoggingService();
+    add.mockRestore();
+
+    handlers['error']({ message: 'Fallo global', error: new Error('boom') });
+    handlers['unhandledrejection']({ reason: 'motivo' });
+
+    const entries = isolated.getEntries();
+
+    expect(entries.some(item => item.message === 'Fallo global')).toBe(true);
+    expect(entries.some(item => item.message === 'Promesa rechazada sin manejar')).toBe(true);
+  });
+
+  it('registra la creación de un Worker', () => {
+    const url = URL.createObjectURL(new Blob(['self.onmessage = () => {};'], { type: 'text/javascript' }));
+
+    try {
+      const worker = new Worker(url);
+      worker.terminate();
+
+      expect(service.getEntries().some(item => item.message === 'Web Worker creado')).toBe(true);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  });
+
+  it('delega los errores no controlados de Angular al log', () => {
+    const logger = TestBed.inject(LoggingService);
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+
+    TestBed.runInInjectionContext(() => new GlobalErrorHandler().handleError(new Error('angular')));
+
+    expect(error).toHaveBeenCalledWith('angular', 'Error no controlado de Angular', expect.any(Error));
+  });
+
+  it('recorta el archivo de IndexedDB al límite de entradas', async () => {
+    await (service as unknown as { clearArchive(): Promise<void> }).clearArchive();
+    (service as unknown as { maxEntries: number }).maxEntries = 2;
+
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key === 'ova-nequi-diagnostic-logs') {
+        throw new DOMException('Quota exceeded', 'QuotaExceededError');
+      }
+      return setItem.call(this, key, value);
+    });
+
+    for (let index = 0; index < 6; index += 1) {
+      service.info('test', `Entry ${index}`);
+    }
+    vi.restoreAllMocks();
+
+    const archived = await (service as unknown as { loadArchivedEntries(): Promise<Array<{ message: string }>> })
+      .loadArchivedEntries();
+
+    expect(archived.length).toBeLessThanOrEqual(2);
   });
 });

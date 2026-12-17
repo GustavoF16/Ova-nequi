@@ -133,4 +133,14 @@ describe('AppComponent', () => {
 
         expect(error).toHaveBeenCalledWith('sw', 'Service Worker en estado irrecuperable', { reason: 'fallo' });
     });
+
+    it('no repite el aviso de actualización mientras está pendiente', async () => {
+        alert.onDidDismiss.mockReturnValue(new Promise(() => undefined));
+        swUpdate.versionUpdates.next({ type: 'VERSION_READY' });
+        await new Promise(resolve => setTimeout(resolve));
+        swUpdate.versionUpdates.next({ type: 'VERSION_READY' });
+        await new Promise(resolve => setTimeout(resolve));
+
+        expect(alertController.create).toHaveBeenCalledTimes(1);
+    });
 });

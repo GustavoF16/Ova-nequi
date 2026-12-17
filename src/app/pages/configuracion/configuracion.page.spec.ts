@@ -125,4 +125,27 @@ describe('ConfiguracionPage', () => {
     expect(loggingService.clear).toHaveBeenCalledTimes(1);
     expect(component.mensaje).toContain('eliminados');
   });
+
+  it('guarda el modo oscuro global sin sesión', async () => {
+    component.modoOscuro = true;
+
+    await component.cambiarModo();
+
+    expect(storageService.saveSettings).toHaveBeenCalledWith({
+      modoOscuro: true,
+      tamanoTexto: 'medio'
+    });
+  });
+
+  it('guarda el tamaño de texto del usuario con sesión', async () => {
+    storageService.loadLogin.mockResolvedValue({ email: 'ana@example.com' });
+    component.tamanoTexto = 'grande';
+
+    await component.cambiarTexto();
+
+    expect(storageService.saveSettingsForUser).toHaveBeenCalledWith('ana@example.com', {
+      modoOscuro: false,
+      tamanoTexto: 'grande'
+    });
+  });
 });

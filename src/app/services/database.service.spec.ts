@@ -57,4 +57,26 @@ describe('DatabaseService', () => {
     it('returns zero when no progress row exists', async () => {
         expect(await service.obtenerProgreso()).toBe(0);
     });
+
+    it('stores progress with parameterized SQL', async () => {
+        await service.guardarProgreso(75);
+
+        expect(db.run).toHaveBeenCalledWith(expect.stringMatching(/INSERT OR REPLACE INTO progreso/), [75]);
+    });
+
+    it('reads the stored progress value', async () => {
+        db.query.mockResolvedValue({ values: [{ porcentaje: 42 }] });
+
+        expect(await service.obtenerProgreso()).toBe(42);
+    });
+
+    it('returns null when the key does not exist', async () => {
+        expect(await service.getItem('missing')).toBeNull();
+    });
+
+    it('removes a key with parameterized SQL', async () => {
+        await service.removeItem('theme');
+
+        expect(db.run).toHaveBeenCalledWith(expect.stringMatching(/DELETE FROM storage/), ['theme']);
+    });
 });

@@ -1,6 +1,7 @@
-import type { MockedObject } from "vitest";
+import type { Mock, MockedObject } from "vitest";
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, of, throwError } from 'rxjs';
+import { Capacitor } from '@capacitor/core';
 import { StorageService, SurveyAnswers } from './storage.service';
 import { ApiService } from './api.service';
 import { DatabaseService } from './database.service';
@@ -55,6 +56,7 @@ describe('StorageService', () => {
 
     afterEach(() => {
         localStorage.clear();
+        vi.restoreAllMocks();
     });
 
     it('separa la encuesta entre usuarios', async () => {
@@ -315,5 +317,36 @@ describe('StorageService', () => {
         await service.logout();
 
         expect(await service.loadLogin()).toBeNull();
+    });
+
+    it('tolera localStorage no disponible', async () => {
+        vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+            throw new Error('bloqueado');
+        });
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+            throw new Error('bloqueado');
+        });
+
+        expect(await service.loadSurvey()).toBeNull();
+        await service.saveSettings({ modoOscuro: false, tamanoTexto: 'medio' });
+    });
+
+    it('usa la base de datos nativa en la APK', async () => {
+        vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+        const database = TestBed.inject(DatabaseService) as unknown as {
+            initDB: Mock; getItem: Mock; setItem: Mock; removeItem: Mock;
+        };
+        const settings = { modoOscuro: true, tamanoTexto: 'medio' as const };
+        database.initDB = vi.fn().mockResolvedValue(undefined);
+        database.getItem = vi.fn().mockResolvedValue(JSON.stringify(settings));
+        database.setItem = vi.fn().mockResolvedValue(undefined);
+        database.removeItem = vi.fn().mockResolvedValue(undefined);
+
+        await service.saveSettings(settings);
+
+        expect(await service.loadSettings()).toEqual(settings);
+        expect(database.initDB).toHaveBeenCalled();
+        expect(database.setItem).toHaveBeenCalled();
+        expect(database.getItem).toHaveBeenCalled();
     });
 });

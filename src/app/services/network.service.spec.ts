@@ -118,4 +118,16 @@ describe('NetworkService', () => {
 
         expect(fetchMock).toHaveBeenCalled();
     });
+
+    it('vuelve a comprobar al enfocar la ventana y al hacerse visible', async () => {
+        fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+        const service = createService();
+        await service.probeNow();
+        const calls = fetchMock.mock.calls.length;
+
+        window.dispatchEvent(new Event('focus'));
+        document.dispatchEvent(new Event('visibilitychange'));
+
+        await vi.waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(calls));
+    });
 });
