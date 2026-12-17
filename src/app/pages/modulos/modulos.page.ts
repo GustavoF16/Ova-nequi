@@ -48,6 +48,14 @@ export class ModulosPage implements OnInit, AfterViewInit, OnDestroy {
         }
       );
 
+  }
+
+  /**
+   * Se ejecuta cada vez que la página vuelve a estar activa (también al
+   * regresar de un submódulo). Ionic cachea las páginas, así que ngOnInit
+   * solo corre la primera vez y el progreso se quedaría congelado.
+   */
+  ionViewWillEnter(): void {
     void this.updateModulesProgress().catch(error =>
       console.error('No se pudo actualizar el progreso de módulos', error)
     );
