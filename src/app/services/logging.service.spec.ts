@@ -220,4 +220,43 @@ describe('LoggingService', () => {
     expect(entry.source).toBe('router');
     expect(entry.details).toEqual({ url: '/home' });
   });
+
+  it('devuelve una lista vacía si el almacenamiento tiene datos corruptos', () => {
+    localStorage.setItem('ova-nequi-diagnostic-logs', 'no-es-json');
+
+    expect(service.getEntries()).toEqual([]);
+  });
+
+  it('trunca los mensajes y valores muy largos', () => {
+    service.info('test', 'x'.repeat(2000), { data: 'y'.repeat(2000) });
+
+    const entry = service.getEntries()[0];
+
+    expect(entry.message.length).toBe(1001);
+    expect(entry.message.endsWith('…')).toBe(true);
+    expect(String(entry.details?.['data']).endsWith('…')).toBe(true);
+  });
+
+  it('guarda los valores primitivos como detalle', () => {
+    service.info('test', 'mensaje', 42);
+
+    expect(service.getEntries()[0].details).toEqual({ value: '42' });
+  });
+
+  it('exporta como descarga en el navegador', async () => {
+    service.info('test', 'Hola');
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:log');
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+
+    const result = await service.export('txt');
+
+    expect(result.destination).toBe('descarga del navegador');
+    expect(result.fileName.endsWith('.txt')).toBe(true);
+    expect(click).toHaveBeenCalled();
+
+    createObjectURL.mockRestore();
+    revokeObjectURL.mockRestore();
+    click.mockRestore();
+  });
 });

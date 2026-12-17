@@ -154,4 +154,112 @@ describe('StorageService', () => {
         expect(await service.loadLogin()).toBeNull();
         expect(localStorage.getItem('login')).toBe('');
     });
+
+    it('guarda y lee los ajustes por usuario', async () => {
+        const settings = { modoOscuro: true, tamanoTexto: 'grande' as const };
+
+        await service.saveSettingsForUser('ana@example.com', settings);
+
+        expect(await service.loadSettingsForUser('ana@example.com')).toEqual(settings);
+        expect(await service.loadSettingsForUser('otro@example.com')).toBeNull();
+    });
+
+    it('conserva los ajustes globales cuando no hay usuario', async () => {
+        const settings = { modoOscuro: false, tamanoTexto: 'pequeno' as const };
+
+        await service.saveSettings(settings);
+
+        expect(await service.loadSettings()).toEqual(settings);
+        expect(await service.loadSettingsForUser('')).toEqual(settings);
+    });
+
+    it('calcula el progreso general a partir de los módulos', async () => {
+        await service.saveModuleProgress('ana@example.com', 'sendMoney', 1);
+        await service.saveModuleProgress('ana@example.com', 'receivePayments', 0.5);
+
+        expect(await service.loadModuleProgress('ana@example.com', 'sendMoney')).toBe(1);
+        const all = await service.loadAllModuleProgressForUser('ana@example.com');
+        expect(all['sendMoney']).toBe(1);
+        expect(all['receivePayments']).toBe(0.5);
+        expect(all['survey']).toBe(0);
+        expect(await service.loadOverallProgressForUser('ana@example.com')).toBeCloseTo(0.25, 5);
+    });
+
+    it('guarda el progreso general de la sesión activa', async () => {
+        await service.saveLogin({ email: 'ana@example.com' });
+
+        await service.saveProgress(0.4);
+
+        expect(await service.loadProgress()).toBeCloseTo(0.4, 5);
+        expect(await service.loadOverallProgressForCurrentUser()).toBeCloseTo(0.4, 5);
+    });
+
+    it('guarda y recupera el perfil del usuario', async () => {
+        await service.saveUserProfile({
+            email: 'ana@example.com',
+            nombre: 'Ana',
+            cedula: '1234567890'
+        });
+
+        const profile = await service.loadUserProfile('ana@example.com');
+
+        expect(profile?.nombre).toBe('Ana');
+        expect(profile?.cedula).toBe('1234567890');
+        expect(await service.loadUserProfile('otro@example.com')).toBeNull();
+    });
+
+    it('guarda y recupera la lección de enviar dinero', async () => {
+        const record = {
+            pregunta1: 'a',
+            pregunta2: 'b',
+            pregunta3: 'c',
+            score: 100,
+            completed: true,
+            savedAt: '2026-12-17T10:00:00.000Z'
+        };
+
+        await service.saveSendMoneyLesson(record);
+
+        expect(await service.loadSendMoneyLesson()).toEqual(record);
+    });
+
+    it('guarda y recupera los historiales de recibir pagos y pagar servicios', async () => {
+        await service.saveLogin({ email: 'ana@example.com' });
+
+        await service.saveReceivePaymentsAttempt({ selectedOption: 'verify-sender', isCorrect: true, savedAt: 'a' });
+        await service.savePayServicesAttempt({
+            crosswordAnswers: { factura: 'FACTURA' },
+            foundWords: ['SERVICIO'],
+            score: 100,
+            completed: true,
+            savedAt: 'b'
+        });
+
+        expect((await service.loadReceivePaymentsHistory())[0].selectedOption).toBe('verify-sender');
+        expect((await service.loadPayServicesHistory())[0].score).toBe(100);
+    });
+
+    it('guarda y recupera la simulación y el certificado', async () => {
+        await service.saveLogin({ email: 'ana@example.com' });
+
+        await service.saveSimulation({ numero: '3001234567', monto: 10 });
+        await service.saveCertificate({ nombre: 'Ana', fecha: '17/12/2026' });
+
+        expect(await service.loadSimulation()).toEqual({ numero: '3001234567', monto: 10 });
+        expect(await service.loadCertificate()).toEqual({ nombre: 'Ana', fecha: '17/12/2026' });
+    });
+
+    it('deriva y verifica la contraseña con PBKDF2', async () => {
+        const { salt, hash } = await service.hashPassword('Password1');
+
+        expect(await service.verifyPassword('Password1', salt, hash)).toBe(true);
+        expect(await service.verifyPassword('otra', salt, hash)).toBe(false);
+        expect(await service.verifyPassword('Password1', undefined, hash)).toBe(false);
+    });
+
+    it('ignora una cola pendiente corrupta', async () => {
+        localStorage.setItem('pendingSyncQueue', 'no-es-json');
+
+        expect(await service.loadPendingSyncQueue()).toEqual([]);
+    });
 });

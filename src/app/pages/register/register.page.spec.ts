@@ -1,6 +1,6 @@
 import type { MockedObject } from "vitest";
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RegisterPage } from './register.page';
 import { LoggingService } from '../../services/logging.service';
 import { StorageService } from '../../services/storage.service';
@@ -8,6 +8,7 @@ import { StorageService } from '../../services/storage.service';
 describe('RegisterPage', () => {
     let component: RegisterPage;
     let fixture: ComponentFixture<RegisterPage>;
+    let router: Router;
     let storageService: MockedObject<Pick<StorageService,
         'loadUserProfile' | 'hashPassword' | 'saveUserProfile' | 'saveSettingsForUser'>>;
     let loggingService: MockedObject<Pick<LoggingService, 'error' | 'trace'>>;
@@ -39,7 +40,18 @@ describe('RegisterPage', () => {
 
         fixture = TestBed.createComponent(RegisterPage);
         component = fixture.componentInstance;
+        router = TestBed.inject(Router);
+        vi.spyOn(router, 'navigate').mockResolvedValue(true);
     });
+
+    function fillValidFields(): void {
+        component.nombre = 'Ana';
+        component.apellido = 'Pérez';
+        component.cedula = '123456';
+        component.email = 'ana@example.com';
+        component.password = 'Password1';
+        component.confirmPassword = 'Password1';
+    }
 
     it('creates an account without logging the email to the console', async () => {
         const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -74,5 +86,59 @@ describe('RegisterPage', () => {
 
         expect(component.mensaje).toBe('❌ No se pudo crear la cuenta. Inténtalo de nuevo.');
         expect(loggingService.error).toHaveBeenCalledWith('register', 'No se pudo crear la cuenta');
+    });
+
+    it('rejects an invalid email', async () => {
+        fillValidFields();
+        component.email = 'no-es-correo';
+
+        await component.register();
+
+        expect(component.mensaje).toContain('correo electrónico válido');
+        expect(storageService.loadUserProfile).not.toHaveBeenCalled();
+    });
+
+    it('rejects a cedula outside the allowed length', async () => {
+        fillValidFields();
+        component.cedula = '123';
+
+        await component.register();
+
+        expect(component.mensaje).toContain('cédula debe tener entre 6 y 10 dígitos');
+    });
+
+    it('rejects a weak password', async () => {
+        fillValidFields();
+        component.password = 'corta';
+        component.confirmPassword = 'corta';
+
+        await component.register();
+
+        expect(component.mensaje).toContain('mínimo 8 caracteres');
+    });
+
+    it('rejects mismatched passwords', async () => {
+        fillValidFields();
+        component.confirmPassword = 'OtraPassword1';
+
+        await component.register();
+
+        expect(component.mensaje).toContain('Las contraseñas no coinciden');
+    });
+
+    it('rejects an email that is already registered', async () => {
+        fillValidFields();
+        storageService.loadUserProfile.mockResolvedValue({ email: 'ana@example.com' });
+
+        await component.register();
+
+        expect(component.mensaje).toContain('ya existe');
+        expect(storageService.saveUserProfile).not.toHaveBeenCalled();
+    });
+
+    it('navigates to login from the link', () => {
+        component.goToLogin();
+
+        expect(router.navigate).toHaveBeenCalledWith(['/login']);
     });
 });

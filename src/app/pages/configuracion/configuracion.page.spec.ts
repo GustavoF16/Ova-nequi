@@ -1,18 +1,128 @@
-import { TestBed } from '@angular/core/testing';
-import { provideHttpClient, withXhr } from '@angular/common/http';
+import type { MockedObject } from "vitest";
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ConfiguracionPage } from './configuracion.page';
+import { StorageService } from '../../services/storage.service';
+import { LoggingService } from '../../services/logging.service';
 
 describe('ConfiguracionPage', () => {
-  it('creates the configuration page', () => {
-    TestBed.configureTestingModule({
+  let component: ConfiguracionPage;
+  let fixture: ComponentFixture<ConfiguracionPage>;
+  let storageService: MockedObject<Pick<StorageService,
+    'loadLogin' | 'loadSettingsForUser' | 'loadSettings' | 'saveSettingsForUser' | 'saveSettings'>>;
+  let loggingService: MockedObject<Pick<LoggingService, 'export' | 'error' | 'clear'>>;
+
+  beforeEach(async () => {
+    storageService = {
+      loadLogin: vi.fn().mockName("StorageService.loadLogin"),
+      loadSettingsForUser: vi.fn().mockName("StorageService.loadSettingsForUser"),
+      loadSettings: vi.fn().mockName("StorageService.loadSettings"),
+      saveSettingsForUser: vi.fn().mockName("StorageService.saveSettingsForUser"),
+      saveSettings: vi.fn().mockName("StorageService.saveSettings")
+    };
+    storageService.loadLogin.mockResolvedValue(null);
+    storageService.loadSettingsForUser.mockResolvedValue(null);
+    storageService.loadSettings.mockResolvedValue(null);
+    storageService.saveSettingsForUser.mockResolvedValue();
+    storageService.saveSettings.mockResolvedValue();
+
+    loggingService = {
+      export: vi.fn().mockName("LoggingService.export"),
+      error: vi.fn().mockName("LoggingService.error"),
+      clear: vi.fn().mockName("LoggingService.clear")
+    };
+    loggingService.export.mockResolvedValue({ fileName: 'log.txt', destination: 'descarga del navegador' });
+
+    await TestBed.configureTestingModule({
       imports: [ConfiguracionPage],
-      providers: [provideHttpClient(withXhr()), provideRouter([])]
-    });
+      providers: [
+        provideRouter([]),
+        { provide: StorageService, useValue: storageService },
+        { provide: LoggingService, useValue: loggingService }
+      ]
+    }).compileComponents();
 
-    const fixture = TestBed.createComponent(ConfiguracionPage);
+    fixture = TestBed.createComponent(ConfiguracionPage);
+    component = fixture.componentInstance;
     fixture.detectChanges();
+  });
 
-    expect(fixture.componentInstance).toBeTruthy();
+  afterEach(() => {
+    document.body.classList.remove('dark', 'text-small', 'text-medium', 'text-large');
+  });
+
+  it('creates the configuration page', () => {
+    expect(component).toBeTruthy();
+  });
+
+  it('carga la configuración guardada del usuario', async () => {
+    storageService.loadLogin.mockResolvedValue({ email: 'ana@example.com' });
+    storageService.loadSettingsForUser.mockResolvedValue({ modoOscuro: true, tamanoTexto: 'grande' });
+
+    await component.cargarConfiguracion();
+
+    expect(component.modoOscuro).toBe(true);
+    expect(component.tamanoTexto).toBe('grande');
+    expect(document.body.classList.contains('dark')).toBe(true);
+    expect(document.body.classList.contains('text-grande')).toBe(true);
+  });
+
+  it('usa la configuración global cuando el usuario no tiene una', async () => {
+    storageService.loadSettings.mockResolvedValue({ modoOscuro: false, tamanoTexto: 'pequeno' });
+
+    await component.cargarConfiguracion();
+
+    expect(component.tamanoTexto).toBe('pequeno');
+    expect(document.body.classList.contains('text-pequeno')).toBe(true);
+  });
+
+  it('guarda el modo oscuro del usuario y lo aplica', async () => {
+    storageService.loadLogin.mockResolvedValue({ email: 'ana@example.com' });
+    component.modoOscuro = true;
+
+    await component.cambiarModo();
+
+    expect(storageService.saveSettingsForUser).toHaveBeenCalledWith('ana@example.com', {
+      modoOscuro: true,
+      tamanoTexto: 'medio'
+    });
+    expect(document.body.classList.contains('dark')).toBe(true);
+    expect(component.mensaje).toContain('Modo oscuro activado');
+  });
+
+  it('guarda el tamaño de texto global sin sesión', async () => {
+    component.tamanoTexto = 'grande';
+
+    await component.cambiarTexto();
+
+    expect(storageService.saveSettings).toHaveBeenCalledWith({
+      modoOscuro: false,
+      tamanoTexto: 'grande'
+    });
+    expect(component.mensaje).toContain('Tamaño de texto cambiado');
+  });
+
+  it('exporta los registros en el formato pedido', async () => {
+    await component.exportarLogs('csv');
+
+    expect(loggingService.export).toHaveBeenCalledWith('csv');
+    expect(component.mensaje).toContain('CSV');
+    expect(component.mensaje).toContain('descarga del navegador');
+  });
+
+  it('informa cuando la exportación falla', async () => {
+    loggingService.export.mockRejectedValue(new Error('sin espacio'));
+
+    await component.exportarLogs('json');
+
+    expect(component.mensaje).toContain('No se pudieron exportar');
+    expect(loggingService.error).toHaveBeenCalled();
+  });
+
+  it('limpia los registros de diagnóstico', () => {
+    component.limpiarLogs();
+
+    expect(loggingService.clear).toHaveBeenCalledTimes(1);
+    expect(component.mensaje).toContain('eliminados');
   });
 });

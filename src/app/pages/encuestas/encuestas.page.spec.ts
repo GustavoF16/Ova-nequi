@@ -1,17 +1,37 @@
+import type { MockedObject } from "vitest";
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
 import { EncuestasPage } from './encuestas.page';
+import { StorageService } from '../../services/storage.service';
+import { NetworkService } from '../../services/network.service';
 
 describe('EncuestasPage', () => {
   let component: EncuestasPage;
   let fixture: ComponentFixture<EncuestasPage>;
+  let storageService: MockedObject<Pick<StorageService,
+    'loadSurvey' | 'saveSurvey' | 'saveModuleProgressForCurrentUser'>>;
+  let online: BehaviorSubject<boolean>;
 
-  beforeEach(() => {
-    TestBed.configureTestingModule({
+  beforeEach(async () => {
+    online = new BehaviorSubject(true);
+    storageService = {
+      loadSurvey: vi.fn().mockName("StorageService.loadSurvey"),
+      saveSurvey: vi.fn().mockName("StorageService.saveSurvey"),
+      saveModuleProgressForCurrentUser: vi.fn().mockName("StorageService.saveModuleProgressForCurrentUser")
+    };
+    storageService.loadSurvey.mockResolvedValue(null);
+    storageService.saveSurvey.mockResolvedValue();
+    storageService.saveModuleProgressForCurrentUser.mockResolvedValue();
+
+    await TestBed.configureTestingModule({
       imports: [EncuestasPage],
-      providers: [provideHttpClient(withXhr()), provideRouter([])]
-    });
+      providers: [
+        provideRouter([]),
+        { provide: StorageService, useValue: storageService },
+        { provide: NetworkService, useValue: { online$: online.asObservable() } }
+      ]
+    }).compileComponents();
 
     fixture = TestBed.createComponent(EncuestasPage);
     component = fixture.componentInstance;
@@ -20,5 +40,42 @@ describe('EncuestasPage', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('carga las respuestas guardadas al iniciar', async () => {
+    storageService.loadSurvey.mockResolvedValue({ respuesta1: 'si', respuesta2: 'no' });
+
+    await component.cargarEncuesta();
+
+    expect(component.respuesta1).toBe('si');
+    expect(component.respuesta2).toBe('no');
+  });
+
+  it('pide responder todas las preguntas', async () => {
+    await component.enviarEncuesta();
+
+    expect(component.mensaje).toContain('Debes responder todas las preguntas');
+    expect(storageService.saveSurvey).not.toHaveBeenCalled();
+  });
+
+  it('envía la encuesta y guarda el progreso estando en línea', async () => {
+    component.respuesta1 = 'si';
+    component.respuesta2 = 'no';
+
+    await component.enviarEncuesta();
+
+    expect(storageService.saveSurvey).toHaveBeenCalledWith({ respuesta1: 'si', respuesta2: 'no' });
+    expect(storageService.saveModuleProgressForCurrentUser).toHaveBeenCalledWith('survey', 1);
+    expect(component.mensaje).toContain('enviada correctamente');
+  });
+
+  it('avisa que la encuesta se enviará al recuperar la conexión', async () => {
+    online.next(false);
+    component.respuesta1 = 'si';
+    component.respuesta2 = 'si';
+
+    await component.enviarEncuesta();
+
+    expect(component.mensaje).toContain('guardada localmente');
   });
 });
