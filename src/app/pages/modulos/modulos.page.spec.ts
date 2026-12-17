@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { ModulosPage } from './modulos.page';
+import { StorageService } from '../../services/storage.service';
 
 describe('ModulosPage', () => {
   let component: ModulosPage;
@@ -20,6 +21,22 @@ describe('ModulosPage', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('recalcula el progreso de módulos cada vez que la página vuelve a estar activa', async () => {
+    const storageService = TestBed.inject(StorageService);
+    vi.spyOn(storageService, 'loadModuleProgressForCurrentUser')
+      .mockImplementation(async (moduleId: string) => {
+        if (moduleId === 'sendMoney') return 1;
+        if (moduleId === 'receivePayments') return 0.5;
+        return 0;
+      });
+    const save = vi.spyOn(storageService, 'saveModuleProgressForCurrentUser')
+      .mockResolvedValue(undefined);
+
+    component.ionViewWillEnter();
+
+    await vi.waitFor(() => expect(save).toHaveBeenCalledWith('modulos', 0.5));
   });
 
   it('rechaza archivos que no son VTT', () => {
