@@ -131,7 +131,14 @@ export class StorageService {
       return;
     }
 
-    if (this.pendingSyncSubject.value === 0) {
+    const queue = await this.loadPendingSyncQueue();
+    const currentUserEmail = await this.getCurrentUserEmail();
+    const pendingForCurrentUser = currentUserEmail
+      ? queue.filter(item => item.userEmail === currentUserEmail).length
+      : 0;
+
+    if (pendingForCurrentUser === 0) {
+      // Lo que quede en la cola pertenece a otras sesiones: no se toca.
       return;
     }
 
@@ -141,7 +148,7 @@ export class StorageService {
     } else {
       this.loggingService.trace('sync', 'La cola pendiente sigue sin sincronizarse', {
         motivo: reason,
-        pendientes: this.pendingSyncSubject.value
+        pendientes: pendingForCurrentUser
       });
     }
   }
@@ -724,7 +731,7 @@ export class StorageService {
         this.loggingService.warn('sync', 'Elemento sigue pendiente', {
           tipo: item.type,
           usuario: item.userEmail,
-          error: error instanceof Error ? error.message : String(error)
+          error: this.describeSyncError(error)
         });
       }
     }
@@ -771,6 +778,25 @@ export class StorageService {
     }
 
     return email;
+  }
+
+  /** Extrae un mensaje legible de un error HTTP o de red para el log. */
+  private describeSyncError(error: unknown): string {
+    if (error instanceof Error) {
+      return error.message;
+    }
+
+    if (typeof error === 'object' && error !== null) {
+      const candidate = error as { message?: unknown; status?: unknown; statusText?: unknown };
+      if (typeof candidate.message === 'string' && candidate.message) {
+        return candidate.message;
+      }
+      if (candidate.status !== undefined) {
+        return `status ${String(candidate.status)} ${String(candidate.statusText ?? '')}`.trim();
+      }
+    }
+
+    return String(error);
   }
 
   private async updatePendingSyncCount() {
