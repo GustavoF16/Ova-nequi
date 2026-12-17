@@ -21,6 +21,7 @@ export class NetworkService {
 
   private readonly probeUrl = this.buildProbeUrl();
   private probeInFlight: Promise<boolean> | null = null;
+  private lastProbeError: string | undefined;
 
   constructor() {
     if (typeof window !== 'undefined' && window.addEventListener) {
@@ -66,11 +67,16 @@ export class NetworkService {
 
     return this.probeInFlight
       .then(reachable => {
-        this.loggingService.trace('network', 'Prueba de conectividad', {
+        const details: Record<string, unknown> = {
           motivo: reason,
           alcanzable: reachable,
-          ms: Date.now() - startedAt
-        });
+          ms: Date.now() - startedAt,
+          navegadorEnLinea: this.checkConnection()
+        };
+        if (!reachable && this.lastProbeError) {
+          details['error'] = this.lastProbeError;
+        }
+        this.loggingService.trace('network', 'Prueba de conectividad', details);
         this.updateConnection(reachable, reason);
         return reachable;
       })
@@ -102,6 +108,11 @@ export class NetworkService {
    * timeout significan que no la hay.
    */
   private async probeConnectivity(): Promise<boolean> {
+    if (!this.checkConnection()) {
+      this.lastProbeError = 'navigator.onLine = false';
+      return false;
+    }
+
     if (typeof fetch !== 'function') {
       return this.checkConnection();
     }
@@ -116,8 +127,12 @@ export class NetworkService {
         cache: 'no-store',
         signal: controller.signal
       });
+      this.lastProbeError = undefined;
       return true;
-    } catch {
+    } catch (error) {
+      this.lastProbeError = error instanceof Error
+        ? `${error.name}: ${error.message}`
+        : String(error);
       return false;
     } finally {
       clearTimeout(timeoutId);

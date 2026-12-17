@@ -33,7 +33,7 @@ export interface AppLogEntry {
 }
 
 const LOG_STORAGE_KEY = 'ova-nequi-diagnostic-logs';
-export const MAX_LOG_ENTRIES = 3000;
+export const MAX_LOG_ENTRIES = 10000;
 const REDACTED_KEYS = /password|token|secret|apikey|authorization|salt/i;
 
 // Console hooks are process-wide, not per instance, so several LoggingService
@@ -46,6 +46,7 @@ export class LoggingService {
   private readonly sessionId = this.getOrCreateSessionId();
   private listenersRegistered = false;
   private fallbackIdCounter = 0;
+  private maxEntries = MAX_LOG_ENTRIES;
 
   constructor() {
     this.registerGlobalListeners();
@@ -232,11 +233,16 @@ export class LoggingService {
       route: typeof location !== 'undefined' ? location.pathname : undefined
     };
 
-    try {
-      const entries = [...this.getEntries(), entry].slice(-MAX_LOG_ENTRIES);
-      localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(entries));
-    } catch {
-      // Logging must never interrupt the application.
+    let entries = [...this.getEntries(), entry].slice(-this.maxEntries);
+    for (let attempt = 0; attempt < 3 && entries.length > 0; attempt += 1) {
+      try {
+        localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(entries));
+        break;
+      } catch {
+        // Cuota llena: se conserva la mitad más reciente y se reintenta, así
+        // el log nunca deja de funcionar por quedarse sin espacio.
+        entries = entries.slice(Math.ceil(entries.length / 2));
+      }
     }
 
     if (!echo) {

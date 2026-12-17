@@ -1,4 +1,4 @@
-import { LoggingService, MAX_LOG_ENTRIES } from './logging.service';
+import { LoggingService } from './logging.service';
 
 describe('LoggingService', () => {
   let service: LoggingService;
@@ -32,16 +32,43 @@ describe('LoggingService', () => {
   });
 
   it('keeps only the most recent entries', () => {
-    const total = MAX_LOG_ENTRIES + 5;
+    const cap = 20;
+    (service as unknown as { maxEntries: number }).maxEntries = cap;
+    const total = cap + 5;
     for (let index = 0; index < total; index += 1) {
       service.info('test', `Entry ${index}`);
     }
 
     const entries = service.getEntries();
 
-    expect(entries.length).toBe(MAX_LOG_ENTRIES);
+    expect(entries.length).toBe(cap);
     expect(entries[0].message).toBe('Entry 5');
-    expect(entries[MAX_LOG_ENTRIES - 1].message).toBe(`Entry ${total - 1}`);
+    expect(entries[cap - 1].message).toBe(`Entry ${total - 1}`);
+  });
+
+  it('conserva la mitad más reciente si localStorage está lleno', () => {
+    for (let index = 0; index < 4; index += 1) {
+      service.info('test', `Entry ${index}`);
+    }
+
+    const setItem = Storage.prototype.setItem;
+    let calls = 0;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (calls === 0) {
+        calls += 1;
+        throw new DOMException('Quota exceeded', 'QuotaExceededError');
+      }
+      return setItem.call(this, key, value);
+    });
+
+    service.info('test', 'Entry 4');
+    vi.restoreAllMocks();
+
+    const entries = service.getEntries();
+
+    expect(entries[entries.length - 1].message).toBe('Entry 4');
+    expect(entries.length).toBeGreaterThan(0);
+    expect(entries.length).toBeLessThan(5);
   });
 
   it('clears stored entries', () => {
