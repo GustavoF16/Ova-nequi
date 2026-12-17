@@ -141,6 +141,12 @@ describe('CertificadosPage', () => {
         }
     });
 
+    it('blocks the PDF download until all required activities are complete', async () => {
+        await component.descargarPDF();
+
+        expect(component.mensaje).toContain('antes de descargar');
+    });
+
     it('reports an Android document save failure', async () => {
         storageService.loadAllModuleProgressForCurrentUser.mockResolvedValue({
             sendMoney: 1, receivePayments: 1, payServices: 1, simulation: 1, survey: 1
@@ -159,4 +165,5 @@ describe('CertificadosPage', () => {
             platform.mockRestore();
         }
     });
+
 });

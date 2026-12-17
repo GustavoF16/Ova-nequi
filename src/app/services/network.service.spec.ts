@@ -108,4 +108,26 @@ describe('NetworkService', () => {
         expect(await probe).toBe(false);
         expect(service.isOnline).toBe(false);
     });
+
+    it('arranca el sondeo y el estado nativo con init()', async () => {
+        fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
+        const service = createService();
+
+        service.init();
+        await service.probeNow();
+
+        expect(fetchMock).toHaveBeenCalled();
+    });
+
+    it('vuelve a comprobar al enfocar la ventana y al hacerse visible', async () => {
+        fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+        const service = createService();
+        await service.probeNow();
+        const calls = fetchMock.mock.calls.length;
+
+        window.dispatchEvent(new Event('focus'));
+        document.dispatchEvent(new Event('visibilitychange'));
+
+        await vi.waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(calls));
+    });
 });

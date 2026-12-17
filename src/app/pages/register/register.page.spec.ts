@@ -141,4 +141,37 @@ describe('RegisterPage', () => {
 
         expect(router.navigate).toHaveBeenCalledWith(['/login']);
     });
+
+    it('requires name, last name and cedula', async () => {
+        fillValidFields();
+        component.nombre = ' ';
+
+        await component.register();
+
+        expect(component.mensaje).toContain('nombre, apellido y cédula');
+    });
+
+    it('requires email and password', async () => {
+        fillValidFields();
+        component.email = '';
+
+        await component.register();
+
+        expect(component.mensaje).toContain('Ingresa correo y contraseña');
+    });
+
+    it('redirects to login after creating the account', async () => {
+        vi.useFakeTimers();
+
+        try {
+            fillValidFields();
+
+            await component.register();
+            vi.advanceTimersByTime(1500);
+
+            expect(router.navigate).toHaveBeenCalledWith(['/login']);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
 });

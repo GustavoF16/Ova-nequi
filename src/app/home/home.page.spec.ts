@@ -67,6 +67,19 @@ describe('HomePage', () => {
     await vi.waitFor(() => expect(component.bienvenida).toBe('Bienvenido a OVA NEQUI'));
   });
 
+  it('aplica los tamaños de texto pequeño y mediano', async () => {
+    storageService.loadLogin.mockResolvedValue({ email: 'ana@example.com' });
+    storageService.loadSettingsForUser.mockResolvedValue({ modoOscuro: false, tamanoTexto: 'pequeno' });
+
+    createPage();
+    await vi.waitFor(() => expect(document.body.style.fontSize).toBe('14px'));
+
+    storageService.loadSettingsForUser.mockResolvedValue({ modoOscuro: false, tamanoTexto: 'medio' });
+    await component.cargarBienvenida();
+
+    expect(document.body.style.fontSize).toBe('16px');
+  });
+
   it('cierra la sesión y navega al login', async () => {
     createPage();
 

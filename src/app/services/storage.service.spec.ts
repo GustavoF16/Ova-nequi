@@ -1,6 +1,7 @@
-import type { MockedObject } from "vitest";
+import type { Mock, MockedObject } from "vitest";
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, of, throwError } from 'rxjs';
+import { Capacitor } from '@capacitor/core';
 import { StorageService, SurveyAnswers } from './storage.service';
 import { ApiService } from './api.service';
 import { DatabaseService } from './database.service';
@@ -55,6 +56,7 @@ describe('StorageService', () => {
 
     afterEach(() => {
         localStorage.clear();
+        vi.restoreAllMocks();
     });
 
     it('separa la encuesta entre usuarios', async () => {
@@ -261,5 +263,90 @@ describe('StorageService', () => {
         localStorage.setItem('pendingSyncQueue', 'no-es-json');
 
         expect(await service.loadPendingSyncQueue()).toEqual([]);
+    });
+
+    it('guarda el progreso global cuando no hay sesión', async () => {
+        await service.saveProgress(0.3);
+
+        expect(await service.loadProgress()).toBeCloseTo(0.3, 5);
+        expect(await service.loadOverallProgressForCurrentUser()).toBeCloseTo(0.3, 5);
+        expect(localStorage.getItem('progress')).toBe('0.3');
+    });
+
+    it('lee y guarda el progreso del usuario de la sesión', async () => {
+        await service.saveLogin({ email: 'ana@example.com' });
+
+        await service.saveModuleProgressForCurrentUser('sendMoney', 1);
+
+        expect(await service.loadModuleProgressForCurrentUser('sendMoney')).toBe(1);
+        const all = await service.loadAllModuleProgressForCurrentUser();
+        expect(all['sendMoney']).toBe(1);
+    });
+
+    it('envía todos los tipos pendientes al recuperar la red', async () => {
+        network.setOnline(false);
+        await service.saveLogin({ email: 'ana@example.com' });
+        await service.saveSurvey(survey);
+        await service.saveSimulation({ numero: '3001234567', monto: 10 });
+        await service.saveCertificate({ nombre: 'Ana', fecha: '17/12/2026' });
+        expect((await service.loadPendingSyncQueue()).length).toBe(3);
+
+        network.setOnline(true);
+
+        await vi.waitFor(async () => {
+            expect(await service.loadPendingSyncQueue()).toEqual([]);
+        });
+        expect(api.saveSurvey).toHaveBeenCalled();
+        expect(api.saveSimulation).toHaveBeenCalled();
+        expect(api.saveCertificate).toHaveBeenCalled();
+    });
+
+    it('no envía la cola sin sesión activa', async () => {
+        network.setOnline(false);
+        await service.saveLogin({ email: 'ana@example.com' });
+        await service.saveSurvey(survey);
+        await service.logout();
+        network.setOnline(true);
+
+        expect(await service.flushPendingSyncQueue()).toBe(0);
+    });
+
+    it('cierra la sesión activa', async () => {
+        await service.saveLogin({ email: 'ana@example.com' });
+
+        await service.logout();
+
+        expect(await service.loadLogin()).toBeNull();
+    });
+
+    it('tolera localStorage no disponible', async () => {
+        vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+            throw new Error('bloqueado');
+        });
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+            throw new Error('bloqueado');
+        });
+
+        expect(await service.loadSurvey()).toBeNull();
+        await service.saveSettings({ modoOscuro: false, tamanoTexto: 'medio' });
+    });
+
+    it('usa la base de datos nativa en la APK', async () => {
+        vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+        const database = TestBed.inject(DatabaseService) as unknown as {
+            initDB: Mock; getItem: Mock; setItem: Mock; removeItem: Mock;
+        };
+        const settings = { modoOscuro: true, tamanoTexto: 'medio' as const };
+        database.initDB = vi.fn().mockResolvedValue(undefined);
+        database.getItem = vi.fn().mockResolvedValue(JSON.stringify(settings));
+        database.setItem = vi.fn().mockResolvedValue(undefined);
+        database.removeItem = vi.fn().mockResolvedValue(undefined);
+
+        await service.saveSettings(settings);
+
+        expect(await service.loadSettings()).toEqual(settings);
+        expect(database.initDB).toHaveBeenCalled();
+        expect(database.setItem).toHaveBeenCalled();
+        expect(database.getItem).toHaveBeenCalled();
     });
 });
