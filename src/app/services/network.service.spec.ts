@@ -33,6 +33,18 @@ describe('NetworkService', () => {
         );
     });
 
+    it('usa una URL distinta en cada prueba para no aceptar respuestas en caché', async () => {
+        fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+
+        const service = createService();
+        await service.probeNow();
+        await service.probeNow();
+
+        const urls = fetchMock.mock.calls.map(call => String(call[0]));
+        expect(urls.length).toBeGreaterThanOrEqual(2);
+        expect(new Set(urls).size).toBe(urls.length);
+    });
+
     it('marca sin conexión cuando la petición falla aunque el navegador diga que hay red', async () => {
         fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
 

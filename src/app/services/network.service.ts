@@ -19,9 +19,10 @@ export class NetworkService {
   private readonly onlineSubject = new BehaviorSubject<boolean>(this.checkConnection());
   public readonly online$ = this.onlineSubject.asObservable();
 
-  private readonly probeUrl = this.buildProbeUrl();
+  private readonly probeOrigin = this.buildProbeOrigin();
   private probeInFlight: Promise<boolean> | null = null;
   private lastProbeError: string | undefined;
+  private lastProbeResponse: { type: string; status: number } | undefined;
 
   constructor() {
     if (typeof window !== 'undefined' && window.addEventListener) {
@@ -63,9 +64,7 @@ export class NetworkService {
     }
 
     const startedAt = Date.now();
-    this.probeInFlight = this.probeConnectivity();
-
-    return this.probeInFlight
+    const chain = this.probeConnectivity()
       .then(reachable => {
         const details: Record<string, unknown> = {
           motivo: reason,
@@ -73,7 +72,12 @@ export class NetworkService {
           ms: Date.now() - startedAt,
           navegadorEnLinea: this.checkConnection()
         };
-        if (!reachable && this.lastProbeError) {
+        if (reachable) {
+          if (this.lastProbeResponse) {
+            details['respuestaTipo'] = this.lastProbeResponse.type;
+            details['respuestaEstado'] = this.lastProbeResponse.status;
+          }
+        } else if (this.lastProbeError) {
           details['error'] = this.lastProbeError;
         }
         this.loggingService.trace('network', 'Prueba de conectividad', details);
@@ -83,6 +87,9 @@ export class NetworkService {
       .finally(() => {
         this.probeInFlight = null;
       });
+
+    this.probeInFlight = chain;
+    return chain;
   }
 
   private checkConnection(): boolean {
@@ -93,13 +100,25 @@ export class NetworkService {
     return navigator.onLine;
   }
 
-  private buildProbeUrl(): string {
+  private buildProbeOrigin(): string {
     try {
-      const origin = new URL(environment.apiUrl).origin;
-      return `${origin}/rest/v1/?probe=${Date.now()}`;
+      return new URL(environment.apiUrl).origin;
     } catch {
+      return '';
+    }
+  }
+
+  /**
+   * URL única en cada intento: así ninguna caché (navegador o Service Worker)
+   * puede responder por la red y hacer creer que hay conexión.
+   */
+  private buildProbeUrl(): string {
+    if (!this.probeOrigin) {
       return '/';
     }
+
+    const nonce = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    return `${this.probeOrigin}/rest/v1/?probe=${nonce}`;
   }
 
   /**
@@ -121,15 +140,17 @@ export class NetworkService {
     const timeoutId = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
 
     try {
-      await fetch(this.probeUrl, {
+      const response = await fetch(this.buildProbeUrl(), {
         method: 'HEAD',
         mode: 'no-cors',
         cache: 'no-store',
         signal: controller.signal
       });
       this.lastProbeError = undefined;
+      this.lastProbeResponse = { type: response.type, status: response.status };
       return true;
     } catch (error) {
+      this.lastProbeResponse = undefined;
       this.lastProbeError = error instanceof Error
         ? `${error.name}: ${error.message}`
         : String(error);
