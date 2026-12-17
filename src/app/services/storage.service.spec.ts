@@ -207,4 +207,59 @@ describe('StorageService', () => {
         expect(profile?.cedula).toBe('1234567890');
         expect(await service.loadUserProfile('otro@example.com')).toBeNull();
     });
+
+    it('guarda y recupera la lección de enviar dinero', async () => {
+        const record = {
+            pregunta1: 'a',
+            pregunta2: 'b',
+            pregunta3: 'c',
+            score: 100,
+            completed: true,
+            savedAt: '2026-12-17T10:00:00.000Z'
+        };
+
+        await service.saveSendMoneyLesson(record);
+
+        expect(await service.loadSendMoneyLesson()).toEqual(record);
+    });
+
+    it('guarda y recupera los historiales de recibir pagos y pagar servicios', async () => {
+        await service.saveLogin({ email: 'ana@example.com' });
+
+        await service.saveReceivePaymentsAttempt({ selectedOption: 'verify-sender', isCorrect: true, savedAt: 'a' });
+        await service.savePayServicesAttempt({
+            crosswordAnswers: { factura: 'FACTURA' },
+            foundWords: ['SERVICIO'],
+            score: 100,
+            completed: true,
+            savedAt: 'b'
+        });
+
+        expect((await service.loadReceivePaymentsHistory())[0].selectedOption).toBe('verify-sender');
+        expect((await service.loadPayServicesHistory())[0].score).toBe(100);
+    });
+
+    it('guarda y recupera la simulación y el certificado', async () => {
+        await service.saveLogin({ email: 'ana@example.com' });
+
+        await service.saveSimulation({ numero: '3001234567', monto: 10 });
+        await service.saveCertificate({ nombre: 'Ana', fecha: '17/12/2026' });
+
+        expect(await service.loadSimulation()).toEqual({ numero: '3001234567', monto: 10 });
+        expect(await service.loadCertificate()).toEqual({ nombre: 'Ana', fecha: '17/12/2026' });
+    });
+
+    it('deriva y verifica la contraseña con PBKDF2', async () => {
+        const { salt, hash } = await service.hashPassword('Password1');
+
+        expect(await service.verifyPassword('Password1', salt, hash)).toBe(true);
+        expect(await service.verifyPassword('otra', salt, hash)).toBe(false);
+        expect(await service.verifyPassword('Password1', undefined, hash)).toBe(false);
+    });
+
+    it('ignora una cola pendiente corrupta', async () => {
+        localStorage.setItem('pendingSyncQueue', 'no-es-json');
+
+        expect(await service.loadPendingSyncQueue()).toEqual([]);
+    });
 });
