@@ -53,8 +53,10 @@ export class CertificadosPage implements OnInit, OnDestroy {
       );
   }
 
-  ionViewWillEnter() {
-    this.cargarCertificado();
+  ionViewWillEnter(): void {
+    void this.cargarCertificado().catch(error =>
+      console.error('No se pudo cargar el certificado', error)
+    );
   }
 
   ngOnDestroy() {

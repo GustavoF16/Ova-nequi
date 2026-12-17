@@ -166,8 +166,8 @@ export class LoggingService {
           store.add(entry);
         }
         transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-        transaction.onabort = () => reject(transaction.error);
+        transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB transaction failed'));
+        transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB transaction aborted'));
       });
       await this.pruneArchive(db);
     } catch {
@@ -183,7 +183,7 @@ export class LoggingService {
       const transaction = db.transaction(LOG_ARCHIVE_STORE, 'readonly');
       const request = transaction.objectStore(LOG_ARCHIVE_STORE).count();
       request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
+      request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'));
     });
 
     const excess = count - this.maxEntries;
@@ -208,7 +208,7 @@ export class LoggingService {
         cursor.continue();
       };
       transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error);
+      transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB transaction failed'));
     });
   }
 
@@ -225,7 +225,7 @@ export class LoggingService {
         const transaction = db.transaction(LOG_ARCHIVE_STORE, 'readonly');
         const request = transaction.objectStore(LOG_ARCHIVE_STORE).getAll();
         request.onsuccess = () => resolve(request.result as AppLogEntry[]);
-        request.onerror = () => reject(request.error);
+        request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'));
       });
     } catch {
       return [];
@@ -245,7 +245,7 @@ export class LoggingService {
         const transaction = db.transaction(LOG_ARCHIVE_STORE, 'readwrite');
         transaction.objectStore(LOG_ARCHIVE_STORE).clear();
         transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
+        transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB transaction failed'));
       });
     } catch {
       // Best effort: si IndexedDB no está disponible no hay nada que borrar.

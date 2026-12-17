@@ -53,11 +53,11 @@ export class EnviarDineroPage implements OnInit, OnDestroy {
     { label: 'Repetir el envío varias veces de inmediato', value: 'repetir-envio' }
   ];
 
-  constructor() {
-    void this.cargarLeccionGuardada();
-  }
-
   ngOnInit() {
+    void this.cargarLeccionGuardada().catch(error =>
+      console.error('No se pudo cargar la lección guardada', error)
+    );
+
     this.networkSubscription = this.networkService.online$.subscribe(status => {
       this.isOnline = status;
       this.changeDetector.markForCheck();

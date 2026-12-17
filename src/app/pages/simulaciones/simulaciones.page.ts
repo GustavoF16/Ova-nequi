@@ -29,11 +29,11 @@ export class SimulacionesPage implements OnInit, OnDestroy {
   mensaje: string = '';
   enviando = false;
 
-  constructor() {
-    this.cargarSimulacion();
-  }
-
   ngOnInit() {
+    void this.cargarSimulacion().catch(error =>
+      console.error('No se pudo cargar la simulación guardada', error)
+    );
+
     this.networkSubscription = this.networkService.online$.subscribe(
       status => this.isOnline = status
     );

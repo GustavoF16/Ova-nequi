@@ -65,6 +65,8 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
+    this.networkService.init();
+
     this.networkSubscription = this.networkService.online$.subscribe(
       status => {
         if (this.initialStatusSet && status !== this.isOnline) {
@@ -162,6 +164,6 @@ export class AppComponent implements OnInit, OnDestroy {
     this.toastMessage = 'Sesión cerrada';
     this.showToast = true;
     this.changeDetector.markForCheck();
-    this.router.navigate(['/login'], { replaceUrl: true });
+    await this.router.navigate(['/login'], { replaceUrl: true });
   }
 }

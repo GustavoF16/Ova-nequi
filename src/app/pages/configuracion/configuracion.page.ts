@@ -1,4 +1,4 @@
-import { Component, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, inject, ChangeDetectorRef, OnInit } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -15,7 +15,7 @@ import { LoggingService, LogExportFormat } from '../../services/logging.service'
     RouterModule
   ]
 })
-export class ConfiguracionPage {
+export class ConfiguracionPage implements OnInit {
   private storageService = inject(StorageService);
   private loggingService = inject(LoggingService);
   private changeDetector = inject(ChangeDetectorRef);
@@ -26,8 +26,10 @@ export class ConfiguracionPage {
 
   mensaje: string = '';
 
-  constructor() {
-    this.cargarConfiguracion();
+  ngOnInit(): void {
+    void this.cargarConfiguracion().catch(error =>
+      console.error('No se pudo cargar la configuración', error)
+    );
   }
 
   async cargarConfiguracion() {

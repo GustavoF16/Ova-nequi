@@ -24,11 +24,11 @@ export class HomePage implements OnInit, OnDestroy {
 
   bienvenida: string = '';
 
-  constructor() {
-    this.cargarBienvenida();
-  }
-
   ngOnInit() {
+    void this.cargarBienvenida().catch(error =>
+      console.error('No se pudo cargar el mensaje de bienvenida', error)
+    );
+
     this.networkSubscription = this.networkService.online$.subscribe(
       status => {
         this.isOnline = status;
@@ -72,7 +72,7 @@ export class HomePage implements OnInit, OnDestroy {
 
     await this.storageService.logout();
 
-    this.router.navigate(['/login']);
+    await this.router.navigate(['/login']);
   }
 
   private aplicarConfiguracion(

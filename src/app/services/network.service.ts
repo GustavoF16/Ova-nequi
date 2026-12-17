@@ -21,6 +21,7 @@ export class NetworkService {
 
   private readonly probeOrigin = this.buildProbeOrigin();
   private probeInFlight: Promise<boolean> | null = null;
+  private probeSequence = 0;
   private lastProbeError: string | undefined;
   private lastProbeResponse: { type: string; status: number } | undefined;
 
@@ -45,7 +46,13 @@ export class NetworkService {
       }, PROBE_INTERVAL_MS);
       this.destroyRef.onDestroy(() => clearInterval(probeTimer));
     }
+  }
 
+  /**
+   * Arranca el sondeo y el estado nativo de red. Se llama desde la inicialización
+   * de la app para no ejecutar operaciones asíncronas dentro del constructor.
+   */
+  public init(): void {
     void this.initializeNativeNetwork();
     void this.probeNow('inicio');
   }
@@ -116,7 +123,7 @@ export class NetworkService {
       return '/';
     }
 
-    const nonce = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const nonce = `${Date.now()}-${this.probeSequence += 1}`;
     return `${this.probeOrigin}/rest/v1/?probe=${nonce}`;
   }
 
