@@ -130,4 +130,18 @@ describe('NetworkService', () => {
 
         await vi.waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(calls));
     });
+
+    it('repite la comprobación periódica cada 20 segundos', async () => {
+        vi.useFakeTimers();
+        try {
+            fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+            createService();
+
+            await vi.advanceTimersByTimeAsync(20_000);
+
+            expect(fetchMock).toHaveBeenCalled();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
 });

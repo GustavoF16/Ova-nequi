@@ -127,6 +127,16 @@ describe('LoginPage', () => {
         expect(component.email).toBe('ana@example.com');
     });
 
+    it('no rompe la app si falla la carga del login guardado', async () => {
+        storageService.loadLogin.mockRejectedValue(new Error('fallo'));
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+        component.ngOnInit();
+
+        await vi.waitFor(() => expect(error).toHaveBeenCalled());
+        error.mockRestore();
+    });
+
     it('migrates a legacy password to a hash after successful login', async () => {
         storageService.loadUserProfile.mockResolvedValue({
             email: 'ana@example.com',
