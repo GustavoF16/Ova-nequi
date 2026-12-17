@@ -108,4 +108,14 @@ describe('NetworkService', () => {
         expect(await probe).toBe(false);
         expect(service.isOnline).toBe(false);
     });
+
+    it('arranca el sondeo y el estado nativo con init()', async () => {
+        fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
+        const service = createService();
+
+        service.init();
+        await service.probeNow();
+
+        expect(fetchMock).toHaveBeenCalled();
+    });
 });

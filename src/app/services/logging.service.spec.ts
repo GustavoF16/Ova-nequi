@@ -259,4 +259,31 @@ describe('LoggingService', () => {
     revokeObjectURL.mockRestore();
     click.mockRestore();
   });
+
+  it('sanea errores y valores nulos como detalles', () => {
+    service.error('test', 'fallo', new Error('detalle'));
+    service.info('test', 'nulo', null);
+
+    const entries = service.getEntries();
+
+    expect(entries[0].details).toEqual(expect.objectContaining({ name: 'Error', message: 'detalle' }));
+    expect(entries[1].details).toEqual({ value: 'null' });
+  });
+
+  it('reutiliza el id de sesión entre instancias', () => {
+    const stored = localStorage.getItem('ova-nequi-diagnostic-session');
+
+    const second = new LoggingService();
+
+    expect(second).toBeTruthy();
+    expect(localStorage.getItem('ova-nequi-diagnostic-session')).toBe(stored);
+  });
+
+  it('captura un Error pasado directamente a console', () => {
+    console.error(new Error('error de terceros'));
+
+    const entry = service.getEntries().find(item => item.source === 'console');
+
+    expect(entry?.message).toBe('error de terceros');
+  });
 });

@@ -262,4 +262,58 @@ describe('StorageService', () => {
 
         expect(await service.loadPendingSyncQueue()).toEqual([]);
     });
+
+    it('guarda el progreso global cuando no hay sesión', async () => {
+        await service.saveProgress(0.3);
+
+        expect(await service.loadProgress()).toBeCloseTo(0.3, 5);
+        expect(await service.loadOverallProgressForCurrentUser()).toBeCloseTo(0.3, 5);
+        expect(localStorage.getItem('progress')).toBe('0.3');
+    });
+
+    it('lee y guarda el progreso del usuario de la sesión', async () => {
+        await service.saveLogin({ email: 'ana@example.com' });
+
+        await service.saveModuleProgressForCurrentUser('sendMoney', 1);
+
+        expect(await service.loadModuleProgressForCurrentUser('sendMoney')).toBe(1);
+        const all = await service.loadAllModuleProgressForCurrentUser();
+        expect(all['sendMoney']).toBe(1);
+    });
+
+    it('envía todos los tipos pendientes al recuperar la red', async () => {
+        network.setOnline(false);
+        await service.saveLogin({ email: 'ana@example.com' });
+        await service.saveSurvey(survey);
+        await service.saveSimulation({ numero: '3001234567', monto: 10 });
+        await service.saveCertificate({ nombre: 'Ana', fecha: '17/12/2026' });
+        expect((await service.loadPendingSyncQueue()).length).toBe(3);
+
+        network.setOnline(true);
+
+        await vi.waitFor(async () => {
+            expect(await service.loadPendingSyncQueue()).toEqual([]);
+        });
+        expect(api.saveSurvey).toHaveBeenCalled();
+        expect(api.saveSimulation).toHaveBeenCalled();
+        expect(api.saveCertificate).toHaveBeenCalled();
+    });
+
+    it('no envía la cola sin sesión activa', async () => {
+        network.setOnline(false);
+        await service.saveLogin({ email: 'ana@example.com' });
+        await service.saveSurvey(survey);
+        await service.logout();
+        network.setOnline(true);
+
+        expect(await service.flushPendingSyncQueue()).toBe(0);
+    });
+
+    it('cierra la sesión activa', async () => {
+        await service.saveLogin({ email: 'ana@example.com' });
+
+        await service.logout();
+
+        expect(await service.loadLogin()).toBeNull();
+    });
 });
