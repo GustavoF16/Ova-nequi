@@ -72,12 +72,11 @@ export class NetworkService {
           ms: Date.now() - startedAt,
           navegadorEnLinea: this.checkConnection()
         };
-        if (reachable) {
-          if (this.lastProbeResponse) {
-            details['respuestaTipo'] = this.lastProbeResponse.type;
-            details['respuestaEstado'] = this.lastProbeResponse.status;
-          }
-        } else if (this.lastProbeError) {
+        if (this.lastProbeResponse) {
+          details['respuestaTipo'] = this.lastProbeResponse.type;
+          details['respuestaEstado'] = this.lastProbeResponse.status;
+        }
+        if (!reachable && this.lastProbeError) {
           details['error'] = this.lastProbeError;
         }
         this.loggingService.trace('network', 'Prueba de conectividad', details);
@@ -146,9 +145,13 @@ export class NetworkService {
         cache: 'no-store',
         signal: controller.signal
       });
-      this.lastProbeError = undefined;
       this.lastProbeResponse = { type: response.type, status: response.status };
-      return true;
+      // Un 5xx (por ejemplo el 504 de un proxy o del gateway de Supabase)
+      // significa que el servicio no está utilizable aunque algo responda.
+      this.lastProbeError = response.status >= 500
+        ? `respuesta ${response.status} del servidor`
+        : undefined;
+      return response.status < 500;
     } catch (error) {
       this.lastProbeResponse = undefined;
       this.lastProbeError = error instanceof Error

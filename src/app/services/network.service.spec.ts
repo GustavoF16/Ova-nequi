@@ -45,6 +45,15 @@ describe('NetworkService', () => {
         expect(new Set(urls).size).toBe(urls.length);
     });
 
+    it('marca sin conexión cuando el servidor responde 504 aunque algo conteste', async () => {
+        fetchMock.mockResolvedValue(new Response(null, { status: 504 }));
+
+        const service = createService();
+        await service.probeNow();
+
+        expect(service.isOnline).toBe(false);
+    });
+
     it('marca sin conexión cuando la petición falla aunque el navegador diga que hay red', async () => {
         fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
 
