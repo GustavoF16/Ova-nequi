@@ -148,4 +148,14 @@ describe('ConfiguracionPage', () => {
       tamanoTexto: 'grande'
     });
   });
+
+  it('registra un error si falla la carga de la configuración', async () => {
+    storageService.loadLogin.mockRejectedValue(new Error('fallo'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    component.ngOnInit();
+
+    await vi.waitFor(() => expect(error).toHaveBeenCalled());
+    error.mockRestore();
+  });
 });

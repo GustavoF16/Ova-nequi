@@ -80,6 +80,16 @@ describe('HomePage', () => {
     expect(document.body.style.fontSize).toBe('16px');
   });
 
+  it('registra un error si falla la carga de la bienvenida', async () => {
+    storageService.loadLogin.mockRejectedValue(new Error('fallo'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    createPage();
+
+    await vi.waitFor(() => expect(error).toHaveBeenCalled());
+    error.mockRestore();
+  });
+
   it('cierra la sesión y navega al login', async () => {
     createPage();
 

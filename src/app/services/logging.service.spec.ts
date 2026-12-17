@@ -380,4 +380,18 @@ describe('LoggingService', () => {
 
     expect(archived.length).toBeLessThanOrEqual(2);
   });
+
+  it('degrada correctamente sin IndexedDB', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+
+    try {
+      service.clear();
+      service.info('test', 'sin indexeddb');
+      const exported = await service.buildExportWithArchive('json');
+
+      expect(JSON.parse(exported).metadata.application).toBe('OVA Nequi');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
