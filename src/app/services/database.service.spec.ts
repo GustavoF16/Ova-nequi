@@ -77,6 +77,24 @@ describe('DatabaseService', () => {
         expect(db.open).toHaveBeenCalledTimes(1);
     });
 
+    it('recovers the existing connection when createConnection reports it already exists', async () => {
+        (service as unknown as { db?: unknown }).db = undefined;
+        sqlite.createConnection.mockRejectedValueOnce(new Error('CreateConnection: Connection ova_nequi_db already exists'));
+        db.isDBOpen.mockResolvedValue({ result: true });
+
+        await service.initDB();
+
+        expect(sqlite.retrieveConnection).toHaveBeenCalledWith('ova_nequi_db', false);
+    });
+
+    it('keeps the original error when the connection cannot be recovered', async () => {
+        (service as unknown as { db?: unknown }).db = undefined;
+        sqlite.createConnection.mockRejectedValueOnce(new Error('CreateConnection: fallo original'));
+        sqlite.retrieveConnection.mockRejectedValueOnce(new Error('retrieve fallo'));
+
+        await expect(service.initDB()).rejects.toThrow('fallo original');
+    });
+
     it('stores and reads key-value data using parameterized SQL', async () => {
         db.query.mockResolvedValue({ values: [{ value: 'dark' }] });
 

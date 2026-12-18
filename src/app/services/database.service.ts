@@ -27,15 +27,28 @@ export class DatabaseService {
     if (!this.db) {
       const alreadyExists = (await this.sqlite.isConnection('ova_nequi_db', false)).result;
 
-      this.db = alreadyExists
-        ? await this.sqlite.retrieveConnection('ova_nequi_db', false)
-        : await this.sqlite.createConnection(
+      if (alreadyExists) {
+        this.db = await this.sqlite.retrieveConnection('ova_nequi_db', false);
+      } else {
+        try {
+          this.db = await this.sqlite.createConnection(
             'ova_nequi_db',
             false,
             'no-encryption',
             1,
             false
           );
+        } catch (error) {
+          // isConnection no ve las conexiones de una sesión anterior de la
+          // WebView (por ejemplo tras actualizar la APK), pero la nativa sigue
+          // abierta: recuperarla en vez de dejar la app sin base de datos.
+          try {
+            this.db = await this.sqlite.retrieveConnection('ova_nequi_db', false);
+          } catch {
+            throw error;
+          }
+        }
+      }
     }
 
     // Abrir base de datos solo si no está abierta ya
