@@ -9,6 +9,7 @@ describe('DatabaseService', () => {
         createConnection: ReturnType<typeof vi.fn>;
         isConnection: ReturnType<typeof vi.fn>;
         retrieveConnection: ReturnType<typeof vi.fn>;
+        closeConnection: ReturnType<typeof vi.fn>;
     };
     let db: MockedObject<Pick<SQLiteDBConnection, 'open' | 'execute' | 'run' | 'query' | 'isDBOpen'>>;
 
@@ -29,11 +30,13 @@ describe('DatabaseService', () => {
         sqlite = {
             createConnection: vi.fn().mockName("SQLiteConnection.createConnection"),
             isConnection: vi.fn().mockName("SQLiteConnection.isConnection"),
-            retrieveConnection: vi.fn().mockName("SQLiteConnection.retrieveConnection")
+            retrieveConnection: vi.fn().mockName("SQLiteConnection.retrieveConnection"),
+            closeConnection: vi.fn().mockName("SQLiteConnection.closeConnection")
         };
         sqlite.createConnection.mockResolvedValue(db);
         sqlite.isConnection.mockResolvedValue({ result: false });
         sqlite.retrieveConnection.mockResolvedValue(db);
+        sqlite.closeConnection.mockResolvedValue(undefined);
 
         TestBed.configureTestingModule({
             providers: [
@@ -84,13 +87,15 @@ describe('DatabaseService', () => {
 
         await service.initDB();
 
-        expect(sqlite.retrieveConnection).toHaveBeenCalledWith('ova_nequi_db', false);
+        // La conexión nativa se cierra (los datos del archivo se conservan) y se recrea.
+        expect(sqlite.closeConnection).toHaveBeenCalledWith('ova_nequi_db', false);
+        expect(sqlite.createConnection).toHaveBeenCalledTimes(3);
     });
 
     it('keeps the original error when the connection cannot be recovered', async () => {
         (service as unknown as { db?: unknown }).db = undefined;
         sqlite.createConnection.mockRejectedValueOnce(new Error('CreateConnection: fallo original'));
-        sqlite.retrieveConnection.mockRejectedValueOnce(new Error('retrieve fallo'));
+        sqlite.closeConnection.mockRejectedValueOnce(new Error('close fallo'));
 
         await expect(service.initDB()).rejects.toThrow('fallo original');
     });

@@ -39,11 +39,19 @@ export class DatabaseService {
             false
           );
         } catch (error) {
-          // isConnection no ve las conexiones de una sesión anterior de la
-          // WebView (por ejemplo tras actualizar la APK), pero la nativa sigue
-          // abierta: recuperarla en vez de dejar la app sin base de datos.
+          // isConnection/retrieveConnection solo miran el diccionario del lado
+          // JS: tras recargar la WebView (p. ej. al actualizar la APK) la
+          // conexión vive solo en el lado nativo. Se cierra la nativa (el
+          // archivo y sus datos se conservan) y se vuelve a crear.
           try {
-            this.db = await this.sqlite.retrieveConnection('ova_nequi_db', false);
+            await this.sqlite.closeConnection('ova_nequi_db', false);
+            this.db = await this.sqlite.createConnection(
+              'ova_nequi_db',
+              false,
+              'no-encryption',
+              1,
+              false
+            );
           } catch {
             throw error;
           }
