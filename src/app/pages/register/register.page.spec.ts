@@ -85,7 +85,8 @@ describe('RegisterPage', () => {
         await component.register();
 
         expect(component.mensaje).toBe('❌ No se pudo crear la cuenta. Inténtalo de nuevo.');
-        expect(loggingService.error).toHaveBeenCalledWith('register', 'No se pudo crear la cuenta');
+        expect(loggingService.error).toHaveBeenCalledWith('register', 'No se pudo crear la cuenta', 'internal storage detail');
+        expect(loggingService.error).not.toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.stringContaining('ana@example.com'));
     });
 
     it('rejects an invalid email', async () => {
