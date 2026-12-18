@@ -5,25 +5,35 @@ import { DatabaseService } from './database.service';
 
 describe('DatabaseService', () => {
     let service: DatabaseService;
-    let sqlite: { createConnection: ReturnType<typeof vi.fn> };
-    let db: MockedObject<Pick<SQLiteDBConnection, 'open' | 'execute' | 'run' | 'query'>>;
+    let sqlite: {
+        createConnection: ReturnType<typeof vi.fn>;
+        isConnection: ReturnType<typeof vi.fn>;
+        retrieveConnection: ReturnType<typeof vi.fn>;
+    };
+    let db: MockedObject<Pick<SQLiteDBConnection, 'open' | 'execute' | 'run' | 'query' | 'isDBOpen'>>;
 
     beforeEach(async () => {
         db = {
             open: vi.fn().mockName("SQLiteDBConnection.open"),
             execute: vi.fn().mockName("SQLiteDBConnection.execute"),
             run: vi.fn().mockName("SQLiteDBConnection.run"),
-            query: vi.fn().mockName("SQLiteDBConnection.query")
+            query: vi.fn().mockName("SQLiteDBConnection.query"),
+            isDBOpen: vi.fn().mockName("SQLiteDBConnection.isDBOpen")
         };
         db.open.mockResolvedValue();
         db.execute.mockResolvedValue({});
         db.run.mockResolvedValue({ changes: {} });
         db.query.mockResolvedValue({ values: [] });
+        db.isDBOpen.mockResolvedValue({ result: false });
 
         sqlite = {
-            createConnection: vi.fn().mockName("SQLiteConnection.createConnection")
+            createConnection: vi.fn().mockName("SQLiteConnection.createConnection"),
+            isConnection: vi.fn().mockName("SQLiteConnection.isConnection"),
+            retrieveConnection: vi.fn().mockName("SQLiteConnection.retrieveConnection")
         };
         sqlite.createConnection.mockResolvedValue(db);
+        sqlite.isConnection.mockResolvedValue({ result: false });
+        sqlite.retrieveConnection.mockResolvedValue(db);
 
         TestBed.configureTestingModule({
             providers: [
@@ -42,6 +52,29 @@ describe('DatabaseService', () => {
         expect(db.execute).toHaveBeenCalledTimes(2);
         expect(db.execute).toHaveBeenCalledWith(expect.stringMatching(/CREATE TABLE IF NOT EXISTS storage/));
         expect(db.execute).toHaveBeenCalledWith(expect.stringMatching(/CREATE TABLE IF NOT EXISTS progreso/));
+    });
+
+    it('reuses an existing connection instead of creating a second one', async () => {
+        // Simula una recarga de la WebView: el servicio pierde la referencia
+        // pero la conexión nativa sigue registrada en el plugin.
+        (service as unknown as { db?: unknown }).db = undefined;
+        sqlite.isConnection.mockResolvedValue({ result: true });
+        db.isDBOpen.mockResolvedValue({ result: true });
+
+        await service.initDB();
+
+        expect(sqlite.retrieveConnection).toHaveBeenCalledWith('ova_nequi_db', false);
+        expect(sqlite.createConnection).toHaveBeenCalledTimes(1);
+        expect(db.open).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not repeat the initialization when called twice', async () => {
+        db.isDBOpen.mockResolvedValue({ result: true });
+
+        await service.initDB();
+
+        expect(sqlite.createConnection).toHaveBeenCalledTimes(1);
+        expect(db.open).toHaveBeenCalledTimes(1);
     });
 
     it('stores and reads key-value data using parameterized SQL', async () => {

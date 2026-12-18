@@ -108,8 +108,12 @@ export class RegisterPage {
         void this.router.navigate(['/login']);
       }, 1500);
 
-    } catch {
-      this.loggingService.error('register', 'No se pudo crear la cuenta');
+    } catch (error) {
+      this.loggingService.error(
+        'register',
+        'No se pudo crear la cuenta',
+        error instanceof Error ? error.message : String(error)
+      );
       this.mensaje = '❌ No se pudo crear la cuenta. Inténtalo de nuevo.';
       this.changeDetector.markForCheck();
     }
