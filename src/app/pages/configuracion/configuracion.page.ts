@@ -1,5 +1,5 @@
 import { Component, inject, ChangeDetectorRef, OnInit } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import { IONIC_COMPONENTS } from '../../ionic.imports';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { StorageService, AppSettings } from '../../services/storage.service';
@@ -10,7 +10,7 @@ import { LoggingService, LogExportFormat } from '../../services/logging.service'
   templateUrl: 'configuracion.page.html',
   standalone: true,
   imports: [
-    IonicModule,
+    IONIC_COMPONENTS,
     FormsModule,
     RouterModule
   ]

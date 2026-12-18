@@ -8,7 +8,7 @@ import {
   OnInit,
   ViewChild
 } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import { IONIC_COMPONENTS } from '../../ionic.imports';
 import { RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { NetworkService } from '../../services/network.service';
@@ -19,7 +19,7 @@ import { StorageService } from '../../services/storage.service';
   templateUrl: 'modulos.page.html',
   styleUrls: ['modulos.page.scss'],
   standalone: true,
-  imports: [IonicModule, RouterModule]
+  imports: [IONIC_COMPONENTS, RouterModule]
 })
 export class ModulosPage implements OnInit, AfterViewInit, OnDestroy {
 

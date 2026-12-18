@@ -1,5 +1,5 @@
 import { Component, inject, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import { IONIC_COMPONENTS } from '../ionic.imports';
 import { Router, RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { StorageService, AppSettings } from '../services/storage.service';
@@ -10,7 +10,7 @@ import { NetworkService } from '../services/network.service';
   templateUrl: 'home.page.html',
   styleUrls: ['home.page.scss'], // <-- ESTA ES LA CORRECCIÓN
   standalone: true,
-  imports: [IonicModule, RouterModule]
+  imports: [IONIC_COMPONENTS, RouterModule]
 })
 export class HomePage implements OnInit, OnDestroy {
 

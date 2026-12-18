@@ -13,7 +13,7 @@ import {
   IonToast,
   IonContent,
   AlertController
-} from '@ionic/angular/standalone';
+} from '@ionic/angular';
 import { Subscription } from 'rxjs';
 import { SwUpdate } from '@angular/service-worker';
 import { addIcons } from 'ionicons';
