@@ -44,7 +44,16 @@ $responderBody = {
     }
     if ($Uri -like '*/api/qualitygates/project_status*') {
         if ($global:sonarResponderFailQualityGate) { throw 'Connection reset' }
-        return @{ projectStatus = @{ status = $global:sonarResponderQualityGate } }
+        return @{ projectStatus = @{
+            status     = $global:sonarResponderQualityGate
+            conditions = @(@{
+                metricKey      = 'new_coverage'
+                status         = $global:sonarResponderQualityGate
+                comparator     = 'LT'
+                actualValue    = '65.0'
+                errorThreshold = '80'
+            })
+        } }
     }
     if ($Uri -like '*/api/rules/show*') { return @{ rule = @{ name = 'Rules should not be vulnerable' } } }
     throw "Unexpected URI: $Uri"
@@ -139,6 +148,13 @@ Describe 'SonarQube report export' {
         $manifest.resultadoAnalisis | Should Be 'SUCCESS'
         $manifest.qualityGate | Should Be 'ERROR'
         $manifest.qualityGateNota | Should Match 'Informativo'
+
+        $gatePath = Join-Path (Join-Path $script:outRoot $pointer.carpeta) 'quality-gate.json'
+        Test-Path -LiteralPath $gatePath | Should Be $true
+        $gate = Get-Content -LiteralPath $gatePath -Raw | ConvertFrom-Json
+        $gate.status | Should Be 'ERROR'
+        $gate.conditions[0].metric | Should Be 'new_coverage'
+        $gate.conditions[0].errorThreshold | Should Be '80'
     }
 
     It 'publishes the report even when the Quality Gate cannot be read' {

@@ -105,7 +105,7 @@ pipeline {
                             bat 'if exist ".scannerwork\\report-task.txt" del /q ".scannerwork\\report-task.txt"'
                             int scannerStatus = bat(
                                 returnStatus: true,
-                                script: "\"${scannerHome}\\bin\\sonar-scanner.bat\" -Dsonar.projectKey=%OVA_SONAR_PROJECT% -Dsonar.projectName=%OVA_SONAR_PROJECT%"
+                                script: "\"${scannerHome}\\bin\\sonar-scanner.bat\" -Dsonar.projectKey=%OVA_SONAR_PROJECT% -Dsonar.projectName=%OVA_SONAR_PROJECT% -Dsonar.projectVersion=%BUILD_NUMBER%"
                             )
                             if (scannerStatus == 0) {
                                 int taskStatus = bat(

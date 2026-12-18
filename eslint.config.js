@@ -16,10 +16,6 @@ module.exports = [
     processor: angular.processInlineTemplates,
     rules: {
       ...tsRecommended.rules,
-      // The v22 migration pins ChangeDetectionStrategy.Eager to keep the pre-v22
-      // behaviour. Moving to OnPush is a separate refactor that must be validated
-      // page by page, so the new rule is disabled for now.
-      '@angular-eslint/prefer-on-push-component-change-detection': 'off',
       '@angular-eslint/component-class-suffix': ['error', { suffixes: ['Page', 'Component'] }],
       '@angular-eslint/component-selector': ['error', { type: 'element', prefix: 'app', style: 'kebab-case' }],
       '@angular-eslint/directive-selector': ['error', { type: 'attribute', prefix: 'app', style: 'camelCase' }],

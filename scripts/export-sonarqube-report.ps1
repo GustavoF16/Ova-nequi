@@ -164,9 +164,21 @@ function Export-SonarReports {
     $measures = Invoke-SonarApi -Path "api/measures/component?component=$([Uri]::EscapeDataString($Key))&metricKeys=$metricKeys"
 
     $qualityGate = 'UNKNOWN'
+    $qualityGateConditions = @()
     try {
         $qg = Invoke-SonarApi -Path "api/qualitygates/project_status?projectKey=$([Uri]::EscapeDataString($Key))"
         if ($qg.projectStatus -and $qg.projectStatus.status) { $qualityGate = $qg.projectStatus.status }
+        if ($qg.projectStatus -and $qg.projectStatus.conditions) {
+            $qualityGateConditions = @($qg.projectStatus.conditions | ForEach-Object {
+                [ordered]@{
+                    metric         = $_.metricKey
+                    status         = $_.status
+                    comparator     = $_.comparator
+                    actualValue    = $_.actualValue
+                    errorThreshold = $_.errorThreshold
+                }
+            })
+        }
     }
     catch {
         Write-Host "Quality Gate status could not be read; it remains informational: $($_.Exception.Message)"
@@ -253,6 +265,23 @@ function Export-SonarReports {
     } | ConvertTo-Json -Depth 12 | Set-Content -Path $metricasPath -Encoding UTF8
     $expected += $metricasPath
 
+    $qualityGatePath = Join-Path $runFolder 'quality-gate.json'
+    [ordered]@{
+        project    = $Key
+        rama       = $BranchName
+        commit     = $Sha
+        exportedAt = $exportedAt
+        status     = $qualityGate
+        conditions = $qualityGateConditions
+    } | ConvertTo-Json -Depth 8 | Set-Content -Path $qualityGatePath -Encoding UTF8
+    $expected += $qualityGatePath
+
+    foreach ($condition in $qualityGateConditions) {
+        if ($condition.status -eq 'ERROR') {
+            Write-Host "Quality Gate condition failed: $($condition.metric) = $($condition.actualValue) (umbral: $($condition.comparator) $($condition.errorThreshold))"
+        }
+    }
+
     $manifest = [ordered]@{
         rama              = $BranchName
         commit            = $Sha
@@ -264,7 +293,7 @@ function Export-SonarReports {
         ultimoAnalisis    = $lastAnalysisDate
         revisionAnalizada = $analyzedRevision
         totalHallazgos    = $issues.Count
-        archivos          = @('hallazgos.json', 'metricas.json', 'manifiesto.json')
+        archivos          = @('hallazgos.json', 'metricas.json', 'quality-gate.json', 'manifiesto.json')
         estado            = 'completado'
     }
     $manifestPath = Join-Path $runFolder 'manifiesto.json'

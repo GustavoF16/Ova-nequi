@@ -2,10 +2,12 @@ import type { Mock, MockedObject } from "vitest";
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { AlertController } from '@ionic/angular/standalone';
-import { of } from 'rxjs';
+import { SwUpdate } from '@angular/service-worker';
+import { Subject, of } from 'rxjs';
 import { AppComponent } from './app.component';
 import { NetworkService } from './services/network.service';
 import { StorageService } from './services/storage.service';
+import { LoggingService } from './services/logging.service';
 
 describe('AppComponent', () => {
     let component: AppComponent;
@@ -19,9 +21,19 @@ describe('AppComponent', () => {
         onDidDismiss: Mock;
     };
     let dismissalRole: string;
+    let swUpdate: {
+        versionUpdates: Subject<{ type: string }>;
+        unrecoverable: Subject<{ reason: string }>;
+        activateUpdate: Mock;
+    };
 
     beforeEach(async () => {
         dismissalRole = 'cancel';
+        swUpdate = {
+            versionUpdates: new Subject<{ type: string }>(),
+            unrecoverable: new Subject<{ reason: string }>(),
+            activateUpdate: vi.fn().mockResolvedValue(true)
+        };
         storageService = {
             logout: vi.fn().mockName("StorageService.logout")
         };
@@ -40,8 +52,9 @@ describe('AppComponent', () => {
             providers: [
                 provideRouter([]),
                 { provide: AlertController, useValue: alertController },
-                { provide: NetworkService, useValue: { online$: of(true) } },
-                { provide: StorageService, useValue: storageService }
+                { provide: NetworkService, useValue: { online$: of(true), init: vi.fn() } },
+                { provide: StorageService, useValue: storageService },
+                { provide: SwUpdate, useValue: swUpdate }
             ]
         }).compileComponents();
 
@@ -83,5 +96,51 @@ describe('AppComponent', () => {
         });
         expect(component.toastMessage).toBe('Sesión cerrada');
         expect(component.showToast).toBe(true);
+    });
+
+    it('prompts to update when a new version of the PWA is ready', async () => {
+        swUpdate.versionUpdates.next({ type: 'VERSION_READY' });
+        await new Promise(resolve => setTimeout(resolve));
+
+        expect(alertController.create).toHaveBeenCalledWith(expect.objectContaining({
+            header: 'Nueva versión disponible',
+            buttons: expect.arrayContaining([
+                expect.objectContaining({ text: 'Más tarde', role: 'cancel' }),
+                expect.objectContaining({ text: 'Actualizar', role: 'confirm' })
+            ])
+        }));
+        expect(alert.present).toHaveBeenCalled();
+        expect(swUpdate.activateUpdate).not.toHaveBeenCalled();
+    });
+
+    it('activates the update and reloads only when the user confirms', async () => {
+        dismissalRole = 'confirm';
+        const reload = vi.fn();
+        (component as unknown as { reloadApplication: () => void }).reloadApplication = reload;
+
+        swUpdate.versionUpdates.next({ type: 'VERSION_READY' });
+        await new Promise(resolve => setTimeout(resolve));
+
+        expect(swUpdate.activateUpdate).toHaveBeenCalledTimes(1);
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('registra un Service Worker irrecuperable', () => {
+        const logging = TestBed.inject(LoggingService);
+        const error = vi.spyOn(logging, 'error').mockImplementation(() => undefined);
+
+        swUpdate.unrecoverable.next({ reason: 'fallo' });
+
+        expect(error).toHaveBeenCalledWith('sw', 'Service Worker en estado irrecuperable', { reason: 'fallo' });
+    });
+
+    it('no repite el aviso de actualización mientras está pendiente', async () => {
+        alert.onDidDismiss.mockReturnValue(new Promise(() => undefined));
+        swUpdate.versionUpdates.next({ type: 'VERSION_READY' });
+        await new Promise(resolve => setTimeout(resolve));
+        swUpdate.versionUpdates.next({ type: 'VERSION_READY' });
+        await new Promise(resolve => setTimeout(resolve));
+
+        expect(alertController.create).toHaveBeenCalledTimes(1);
     });
 });

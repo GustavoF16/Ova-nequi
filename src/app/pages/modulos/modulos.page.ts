@@ -1,12 +1,12 @@
 import {
   AfterViewInit,
+  ChangeDetectorRef,
   Component,
   ElementRef,
   inject,
   OnDestroy,
   OnInit,
-  ViewChild,
-  ChangeDetectionStrategy
+  ViewChild
 } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 import { RouterModule } from '@angular/router';
@@ -19,13 +19,13 @@ import { StorageService } from '../../services/storage.service';
   templateUrl: 'modulos.page.html',
   styleUrls: ['modulos.page.scss'],
   standalone: true,
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [IonicModule, RouterModule]
 })
 export class ModulosPage implements OnInit, AfterViewInit, OnDestroy {
 
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
+  private changeDetector = inject(ChangeDetectorRef);
 
   isOnline = true;
   private networkSubscription!: Subscription;
@@ -39,14 +39,26 @@ export class ModulosPage implements OnInit, AfterViewInit, OnDestroy {
   captionNotice =
     'Subtítulos en español cargados automáticamente.';
 
-  async ngOnInit() {
-
+  ngOnInit(): void {
     this.networkSubscription =
       this.networkService.online$.subscribe(
-        (status: boolean) => this.isOnline = status
+        (status: boolean) => {
+          this.isOnline = status;
+          this.changeDetector.markForCheck();
+        }
       );
 
-    await this.updateModulesProgress();
+  }
+
+  /**
+   * Se ejecuta cada vez que la página vuelve a estar activa (también al
+   * regresar de un submódulo). Ionic cachea las páginas, así que ngOnInit
+   * solo corre la primera vez y el progreso se quedaría congelado.
+   */
+  ionViewWillEnter(): void {
+    void this.updateModulesProgress().catch(error =>
+      console.error('No se pudo actualizar el progreso de módulos', error)
+    );
   }
 
   /**

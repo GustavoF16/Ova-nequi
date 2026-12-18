@@ -1,27 +1,32 @@
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, ChangeDetectorRef, OnInit } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 import { Router, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { StorageService } from '../../services/storage.service';
+import { LoggingService } from '../../services/logging.service';
+import { isValidEmail } from '../../utils/email';
 
 @Component({
   selector: 'app-login',
   templateUrl: 'login.page.html',
   styleUrls: ['login.page.scss'],
   standalone: true,
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [IonicModule, FormsModule, RouterModule]
 })
-export class LoginPage {
+export class LoginPage implements OnInit {
   private router = inject(Router);
   private storageService = inject(StorageService);
+  private loggingService = inject(LoggingService);
+  private changeDetector = inject(ChangeDetectorRef);
 
   email: string = '';
   password: string = '';
   mensaje: string = '';
 
-  constructor() {
-    this.cargarLogin();
+  ngOnInit(): void {
+    void this.cargarLogin().catch(error =>
+      console.error('No se pudo cargar el inicio de sesión guardado', error)
+    );
   }
 
   async cargarLogin() {
@@ -30,18 +35,20 @@ export class LoginPage {
     if (login) {
       this.email = login.email;
     }
+    this.changeDetector.markForCheck();
   }
 
   async login() {
     const email = this.email.trim().toLowerCase();
     const password = this.password.trim();
+    this.loggingService.trace('login', 'Intento de inicio de sesión', { email });
 
     if (!email || !password) {
       this.mensaje = '⚠️ Ingresa correo y contraseña';
       return;
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!isValidEmail(email)) {
       this.mensaje = '⚠️ Ingresa un correo electrónico válido';
       return;
     }
@@ -50,6 +57,7 @@ export class LoginPage {
 
     if (!profile) {
       this.mensaje = '⚠️ Usuario no encontrado. Regístrate primero.';
+      this.changeDetector.markForCheck();
       return;
     }
 
@@ -80,11 +88,14 @@ export class LoginPage {
 
     if (!ok) {
       this.mensaje = '⚠️ Contraseña incorrecta. Intenta de nuevo.';
+      this.changeDetector.markForCheck();
       return;
     }
 
     await this.storageService.saveLogin({ email });
+    this.loggingService.trace('login', 'Sesión iniciada', { email, ruta: '/home' });
+    this.changeDetector.markForCheck();
 
-    this.router.navigate(['/home']);
+    await this.router.navigate(['/home']);
   }
 }

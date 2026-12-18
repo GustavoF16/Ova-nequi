@@ -73,9 +73,23 @@
         <ion-button
           expand="block"
           fill="outline"
-          (click)="exportarLogs()"
-          aria-label="Exportar registros de diagnóstico">
-          Exportar registros
+          (click)="exportarLogs('json')"
+          aria-label="Exportar registros de diagnóstico en JSON">
+          Exportar JSON (detallado)
+        </ion-button>
+        <ion-button
+          expand="block"
+          fill="outline"
+          (click)="exportarLogs('txt')"
+          aria-label="Exportar registros de diagnóstico en TXT">
+          Exportar TXT (legible)
+        </ion-button>
+        <ion-button
+          expand="block"
+          fill="outline"
+          (click)="exportarLogs('csv')"
+          aria-label="Exportar registros de diagnóstico en CSV">
+          Exportar CSV
         </ion-button>
         <ion-button
           expand="block"

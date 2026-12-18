@@ -1,4 +1,4 @@
-import { Component, inject, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -11,7 +11,6 @@ import { NetworkService } from '../../services/network.service';
   templateUrl: 'encuestas.page.html',
   styleUrls: ['encuestas.page.scss'],
   standalone: true,
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     IonicModule,
     FormsModule,
@@ -21,6 +20,7 @@ import { NetworkService } from '../../services/network.service';
 export class EncuestasPage implements OnInit, OnDestroy {
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
+  private changeDetector = inject(ChangeDetectorRef);
   isOnline = true;
   private networkSubscription!: Subscription;
 
@@ -29,11 +29,11 @@ export class EncuestasPage implements OnInit, OnDestroy {
   mensaje: string = '';
   enviando = false;
 
-  constructor() {
-    this.cargarEncuesta();
-  }
-
   ngOnInit() {
+    void this.cargarEncuesta().catch(error =>
+      console.error('No se pudo cargar la encuesta guardada', error)
+    );
+
     this.networkSubscription = this.networkService.online$.subscribe(
       status => this.isOnline = status
     );
@@ -50,6 +50,7 @@ export class EncuestasPage implements OnInit, OnDestroy {
       this.respuesta1 = survey.respuesta1;
       this.respuesta2 = survey.respuesta2;
     }
+    this.changeDetector.markForCheck();
   }
 
   async enviarEncuesta() {
@@ -77,6 +78,7 @@ export class EncuestasPage implements OnInit, OnDestroy {
         : '✅ Encuesta guardada localmente. Se enviará al recuperar la conexión.';
     } finally {
       this.enviando = false;
+      this.changeDetector.markForCheck();
     }
   }
 

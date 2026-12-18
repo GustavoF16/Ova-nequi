@@ -22,4 +22,4 @@ bootstrapApplication(AppComponent, {
             registrationStrategy: 'registerWhenStable:30000'
           }),
   ],
-});
+}).catch(error => console.error('No se pudo iniciar la aplicación', error));
