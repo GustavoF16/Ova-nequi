@@ -349,4 +349,21 @@ describe('StorageService', () => {
         expect(database.setItem).toHaveBeenCalled();
         expect(database.getItem).toHaveBeenCalled();
     });
+
+    it('reintenta la inicialización nativa si la primera vez falló', async () => {
+        vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+        const database = TestBed.inject(DatabaseService) as unknown as {
+            initDB: Mock; getItem: Mock; setItem: Mock;
+        };
+        database.initDB = vi.fn()
+            .mockRejectedValueOnce(new Error('CreateConnection: Connection ova_nequi_db already exists'))
+            .mockResolvedValue(undefined);
+        database.getItem = vi.fn().mockResolvedValue(null);
+        database.setItem = vi.fn().mockResolvedValue(undefined);
+
+        await expect(service.loadSettings()).rejects.toThrow('already exists');
+
+        expect(await service.loadSettings()).toBeNull();
+        expect(database.initDB).toHaveBeenCalledTimes(2);
+    });
 });

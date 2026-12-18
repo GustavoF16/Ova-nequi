@@ -159,14 +159,19 @@ export class StorageService {
     }
 
     this.initializing = true;
-    this.isNative = Capacitor.getPlatform() !== 'web';
+    try {
+      this.isNative = Capacitor.getPlatform() !== 'web';
 
-    if (this.isNative) {
-      await this.databaseService.initDB();
+      if (this.isNative) {
+        await this.databaseService.initDB();
+      }
+
+      this.initialized = true;
+    } finally {
+      // Si initDB falla, permitir que el próximo acceso lo vuelva a intentar
+      // en lugar de dejar la app sin base de datos para siempre.
+      this.initializing = false;
     }
-
-    this.initialized = true;
-    this.initializing = false;
 
     await this.updatePendingSyncCount();
 
