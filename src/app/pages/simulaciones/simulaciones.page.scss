@@ -3,7 +3,10 @@
 }
 
 ion-content {
-  --padding-bottom: 1rem;
+  // Con el tamaño de texto grande el contenido supera la altura visible y el
+  // área de scroll no contabiliza el final: sin este relleno el botón
+  // "Volver al menú" queda fuera de la pantalla y no se puede alcanzar.
+  --padding-bottom: 6rem;
 }
 
 .page-card {
