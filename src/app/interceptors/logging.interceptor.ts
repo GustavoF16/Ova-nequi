@@ -1,6 +1,6 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, throwError } from 'rxjs';
+import { catchError, tap, throwError } from 'rxjs';
 import { LoggingService } from '../services/logging.service';
 
 export const loggingInterceptor: HttpInterceptorFn = (request, next) => {
@@ -8,6 +8,17 @@ export const loggingInterceptor: HttpInterceptorFn = (request, next) => {
   const startedAt = performance.now();
 
   return next(request).pipe(
+    // Every call is traced; only its metadata is stored, never headers or bodies.
+    tap(event => {
+      if (event instanceof HttpResponse) {
+        logger.trace('http', 'Solicitud HTTP completada', {
+          method: request.method,
+          url: request.url,
+          status: event.status,
+          durationMs: Math.round(performance.now() - startedAt)
+        });
+      }
+    }),
     catchError((error: HttpErrorResponse) => {
       logger.error('http', 'Solicitud HTTP fallida', {
         method: request.method,

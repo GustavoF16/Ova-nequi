@@ -21,17 +21,48 @@ export class DatabaseService {
 
   async initDB() {
 
-    // Crear conexión
-    this.db = await this.sqlite.createConnection(
-      'ova_nequi_db',
-      false,
-      'no-encryption',
-      1,
-      false
-    );
+    // Reutilizar la conexión si ya existe: la WebView puede recargarse sin que
+    // muera el proceso (por ejemplo al actualizar la APK) y un segundo
+    // createConnection falla con "Connection ova_nequi_db already exists".
+    if (!this.db) {
+      const alreadyExists = (await this.sqlite.isConnection('ova_nequi_db', false)).result;
 
-    // Abrir base de datos
-    await this.db.open();
+      if (alreadyExists) {
+        this.db = await this.sqlite.retrieveConnection('ova_nequi_db', false);
+      } else {
+        try {
+          this.db = await this.sqlite.createConnection(
+            'ova_nequi_db',
+            false,
+            'no-encryption',
+            1,
+            false
+          );
+        } catch (error) {
+          // isConnection/retrieveConnection solo miran el diccionario del lado
+          // JS: tras recargar la WebView (p. ej. al actualizar la APK) la
+          // conexión vive solo en el lado nativo. Se cierra la nativa (el
+          // archivo y sus datos se conservan) y se vuelve a crear.
+          try {
+            await this.sqlite.closeConnection('ova_nequi_db', false);
+            this.db = await this.sqlite.createConnection(
+              'ova_nequi_db',
+              false,
+              'no-encryption',
+              1,
+              false
+            );
+          } catch {
+            throw error;
+          }
+        }
+      }
+    }
+
+    // Abrir base de datos solo si no está abierta ya
+    if (!(await this.db.isDBOpen()).result) {
+      await this.db.open();
+    }
 
     // Crear tabla progreso
     await this.db.execute(`
