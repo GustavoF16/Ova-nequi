@@ -1,5 +1,18 @@
 # 24 - Estrategia de Integración Continua y Despliegue Continuo
 
+> **Actualización del 19 de diciembre de 2026:** cadena completa
+> Integration → Laboratory → main promovida con PRs manuales (#72–#76, #78,
+> #79); builds `OVA-Nequi-Integration` #37, `OVA-Nequi-Laboratory` #5 y
+> `OVA-Nequi-Pipeline` #26 en `SUCCESS`, con producción desplegada en
+> `43c18b7`, 188 pruebas, cobertura 90.93 % y Quality Gate OK. Se creó el
+> gate «OVA Nequi - Código completo» (informativo, predeterminado para los
+> tres proyectos) y `Jenkinsfile` pasa `-Dsonar.projectVersion=%BUILD_NUMBER%`.
+> SonarQube sufrió cortes transitorios durante los análisis; la pipeline
+> esperó la recuperación y reintentó. Esta sección prevalece sobre las
+> anteriores. Detalles en la sección
+> «Ciclo completo del 19 de diciembre de 2026» y en la
+> [línea base vigente](./26-current-state-baseline.md).
+
 > **Actualización del 10 de diciembre de 2026:** El PR #36 llegó a
 > `Integration`, pero el primer despliegue Jenkins se canceló tras quedar
 > bloqueada la compilación Docker. Los trabajos locales están deshabilitados;
@@ -182,17 +195,16 @@ detalles están en
 
 ### Limitaciones pendientes
 
-- El `Jenkinsfile` con estos cambios no se ha validado con el validador
-  de Jenkins ni con una ejecución completa. Falta demostrar el flujo
-  completo: encender SonarQube, analizar, exportar, apagar, construir la
-  imagen Docker, desplegar `Integration` y verificar HTTP 200 con `main`
-  detenido.
+- El ciclo completo ya se validó en ejecuciones reales (builds #4, #6, #7,
+  #11, #22, #24, #26 y #37 de Integration, más Laboratory #5), por lo que
+  los ítems de validación inicial de esta sección quedan superados.
 - El beneficio de memoria está medido dentro de la máquina virtual de
-  Docker. Falta confirmar que `RUN npm run build` avanza con SonarQube
-  apagado.
-- El trabajo de `main` (`OVA-Nequi-Pipeline`) ya ejecutó el build #22 con
-  el `Jenkinsfile` nuevo de `main` y desplegó producción.
-- `OVA-Nequi-Laboratory` existe y su build #1 desplegó Laboratory.
+  Docker y confirmado: el build Docker avanza con SonarQube apagado.
+- Los cortes transitorios de SonarQube siguen siendo un riesgo conocido;
+  la pipeline espera la recuperación y reintenta, pero un corte prolongado
+  puede agotar los reintentos y bloquear el despliegue.
+- `npm ci` puede ser muy lento según la red (llegó a 49 minutos en
+  Laboratory); no es un defecto del pipeline.
 - La limpieza final detiene SonarQube aunque la ejecución haya fallado
   antes de usararlo. Si se había encendido a mano, se detiene igualmente;
   se recupera con la siguiente ejecución o con
@@ -232,6 +244,40 @@ Integration #7 (`223cbc6`), Laboratory #1 (`ee5bc7a`) y main #22 (`0050d8c`).
   `http://localhost:8080` responde HTTP 200.
 - El Quality Gate de main resultó `ERROR` y no bloqueó el despliegue.
 - La promoción entre ramas fue manual mediante PR (#43 y #44).
+
+El 15 de diciembre se promovió **Angular 22** a producción: builds #11
+(Integration, `b6156e7`), #3 (Laboratory, `6d0e6fb`) y #24 (main,
+`e39086f`), todos `SUCCESS`. `npm audit` quedó en 0 vulnerabilidades y
+producción sirve `ova-nequi:main-e39086f…` con HTTP 200.
+
+### Ciclo completo del 19 de diciembre de 2026
+
+Se promovió la cadena completa con PRs manuales, sin cambios automáticos:
+
+| Ambiente | Trabajo de Jenkins | Build | Commit | Resultado |
+|---|---|---|---|---|
+| Integration | `OVA-Nequi-Integration` | #37 | `47d966b` | SUCCESS |
+| Laboratory | `OVA-Nequi-Laboratory` | #5 | `e5d1cbf` | SUCCESS |
+| main (producción) | `OVA-Nequi-Pipeline` | #26 | `43c18b7` | SUCCESS |
+
+- **188 pruebas**, cobertura de líneas **90.93 %**, lint limpio y 74/74
+  pruebas Pester de los scripts en cada build.
+- GitHub Actions en verde para el mismo commit: CI #259 y APK #175.
+- Producción quedó en `ova-nequi-app` con la imagen
+  `ova-nequi:main-43c18b730ca3d4fb2bd568630fbff4173d8f5dbc` y
+  `http://localhost:8080` con HTTP 200; Laboratory e Integration
+  detenidos; SonarQube apagado al final.
+- El `docker build` recibe `GIT_COMMIT` y `GIT_BRANCH` como build-args, así
+  que la web muestra el commit real en la cabecera del log.
+- Quality Gate: se creó en la UI **«OVA Nequi - Código completo»**
+  (condiciones sobre *Overall Code*: cobertura ≥ 80 %, duplicación ≤ 3 %,
+  ratings A/A/A), informativo y dejado como predeterminado para los tres
+  proyectos. `Jenkinsfile` pasa `-Dsonar.projectVersion=%BUILD_NUMBER%`.
+- SonarQube presentó cortes transitorios durante los análisis; la pipeline
+  esperó su recuperación, reintentó y terminó con el análisis cargado:
+  reporte `20261219-090240_main_43c18b7`, Quality Gate `OK`.
+- Cadena validada en web y APK: login/registro, módulos, cola offline con
+  HTTP 201 al reconectar, certificado PDF y log exportado sin errores.
 
 ## Coexistencia de SonarQube local y SonarQube Cloud
 
