@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { IonicModule } from '@ionic/angular';
+import { IONIC_COMPONENTS } from '../../ionic.imports';
 import { Subscription } from 'rxjs';
 import { NetworkService } from '../../services/network.service';
 import { SendMoneyLessonAnswers, SendMoneyLessonRecord, StorageService } from '../../services/storage.service';
@@ -12,7 +12,7 @@ import { SendMoneyLessonAnswers, SendMoneyLessonRecord, StorageService } from '.
   templateUrl: 'enviar-dinero.page.html',
   styleUrls: ['enviar-dinero.page.scss'],
   standalone: true,
-  imports: [IonicModule, CommonModule, FormsModule, RouterModule]
+  imports: [IONIC_COMPONENTS, CommonModule, FormsModule, RouterModule]
 })
 export class EnviarDineroPage implements OnInit, OnDestroy {
   private networkService = inject(NetworkService);

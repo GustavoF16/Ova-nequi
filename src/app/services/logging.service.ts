@@ -1,12 +1,16 @@
 import { ErrorHandler, Injectable, inject } from '@angular/core';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+import { BUILD_INFO } from '../../environments/build-info';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 export type LogExportFormat = 'json' | 'txt' | 'csv';
 
 export interface LogExportMetadata {
   application: string;
+  appVersion: string;
+  gitCommit: string;
+  gitBranch: string;
   exportedAt: string;
   platform: string;
   isNative: boolean;
@@ -33,6 +37,7 @@ export interface AppLogEntry {
 }
 
 const LOG_STORAGE_KEY = 'ova-nequi-diagnostic-logs';
+const DEV_ECHO_KEY = 'ova-nequi-dev-echo';
 export const MAX_LOG_ENTRIES = 50000;
 const LOG_ARCHIVE_DB = 'ova-nequi-diagnostic-logs-archive';
 const LOG_ARCHIVE_STORE = 'entries';
@@ -51,6 +56,7 @@ export class LoggingService {
   private fallbackIdCounter = 0;
   private maxEntries = MAX_LOG_ENTRIES;
   private archiveQueue: Promise<void> = Promise.resolve();
+  private devEcho = this.loadDevEcho();
 
   constructor() {
     this.registerGlobalListeners();
@@ -75,6 +81,33 @@ export class LoggingService {
   /** Rastro de pasos clave (nivel debug), pensado para diagnosticar flujos. */
   trace(source: string, message: string, details?: unknown): void {
     this.write('debug', source, message, details);
+  }
+
+  /**
+   * Eco de depuración: cuando está activo, los niveles debug e info se
+   * reenvían también a la consola del WebView (visibles en logcat), además de
+   * guardarse en el log interno. Pensado para diagnóstico en vivo.
+   */
+  setDevEcho(enabled: boolean): void {
+    this.devEcho = enabled;
+    try {
+      localStorage.setItem(DEV_ECHO_KEY, enabled ? '1' : '0');
+    } catch {
+      // Sin localStorage el eco funciona igual durante esta sesión.
+    }
+    this.info('logs', enabled ? 'Eco de depuración en consola activado' : 'Eco de depuración en consola desactivado');
+  }
+
+  isDevEchoEnabled(): boolean {
+    return this.devEcho;
+  }
+
+  private loadDevEcho(): boolean {
+    try {
+      return localStorage.getItem(DEV_ECHO_KEY) === '1';
+    } catch {
+      return false;
+    }
   }
 
   getEntries(): AppLogEntry[] {
@@ -285,6 +318,9 @@ export class LoggingService {
     const isNative = Capacitor.isNativePlatform();
     return {
       application: 'OVA Nequi',
+      appVersion: BUILD_INFO.appVersion,
+      gitCommit: BUILD_INFO.gitCommit,
+      gitBranch: BUILD_INFO.gitBranch,
       exportedAt: new Date().toISOString(),
       platform: isNative ? Capacitor.getPlatform() : 'web',
       isNative,
@@ -300,6 +336,7 @@ export class LoggingService {
     const separator = '='.repeat(70);
     const lines: string[] = [
       'OVA Nequi - registros de diagnostico',
+      `Version:    ${metadata.appVersion} (rama ${metadata.gitBranch}, commit ${metadata.gitCommit})`,
       `Exportado:  ${metadata.exportedAt}`,
       `Plataforma: ${metadata.platform}${metadata.isNative ? ' (aplicacion nativa)' : ' (navegador)'}`,
       `Ruta:       ${metadata.route}`,
@@ -421,6 +458,10 @@ export class LoggingService {
         console.error(`[${source}] ${message}`, details);
       } else if (level === 'warn') {
         console.warn(`[${source}] ${message}`, details);
+      } else if (this.devEcho && level === 'info') {
+        console.info(`[${source}] ${message}`, details);
+      } else if (this.devEcho && level === 'debug') {
+        console.log(`[${source}] ${message}`, details);
       }
     } finally {
       capturingConsole = false;

@@ -10,7 +10,7 @@ describe('ConfiguracionPage', () => {
   let fixture: ComponentFixture<ConfiguracionPage>;
   let storageService: MockedObject<Pick<StorageService,
     'loadLogin' | 'loadSettingsForUser' | 'loadSettings' | 'saveSettingsForUser' | 'saveSettings'>>;
-  let loggingService: MockedObject<Pick<LoggingService, 'export' | 'error' | 'clear'>>;
+  let loggingService: MockedObject<Pick<LoggingService, 'export' | 'error' | 'clear' | 'isDevEchoEnabled' | 'setDevEcho'>>;
 
   beforeEach(async () => {
     storageService = {
@@ -29,9 +29,12 @@ describe('ConfiguracionPage', () => {
     loggingService = {
       export: vi.fn().mockName("LoggingService.export"),
       error: vi.fn().mockName("LoggingService.error"),
-      clear: vi.fn().mockName("LoggingService.clear")
+      clear: vi.fn().mockName("LoggingService.clear"),
+      isDevEchoEnabled: vi.fn().mockName("LoggingService.isDevEchoEnabled"),
+      setDevEcho: vi.fn().mockName("LoggingService.setDevEcho")
     };
     loggingService.export.mockResolvedValue({ fileName: 'log.txt', destination: 'descarga del navegador' });
+    loggingService.isDevEchoEnabled.mockReturnValue(false);
 
     await TestBed.configureTestingModule({
       imports: [ConfiguracionPage],
@@ -124,6 +127,15 @@ describe('ConfiguracionPage', () => {
 
     expect(loggingService.clear).toHaveBeenCalledTimes(1);
     expect(component.mensaje).toContain('eliminados');
+  });
+
+  it('activa el eco de depuración en consola', () => {
+    component.ecoDepuracion = true;
+
+    component.cambiarEcoDepuracion();
+
+    expect(loggingService.setDevEcho).toHaveBeenCalledWith(true);
+    expect(component.mensaje).toContain('Eco de depuración activado');
   });
 
   it('guarda el modo oscuro global sin sesión', async () => {

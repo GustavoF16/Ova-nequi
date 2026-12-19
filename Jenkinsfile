@@ -191,7 +191,7 @@ pipeline {
 
         stage('Docker Build') {
             steps {
-                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker.exe" build -t "%OVA_IMAGE%" .'
+                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker.exe" build --build-arg GIT_COMMIT=%GIT_COMMIT% --build-arg GIT_BRANCH=%OVA_BRANCH% -t "%OVA_IMAGE%" .'
             }
         }
 
