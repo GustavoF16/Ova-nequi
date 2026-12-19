@@ -1201,11 +1201,11 @@ Sin CI/CD.
 
 
 
-✅ Ionic 8.
+✅ Ionic 9.
 
 
 
-✅ Capacitor 8.
+✅ Capacitor 9.
 
 
 

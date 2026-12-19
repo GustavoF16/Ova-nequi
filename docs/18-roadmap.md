@@ -27,6 +27,28 @@
 >    justificación; requiere validación página por página.
 > Ver [`26-current-state-baseline.md`](./26-current-state-baseline.md).
 
+> **Revisión 19 de diciembre de 2026:** la cadena completa
+> Integration → Laboratory → main se promovió con PRs manuales y producción
+> quedó en `43c18b7` (builds #37, #5 y #26, todos `SUCCESS`; 188 pruebas,
+> cobertura 90.93 %, `npm audit` 0). Migraciones completadas: **Capacitor 9**
+> (SDK 37, AGP 9.4.1, Gradle 9.8.2), **Ionic 9** (`ionic.imports.ts` sin
+> `IonicModule`), logs con versión/rama/commit y eco de depuración opcional.
+> Quality Gate informativo con el gate «OVA Nequi - Código completo».
+> Próximos pasos:
+> 1. (Hecho) Cadena de tres ambientes validada de extremo a extremo.
+> 2. (Hecho) Capacitor 9 e Ionic 9 en producción, validados en web y APK.
+> 3. (Hecho) Cabecera de log con commit real en web y APK; 50 000 entradas.
+> 4. Mantener actualizadas las ramas locales con `git pull --ff-only`.
+> 5. Evaluar convertir el Quality Gate en bloqueante cuando haya una línea
+>    base alcanzable.
+> 6. Migrar `ChangeDetectionStrategy.Eager` a OnPush: cambio listo en la
+>    rama `docs/angular22-production` (commits `c349ca5` y `7bb0711`);
+>    requiere validación página por página antes de promoverlo.
+> 7. Actualizar ESLint 10, Vitest 5, TypeScript 7 y zone.js 0.16 cuando el
+>    ecosistema de Angular lo permita.
+> 8. Firma release de la APK y publicación (Fase 7) siguen pendientes.
+> Ver [`26-current-state-baseline.md`](./26-current-state-baseline.md).
+
 ## Fase de sincronización remota completada
 
 La integración inicial con Supabase Free ya fue activada y validada:

@@ -6,7 +6,7 @@
 
 Este documento describe detalladamente la arquitectura frontend del proyecto OVA Nequi.
 
-El frontend fue desarrollado utilizando Angular 20 e Ionic 8 bajo el modelo Standalone Components, eliminando la necesidad de módulos Angular tradicionales y facilitando la escalabilidad de la aplicación.
+El frontend fue desarrollado utilizando Angular 22 e Ionic 9 bajo el modelo Standalone Components, eliminando la necesidad de módulos Angular tradicionales y facilitando la escalabilidad de la aplicación.
 
 ---
 
@@ -15,7 +15,7 @@ El frontend fue desarrollado utilizando Angular 20 e Ionic 8 bajo el modelo Stan
 ## Framework Principal
 
 ```text
-Angular 20
+Angular 22
 ```
 
 ### Responsabilidades
@@ -31,7 +31,7 @@ Angular 20
 ## Framework UI
 
 ```text
-Ionic 8
+Ionic 9
 ```
 
 ### Responsabilidades
@@ -46,7 +46,7 @@ Ionic 8
 ## Lenguaje
 
 ```text
-TypeScript 5.9
+TypeScript 6.0.3
 ```
 
 ### Configuración

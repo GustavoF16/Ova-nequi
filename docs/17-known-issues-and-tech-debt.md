@@ -1,5 +1,31 @@
 \# 17 - Known Issues and Technical Debt
 
+> **Estado CI/CD y calidad (19 de diciembre de 2026):** la pipeline de
+> tres ambientes está implementada y validada en ejecuciones reales; la
+> cadena Integration → Laboratory → main se promovió con PRs manuales y
+> producción quedó en `43c18b7` (builds Integration #37, Laboratory #5 y
+> main #26, todos `SUCCESS`). **188 pruebas**, cobertura de líneas
+> **90.93 %**, lint limpio, `npm audit` en **0 vulnerabilidades** y 74/74
+> pruebas Pester. Quality Gate informativo (gate «OVA Nequi - Código
+> completo», predeterminado en los tres proyectos) y SonarQube apagado al
+> final de cada pipeline. Las incidencias 08 («Sin CI/CD»), 03 (Secure
+> Storage) y 06 (testing) están resueltas; la deuda restante vigente es la
+> autenticación remota (02, 11), E2E (07), idempotencia/duplicados,
+> PWA completa (04) y firma release. Incidencias abiertas conocidas de
+> este ciclo:
+> - Aviso cosmético del builder de pruebas de Angular 22 sobre
+>   `polyfills.ts`/`zone-flags.ts` (el archivo sí entra en el bundle).
+> - WARN de resaltado SCSS de `home.page.scss` en Sonar (no impide el
+>   análisis) y aviso de browserslist fuera del soporte de Angular.
+> - Dependencias bloqueadas por peers del ecosistema: ESLint 10, Vitest 5,
+>   TypeScript 7 y zone.js 0.16; se actualizarán cuando el ecosistema lo
+>   permita.
+> - `npm ci` puede ser muy lento según la red (hasta 49 min en
+>   Laboratory); los cortes transitorios de SonarQube se absorben con
+>   reintentos.
+> Consultar [`26-current-state-baseline.md`](./26-current-state-baseline.md)
+> y [`24-ci-cd-strategy.md`](./24-ci-cd-strategy.md).
+
 > Estado CI vigente (5 de diciembre de 2026): Jenkins y el análisis SonarQube
 > están configurados; polling SCM y scanner deben validarse en la siguiente
 > ejecución. El webhook de GitHub, registry, CD y despliegue siguen pendientes.
