@@ -1,5 +1,5 @@
 import { Component, inject, ChangeDetectorRef, OnInit } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import { IONIC_COMPONENTS } from '../../ionic.imports';
 import { Router, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { StorageService } from '../../services/storage.service';
@@ -11,7 +11,7 @@ import { isValidEmail } from '../../utils/email';
   templateUrl: 'login.page.html',
   styleUrls: ['login.page.scss'],
   standalone: true,
-  imports: [IonicModule, FormsModule, RouterModule]
+  imports: [IONIC_COMPONENTS, FormsModule, RouterModule]
 })
 export class LoginPage implements OnInit {
   private router = inject(Router);

@@ -1,5 +1,5 @@
 import { Component, inject, ChangeDetectorRef } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import { IONIC_COMPONENTS } from '../../ionic.imports';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { StorageService, AppSettings } from '../../services/storage.service';
@@ -11,7 +11,7 @@ import { isValidEmail } from '../../utils/email';
   templateUrl: 'register.page.html',
   styleUrls: ['register.page.scss'],
   standalone: true,
-  imports: [IonicModule, FormsModule, RouterModule]
+  imports: [IONIC_COMPONENTS, FormsModule, RouterModule]
 })
 export class RegisterPage {
   private router = inject(Router);
