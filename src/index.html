@@ -19,6 +19,27 @@
   <meta name="mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-status-bar-style" content="black"/>
   <link rel="manifest" href="manifest.webmanifest">
+
+  <script>
+    // Errores ocurridos antes de que la aplicación arranque. LoggingService los
+    // recoge al iniciar y los pasa a su log. Nunca debe interrumpir el arranque.
+    (function () {
+      var buffer = window.__ovaEarlyDiagnostics = [];
+      function record(level, message, details) {
+        try {
+          buffer.push({ level: level, message: String(message), details: details || null, timestamp: new Date().toISOString() });
+          if (buffer.length > 50) { buffer.shift(); }
+        } catch (ignored) { }
+      }
+      window.addEventListener('error', function (event) {
+        record('error', event.message || 'Error global antes del arranque', { source: event.filename, line: event.lineno, column: event.colno });
+      });
+      window.addEventListener('unhandledrejection', function (event) {
+        var reason = event.reason;
+        record('error', 'Promesa rechazada antes del arranque', { reason: reason && reason.message ? reason.message : String(reason) });
+      });
+    })();
+  </script>
 </head>
 
 <body>

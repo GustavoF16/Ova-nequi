@@ -1,24 +1,24 @@
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import { Component, inject, ChangeDetectorRef, OnInit } from '@angular/core';
+import { IONIC_COMPONENTS } from '../../ionic.imports';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { StorageService, AppSettings } from '../../services/storage.service';
-import { LoggingService } from '../../services/logging.service';
+import { LoggingService, LogExportFormat } from '../../services/logging.service';
 
 @Component({
   selector: 'app-configuracion',
   templateUrl: 'configuracion.page.html',
   standalone: true,
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
-    IonicModule,
+    IONIC_COMPONENTS,
     FormsModule,
     RouterModule
   ]
 })
-export class ConfiguracionPage {
+export class ConfiguracionPage implements OnInit {
   private storageService = inject(StorageService);
   private loggingService = inject(LoggingService);
+  private changeDetector = inject(ChangeDetectorRef);
 
   modoOscuro: boolean = false;
 
@@ -26,8 +26,13 @@ export class ConfiguracionPage {
 
   mensaje: string = '';
 
-  constructor() {
-    this.cargarConfiguracion();
+  ecoDepuracion: boolean = false;
+
+  ngOnInit(): void {
+    this.ecoDepuracion = this.loggingService.isDevEchoEnabled();
+    void this.cargarConfiguracion().catch(error =>
+      console.error('No se pudo cargar la configuración', error)
+    );
   }
 
   async cargarConfiguracion() {
@@ -48,6 +53,7 @@ export class ConfiguracionPage {
       this.tamanoTexto = settings.tamanoTexto;
       this.aplicarConfiguracion(settings);
     }
+    this.changeDetector.markForCheck();
   }
 
   async cambiarModo() {
@@ -66,6 +72,7 @@ export class ConfiguracionPage {
 
     this.aplicarConfiguracion(settings);
     this.mensaje = this.modoOscuro ? '🌙 Modo oscuro activado' : '☀️ Modo claro activado';
+    this.changeDetector.markForCheck();
   }
 
   async cambiarTexto() {
@@ -84,17 +91,32 @@ export class ConfiguracionPage {
 
     this.aplicarConfiguracion(settings);
     this.mensaje = '🔤 Tamaño de texto cambiado';
+    this.changeDetector.markForCheck();
 
   }
 
-  exportarLogs(): void {
-    this.loggingService.export();
-    this.mensaje = '📄 Registros de diagnóstico exportados';
+  async exportarLogs(formato: LogExportFormat = 'json'): Promise<void> {
+    try {
+      const result = await this.loggingService.export(formato);
+      this.mensaje = `📄 Registros exportados (${formato.toUpperCase()}): ${result.destination}`;
+    } catch (error) {
+      this.mensaje = '⚠️ No se pudieron exportar los registros';
+      this.loggingService.error('logs', 'No se pudieron exportar los registros', error);
+    }
+    this.changeDetector.markForCheck();
   }
 
   limpiarLogs(): void {
     this.loggingService.clear();
     this.mensaje = '🧹 Registros de diagnóstico eliminados';
+  }
+
+  cambiarEcoDepuracion(): void {
+    this.loggingService.setDevEcho(this.ecoDepuracion);
+    this.mensaje = this.ecoDepuracion
+      ? '🐞 Eco de depuración activado (visible en logcat)'
+      : 'Eco de depuración desactivado';
+    this.changeDetector.markForCheck();
   }
 
   private aplicarConfiguracion(settings: AppSettings) {

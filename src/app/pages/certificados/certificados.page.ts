@@ -1,5 +1,5 @@
-import { Component, OnDestroy, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { IONIC_COMPONENTS } from '../../ionic.imports';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { jsPDF } from 'jspdf';
@@ -22,9 +22,8 @@ export const CertificateDocument = {
   templateUrl: 'certificados.page.html',
   styleUrls: ['certificados.page.scss'],
   standalone: true,
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
-    IonicModule,
+    IONIC_COMPONENTS,
     FormsModule,
     RouterModule
   ]
@@ -33,6 +32,7 @@ export class CertificadosPage implements OnInit, OnDestroy {
 
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
+  private changeDetector = inject(ChangeDetectorRef);
 
   isOnline = true;
   private networkSubscription!: Subscription;
@@ -53,8 +53,10 @@ export class CertificadosPage implements OnInit, OnDestroy {
       );
   }
 
-  ionViewWillEnter() {
-    this.cargarCertificado();
+  ionViewWillEnter(): void {
+    void this.cargarCertificado().catch(error =>
+      console.error('No se pudo cargar el certificado', error)
+    );
   }
 
   ngOnDestroy() {
@@ -91,6 +93,7 @@ export class CertificadosPage implements OnInit, OnDestroy {
     if (saved) {
       this.fecha = saved.fecha;
     }
+    this.changeDetector.markForCheck();
   }
 
   /**
@@ -146,6 +149,7 @@ export class CertificadosPage implements OnInit, OnDestroy {
         '✅ Certificado generado correctamente';
     } finally {
       this.generando = false;
+      this.changeDetector.markForCheck();
     }
   }
 
@@ -158,7 +162,7 @@ export class CertificadosPage implements OnInit, OnDestroy {
 
       this.mensaje =
         '⚠️ Debes completar todos los módulos, la simulación y la encuesta antes de descargar el certificado.';
-
+      this.changeDetector.markForCheck();
       return;
     }
 
@@ -394,6 +398,8 @@ export class CertificadosPage implements OnInit, OnDestroy {
       this.mensaje =
         '📄 PDF descargado correctamente';
     }
+
+    this.changeDetector.markForCheck();
   }
 
 }

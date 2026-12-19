@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { DestroyRef, Injectable, inject } from '@angular/core';
 import { BehaviorSubject, firstValueFrom } from 'rxjs';
 import { Capacitor } from '@capacitor/core';
 import { SecureStorage } from '@aparajita/capacitor-secure-storage';
@@ -6,6 +6,9 @@ import { DatabaseService } from './database.service';
 import { NetworkService } from './network.service';
 import { ApiService } from './api.service';
 import { LoggingService } from './logging.service';
+
+/** Cada cuánto se reintenta enviar la cola si sigue habiendo pendientes. */
+const PENDING_SYNC_RETRY_MS = 60_000;
 
 export interface AppSettings {
   modoOscuro: boolean;
@@ -103,13 +106,51 @@ export class StorageService {
 
   constructor() {
     this.networkService.online$.subscribe(async online => {
-      if (online && this.initialized) {
-        const count = await this.flushPendingSyncQueue();
-        if (count > 0) {
-          this.loggingService.info('sync', 'Elementos pendientes sincronizados', { count });
-        }
+      this.loggingService.trace('sync', 'Cambio de conexión', {
+        enLinea: online,
+        inicializado: this.initialized
+      });
+      if (online) {
+        await this.retryPendingSync('red recuperada');
       }
     });
+
+    const retryTimer = setInterval(() => {
+      void this.retryPendingSync('reintento periódico');
+    }, PENDING_SYNC_RETRY_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(retryTimer));
+  }
+
+  /**
+   * Intenta vaciar la cola pendiente. Se llama al recuperar la red y cada
+   * minuto: antes solo se enviaba al guardar un dato nuevo, así que si la red
+   * volvía sin disparar el evento "online" los pendientes se quedaban ahí.
+   */
+  private async retryPendingSync(reason: string): Promise<void> {
+    if (!this.initialized || !this.networkService.isOnline) {
+      return;
+    }
+
+    const queue = await this.loadPendingSyncQueue();
+    const currentUserEmail = await this.getCurrentUserEmail();
+    const pendingForCurrentUser = currentUserEmail
+      ? queue.filter(item => item.userEmail === currentUserEmail).length
+      : 0;
+
+    if (pendingForCurrentUser === 0) {
+      // Lo que quede en la cola pertenece a otras sesiones: no se toca.
+      return;
+    }
+
+    const count = await this.flushPendingSyncQueue();
+    if (count > 0) {
+      this.loggingService.info('sync', 'Elementos pendientes sincronizados', { count, motivo: reason });
+    } else {
+      this.loggingService.trace('sync', 'La cola pendiente sigue sin sincronizarse', {
+        motivo: reason,
+        pendientes: pendingForCurrentUser
+      });
+    }
   }
 
   async init() {
@@ -118,14 +159,19 @@ export class StorageService {
     }
 
     this.initializing = true;
-    this.isNative = Capacitor.getPlatform() !== 'web';
+    try {
+      this.isNative = Capacitor.getPlatform() !== 'web';
 
-    if (this.isNative) {
-      await this.databaseService.initDB();
+      if (this.isNative) {
+        await this.databaseService.initDB();
+      }
+
+      this.initialized = true;
+    } finally {
+      // Si initDB falla, permitir que el próximo acceso lo vuelva a intentar
+      // en lugar de dejar la app sin base de datos para siempre.
+      this.initializing = false;
     }
-
-    this.initialized = true;
-    this.initializing = false;
 
     await this.updatePendingSyncCount();
 
@@ -151,7 +197,7 @@ export class StorageService {
     }
 
     const value = await this.loadValue('progress');
-    return value !== null ? parseFloat(value) || 0 : 0;
+    return value !== null ? Number.parseFloat(value) || 0 : 0;
   }
 
   async saveSettings(settings: AppSettings) {
@@ -215,7 +261,7 @@ export class StorageService {
     const email = await this.getCurrentUserEmail();
     if (!email) {
       const value = await this.loadValue('progress');
-      return value !== null ? parseFloat(value) || 0 : 0;
+      return value !== null ? Number.parseFloat(value) || 0 : 0;
     }
 
     return await this.loadOverallProgressForUser(email);
@@ -250,7 +296,13 @@ export class StorageService {
 
   async loadUserProgressMap(email: string): Promise<UserProgressMap | null> {
     const value = await this.loadValue(this.getProgressKey(email));
-    return value ? JSON.parse(value) as UserProgressMap : null;
+    const progressMap = value ? JSON.parse(value) as UserProgressMap : null;
+    this.loggingService.trace('progress', 'Mapa de progreso leído', {
+      usuario: email,
+      claves: progressMap ? Object.keys(progressMap).join(',') : 'sin datos',
+      general: progressMap && typeof progressMap.overall === 'number' ? progressMap.overall : undefined
+    });
+    return progressMap;
   }
 
   async saveOverallProgressForUser(email: string, progreso: number) {
@@ -663,22 +715,39 @@ export class StorageService {
     const pendingForCurrentUser = queue.filter(
       item => item.userEmail === currentUserEmail
     );
-    const failedItems: PendingSyncItem[] = queue.filter(
-      item => item.userEmail !== currentUserEmail
-    );
+    this.loggingService.trace('sync', 'Procesando cola pendiente', {
+      total: queue.length,
+      delUsuario: pendingForCurrentUser.length,
+      usuario: currentUserEmail
+    });
+
+    const processedIds = new Set(pendingForCurrentUser.map(item => item.id));
+    const failedItems: PendingSyncItem[] = [];
 
     for (const item of pendingForCurrentUser) {
       try {
         await this.sendPendingItem(item);
-      } catch {
+        this.loggingService.trace('sync', 'Elemento sincronizado', {
+          tipo: item.type,
+          usuario: item.userEmail
+        });
+      } catch (error) {
         failedItems.push(item);
+        this.loggingService.warn('sync', 'Elemento sigue pendiente', {
+          tipo: item.type,
+          usuario: item.userEmail,
+          error: this.describeSyncError(error)
+        });
       }
     }
 
-    await this.savePendingSyncQueue(failedItems);
-    return pendingForCurrentUser.length - failedItems.filter(
-      item => item.userEmail === currentUserEmail
-    ).length;
+    // Se relee la cola por si se encolaron elementos nuevos mientras se
+    // enviaba: así no se pierden al reescribir la cola al final.
+    const latestQueue = await this.loadPendingSyncQueue();
+    const remaining = latestQueue.filter(item => !processedIds.has(item.id));
+
+    await this.savePendingSyncQueue([...remaining, ...failedItems]);
+    return pendingForCurrentUser.length - failedItems.length;
   }
 
   private async sendPendingItem(item: PendingSyncItem): Promise<void> {
@@ -716,6 +785,25 @@ export class StorageService {
     return email;
   }
 
+  /** Extrae un mensaje legible de un error HTTP o de red para el log. */
+  private describeSyncError(error: unknown): string {
+    if (error instanceof Error) {
+      return error.message;
+    }
+
+    if (typeof error === 'object' && error !== null) {
+      const candidate = error as { message?: unknown; status?: unknown; statusText?: unknown };
+      if (typeof candidate.message === 'string' && candidate.message) {
+        return candidate.message;
+      }
+      if (candidate.status !== undefined) {
+        return `status ${String(candidate.status)} ${String(candidate.statusText ?? '')}`.trim();
+      }
+    }
+
+    return String(error);
+  }
+
   private async updatePendingSyncCount() {
     const queue = await this.loadPendingSyncQueue();
     this.pendingSyncSubject.next(queue.length);
@@ -745,6 +833,11 @@ export class StorageService {
 
   private async saveValue(key: string, value: string) {
     await this.init();
+    this.loggingService.trace('storage', 'Guardando valor', {
+      clave: key,
+      bytes: value.length,
+      destino: this.isNative ? (this.shouldUseSecureStorage(key) ? 'almacenamiento-seguro' : 'sqlite') : 'localStorage'
+    });
 
     if (this.isNative) {
       if (this.shouldUseSecureStorage(key)) {
@@ -762,25 +855,34 @@ export class StorageService {
   private async loadValue(key: string): Promise<string | null> {
     await this.init();
 
+    let value: string | null;
     if (this.isNative) {
       if (this.shouldUseSecureStorage(key)) {
-        const value = await this.secureGet(key);
-        if (value !== null) return value;
-
-        const legacyValue = await this.databaseService.getItem(key);
-        if (legacyValue !== null) {
-          await this.secureSet(key, legacyValue);
-          await this.databaseService.removeItem(key);
-          return legacyValue;
+        value = await this.secureGet(key);
+        if (value === null) {
+          const legacyValue = await this.databaseService.getItem(key);
+          if (legacyValue !== null) {
+            await this.secureSet(key, legacyValue);
+            await this.databaseService.removeItem(key);
+            value = legacyValue;
+          }
         }
-
-        return null;
+      } else {
+        value = await this.databaseService.getItem(key);
       }
-
-      return this.databaseService.getItem(key);
+    } else {
+      value = this.getWebItem(key);
     }
 
-    return this.getWebItem(key);
+    this.loggingService.trace('storage', 'Leyendo valor', {
+      clave: key,
+      encontrado: value !== null,
+      bytes: value ? value.length : 0,
+      origen: this.isNative
+        ? (this.shouldUseSecureStorage(key) ? 'almacenamiento-seguro' : 'sqlite')
+        : 'localStorage'
+    });
+    return value;
   }
 
   private shouldUseSecureStorage(key: string): boolean {

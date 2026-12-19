@@ -1,8 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { IonicModule } from '@ionic/angular';
+import { IONIC_COMPONENTS } from '../../ionic.imports';
 import { Subscription } from 'rxjs';
 import { NetworkService } from '../../services/network.service';
 import { SendMoneyLessonAnswers, SendMoneyLessonRecord, StorageService } from '../../services/storage.service';
@@ -12,12 +12,12 @@ import { SendMoneyLessonAnswers, SendMoneyLessonRecord, StorageService } from '.
   templateUrl: 'enviar-dinero.page.html',
   styleUrls: ['enviar-dinero.page.scss'],
   standalone: true,
-  changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [IonicModule, CommonModule, FormsModule, RouterModule]
+  imports: [IONIC_COMPONENTS, CommonModule, FormsModule, RouterModule]
 })
 export class EnviarDineroPage implements OnInit, OnDestroy {
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
+  private changeDetector = inject(ChangeDetectorRef);
   private networkSubscription!: Subscription;
 
   isOnline = true;
@@ -53,12 +53,15 @@ export class EnviarDineroPage implements OnInit, OnDestroy {
     { label: 'Repetir el envío varias veces de inmediato', value: 'repetir-envio' }
   ];
 
-  constructor() {
-    void this.cargarLeccionGuardada();
-  }
-
   ngOnInit() {
-    this.networkSubscription = this.networkService.online$.subscribe(status => this.isOnline = status);
+    void this.cargarLeccionGuardada().catch(error =>
+      console.error('No se pudo cargar la lección guardada', error)
+    );
+
+    this.networkSubscription = this.networkService.online$.subscribe(status => {
+      this.isOnline = status;
+      this.changeDetector.markForCheck();
+    });
   }
 
   ngOnDestroy() {
@@ -81,6 +84,7 @@ export class EnviarDineroPage implements OnInit, OnDestroy {
     if (saved.completed) {
       this.mensaje = '✅ Ya completaste este módulo. Puedes volver a responder para mejorar tu puntaje.';
     }
+    this.changeDetector.markForCheck();
   }
 
   async calificarRespuestas() {
@@ -121,5 +125,6 @@ export class EnviarDineroPage implements OnInit, OnDestroy {
     this.mensaje = completed
       ? '🎉 Respuestas correctas. Ya dominas los pasos básicos para enviar dinero.'
       : '👍 Buen intento. Revisa la guía y vuelve a intentarlo para mejorar tu puntaje.';
+    this.changeDetector.markForCheck();
   }
 }

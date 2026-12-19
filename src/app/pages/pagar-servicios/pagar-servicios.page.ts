@@ -1,8 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { IonicModule } from '@ionic/angular';
+import { IONIC_COMPONENTS } from '../../ionic.imports';
 import { Subscription } from 'rxjs';
 import { NetworkService } from '../../services/network.service';
 import { PayServicesAttempt, StorageService } from '../../services/storage.service';
@@ -19,12 +19,12 @@ interface WordSearchWord {
   templateUrl: 'pagar-servicios.page.html',
   styleUrls: ['pagar-servicios.page.scss'],
   standalone: true,
-  changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [IonicModule, CommonModule, FormsModule, RouterModule]
+  imports: [IONIC_COMPONENTS, CommonModule, FormsModule, RouterModule]
 })
 export class PagarServiciosPage implements OnInit, OnDestroy {
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
+  private changeDetector = inject(ChangeDetectorRef);
   private networkSubscription!: Subscription;
 
   isOnline = true;
@@ -151,12 +151,14 @@ export class PagarServiciosPage implements OnInit, OnDestroy {
     this.history = await this.storageService.loadPayServicesHistory();
     this.attempts = this.history.length;
     this.correctAttempts = this.history.filter(item => item.completed).length;
+    this.changeDetector.markForCheck();
   }
 
   private async loadHistory() {
     this.history = await this.storageService.loadPayServicesHistory();
     this.attempts = this.history.length;
     this.correctAttempts = this.history.filter(item => item.completed).length;
+    this.changeDetector.markForCheck();
   }
 
   private clean(value: string): string {

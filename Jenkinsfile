@@ -105,7 +105,7 @@ pipeline {
                             bat 'if exist ".scannerwork\\report-task.txt" del /q ".scannerwork\\report-task.txt"'
                             int scannerStatus = bat(
                                 returnStatus: true,
-                                script: "\"${scannerHome}\\bin\\sonar-scanner.bat\" -Dsonar.projectKey=%OVA_SONAR_PROJECT% -Dsonar.projectName=%OVA_SONAR_PROJECT%"
+                                script: "\"${scannerHome}\\bin\\sonar-scanner.bat\" -Dsonar.projectKey=%OVA_SONAR_PROJECT% -Dsonar.projectName=%OVA_SONAR_PROJECT% -Dsonar.projectVersion=%BUILD_NUMBER%"
                             )
                             if (scannerStatus == 0) {
                                 int taskStatus = bat(
@@ -191,7 +191,7 @@ pipeline {
 
         stage('Docker Build') {
             steps {
-                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker.exe" build -t "%OVA_IMAGE%" .'
+                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker.exe" build --build-arg GIT_COMMIT=%GIT_COMMIT% --build-arg GIT_BRANCH=%OVA_BRANCH% -t "%OVA_IMAGE%" .'
             }
         }
 

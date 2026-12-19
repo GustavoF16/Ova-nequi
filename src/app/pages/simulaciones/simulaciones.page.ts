@@ -1,5 +1,5 @@
-import { Component, OnDestroy, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { IONIC_COMPONENTS } from '../../ionic.imports';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -11,9 +11,8 @@ import { NetworkService } from '../../services/network.service';
   templateUrl: 'simulaciones.page.html',
   styleUrls: ['simulaciones.page.scss'],
   standalone: true,
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
-    IonicModule,
+    IONIC_COMPONENTS,
     FormsModule,
     RouterModule
   ]
@@ -21,6 +20,7 @@ import { NetworkService } from '../../services/network.service';
 export class SimulacionesPage implements OnInit, OnDestroy {
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
+  private changeDetector = inject(ChangeDetectorRef);
   isOnline = true;
   private networkSubscription!: Subscription;
 
@@ -29,11 +29,11 @@ export class SimulacionesPage implements OnInit, OnDestroy {
   mensaje: string = '';
   enviando = false;
 
-  constructor() {
-    this.cargarSimulacion();
-  }
-
   ngOnInit() {
+    void this.cargarSimulacion().catch(error =>
+      console.error('No se pudo cargar la simulación guardada', error)
+    );
+
     this.networkSubscription = this.networkService.online$.subscribe(
       status => this.isOnline = status
     );
@@ -50,6 +50,7 @@ export class SimulacionesPage implements OnInit, OnDestroy {
       this.numero = saved.numero;
       this.monto = saved.monto;
     }
+    this.changeDetector.markForCheck();
   }
 
   async enviar() {
@@ -73,6 +74,7 @@ export class SimulacionesPage implements OnInit, OnDestroy {
       this.mensaje = '✅ Dinero enviado correctamente';
     } finally {
       this.enviando = false;
+      this.changeDetector.markForCheck();
     }
   }
 

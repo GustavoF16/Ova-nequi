@@ -1,5 +1,5 @@
-import { Component, inject, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import { Component, inject, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';
+import { IONIC_COMPONENTS } from '../ionic.imports';
 import { Router, RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { StorageService, AppSettings } from '../services/storage.service';
@@ -10,27 +10,30 @@ import { NetworkService } from '../services/network.service';
   templateUrl: 'home.page.html',
   styleUrls: ['home.page.scss'], // <-- ESTA ES LA CORRECCIÓN
   standalone: true,
-  changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [IonicModule, RouterModule]
+  imports: [IONIC_COMPONENTS, RouterModule]
 })
 export class HomePage implements OnInit, OnDestroy {
 
   private router = inject(Router);
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
+  private changeDetector = inject(ChangeDetectorRef);
 
   isOnline = true;
   private networkSubscription!: Subscription;
 
   bienvenida: string = '';
 
-  constructor() {
-    this.cargarBienvenida();
-  }
-
   ngOnInit() {
+    void this.cargarBienvenida().catch(error =>
+      console.error('No se pudo cargar el mensaje de bienvenida', error)
+    );
+
     this.networkSubscription = this.networkService.online$.subscribe(
-      status => this.isOnline = status
+      status => {
+        this.isOnline = status;
+        this.changeDetector.markForCheck();
+      }
     );
   }
 
@@ -56,18 +59,20 @@ export class HomePage implements OnInit, OnDestroy {
         this.aplicarConfiguracion(settings);
       }
 
+      this.changeDetector.markForCheck();
       return;
     }
 
     this.bienvenida =
       'Bienvenido a OVA NEQUI';
+    this.changeDetector.markForCheck();
   }
 
   async logout() {
 
     await this.storageService.logout();
 
-    this.router.navigate(['/login']);
+    await this.router.navigate(['/login']);
   }
 
   private aplicarConfiguracion(

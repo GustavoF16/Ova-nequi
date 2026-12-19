@@ -1,22 +1,23 @@
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import { Component, inject, ChangeDetectorRef } from '@angular/core';
+import { IONIC_COMPONENTS } from '../../ionic.imports';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { StorageService, AppSettings } from '../../services/storage.service';
 import { LoggingService } from '../../services/logging.service';
+import { isValidEmail } from '../../utils/email';
 
 @Component({
   selector: 'app-register',
   templateUrl: 'register.page.html',
   styleUrls: ['register.page.scss'],
   standalone: true,
-  changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [IonicModule, FormsModule, RouterModule]
+  imports: [IONIC_COMPONENTS, FormsModule, RouterModule]
 })
 export class RegisterPage {
   private router = inject(Router);
   private storageService = inject(StorageService);
   private loggingService = inject(LoggingService);
+  private changeDetector = inject(ChangeDetectorRef);
 
   nombre: string = '';
   apellido: string = '';
@@ -37,6 +38,11 @@ export class RegisterPage {
       const email = this.email.trim().toLowerCase();
       const password = this.password.trim();
       const confirmPassword = this.confirmPassword.trim();
+      this.loggingService.trace('register', 'Intento de registro', {
+        campos: ['nombre', 'apellido', 'cedula', 'email', 'password', 'confirmPassword'],
+        email,
+        cedula
+      });
 
       if (!nombre || !apellido || !cedula) {
         this.mensaje = '⚠️ Ingresa nombre, apellido y cédula';
@@ -48,7 +54,7 @@ export class RegisterPage {
         return;
       }
 
-      if (!this.isValidEmail(email)) {
+      if (!isValidEmail(email)) {
         this.mensaje = '⚠️ Ingresa un correo electrónico válido';
         return;
       }
@@ -72,6 +78,7 @@ export class RegisterPage {
 
       if (existingUser) {
         this.mensaje = '⚠️ Este usuario ya existe. Inicia sesión.';
+        this.changeDetector.markForCheck();
         return;
       }
 
@@ -94,23 +101,26 @@ export class RegisterPage {
       await this.storageService.saveSettingsForUser(email, settings);
 
       this.mensaje = '✅ Cuenta creada correctamente. Ahora inicia sesión.';
+      this.loggingService.trace('register', 'Cuenta creada', { email, ruta: '/login' });
+      this.changeDetector.markForCheck();
 
       setTimeout(() => {
-        this.router.navigate(['/login']);
+        void this.router.navigate(['/login']);
       }, 1500);
 
-    } catch {
-      this.loggingService.error('register', 'No se pudo crear la cuenta');
+    } catch (error) {
+      this.loggingService.error(
+        'register',
+        'No se pudo crear la cuenta',
+        error instanceof Error ? error.message : String(error)
+      );
       this.mensaje = '❌ No se pudo crear la cuenta. Inténtalo de nuevo.';
+      this.changeDetector.markForCheck();
     }
   }
 
   goToLogin() {
-    this.router.navigate(['/login']);
-  }
-
-  private isValidEmail(email: string): boolean {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    void this.router.navigate(['/login']);
   }
 
   private isStrongPassword(password: string): boolean {

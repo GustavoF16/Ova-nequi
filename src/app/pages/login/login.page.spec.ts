@@ -102,6 +102,41 @@ describe('LoginPage', () => {
         expect(router.navigate).toHaveBeenCalledWith(['/home']);
     });
 
+    it('reports a wrong password without creating a session', async () => {
+        storageService.loadUserProfile.mockResolvedValue({
+            email: 'ana@example.com',
+            passwordHash: 'stored-hash',
+            salt: 'stored-salt'
+        });
+        storageService.verifyPassword.mockResolvedValue(false);
+        component.email = 'ana@example.com';
+        component.password = 'incorrecta';
+
+        await component.login();
+
+        expect(component.mensaje).toContain('Contraseña incorrecta');
+        expect(storageService.saveLogin).not.toHaveBeenCalled();
+        expect(router.navigate).not.toHaveBeenCalled();
+    });
+
+    it('precarga el correo de la sesión guardada', async () => {
+        storageService.loadLogin.mockResolvedValue({ email: 'ana@example.com' });
+
+        await component.cargarLogin();
+
+        expect(component.email).toBe('ana@example.com');
+    });
+
+    it('no rompe la app si falla la carga del login guardado', async () => {
+        storageService.loadLogin.mockRejectedValue(new Error('fallo'));
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+        component.ngOnInit();
+
+        await vi.waitFor(() => expect(error).toHaveBeenCalled());
+        error.mockRestore();
+    });
+
     it('migrates a legacy password to a hash after successful login', async () => {
         storageService.loadUserProfile.mockResolvedValue({
             email: 'ana@example.com',
