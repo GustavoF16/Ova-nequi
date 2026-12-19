@@ -92,7 +92,7 @@ Android
 
 ```text
 
-Capacitor 8
+Capacitor 9
 
 ```
 
@@ -401,13 +401,13 @@ android/variables.gradle
 
 ```text
 
-24
+26
 
 ```
 
 
 
-Android 7.0
+Android 8.0
 
 
 
@@ -421,9 +421,13 @@ Android 7.0
 
 ```text
 
-36
+37
 
 ```
+
+
+
+Android 17 (API 37)
 
 
 
@@ -437,7 +441,7 @@ Android 7.0
 
 ```text
 
-36
+37
 
 ```
 

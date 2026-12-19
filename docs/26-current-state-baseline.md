@@ -1,5 +1,72 @@
 # 26 - Línea Base Técnica Actual
 
+## Actualización de CI/CD — 19 de diciembre de 2026
+
+Esta sección prevalece sobre todas las fotografías anteriores de CI/CD de
+este documento. Fecha local del equipo en Colombia.
+
+### Promoción completa Integration → Laboratory → main
+
+- La cadena se promovió con PRs manuales: #72 a #76 hacia `Integration`,
+  #78 `Integration` → `Laboratory` y #79 `Laboratory` → `main`.
+- Builds en `SUCCESS`: `OVA-Nequi-Integration` #37, `OVA-Nequi-Laboratory`
+  #5 (`e5d1cbf`) y `OVA-Nequi-Pipeline` #26 (`43c18b7`).
+- **Producción desplegada** en `43c18b730ca3d4fb2bd568630fbff4173d8f5dbc`:
+  contenedor `ova-nequi-app` activo con la imagen
+  `ova-nequi:main-43c18b730ca3d4fb2bd568630fbff4173d8f5dbc` en el puerto
+  8080. `ova-nequi-laboratory` y `ova-nequi-integration` quedaron
+  detenidos; nunca hay dos ambientes web activos.
+- El `docker build` recibe `GIT_COMMIT` y `GIT_BRANCH` como build-args, así
+  que la cabecera del log de la web muestra el commit real (`43c18b7`,
+  rama `main`).
+- GitHub Actions en verde para el mismo commit: CI #259 y APK #175. El APK
+  debe descargarse de Actions e instalarse manualmente en el dispositivo.
+
+### Calidad y SonarQube
+
+- **188 pruebas** en verde, cobertura de líneas **90.93 %**, lint limpio.
+- Quality Gate informativo: no bloquea el despliegue; un análisis
+  incompleto sí lo detiene. Se creó en la UI el gate
+  **«OVA Nequi - Código completo»** (condiciones sobre *Overall Code*:
+  cobertura ≥ 80 %, duplicación ≤ 3 %, ratings A/A/A) y se dejó como
+  predeterminado para los tres proyectos.
+- `Jenkinsfile` pasa `-Dsonar.projectVersion=%BUILD_NUMBER%`, de modo que
+  cada build registra su número de build como versión del proyecto.
+- El análisis de main presentó cortes transitorios del servidor; la
+  pipeline esperó la recuperación, reintentó y terminó con el análisis
+  cargado: reporte
+  `SonarQube-Reportes\20261219-090240_main_43c18b7`, Quality Gate `OK`.
+- SonarQube quedó **apagado** al final de la pipeline, como en los ciclos
+  anteriores.
+
+### Versiones vigentes en producción (19 de diciembre de 2026)
+
+| Componente | Versión |
+|---|---|
+| Angular / CLI / build | 22.3.4 / 22.3.2 |
+| Ionic / toolkit | 9.1.1 / 13 |
+| Capacitor core, cli, android y plugins oficiales | 9.2.0 |
+| @capacitor-community/sqlite | 9.0.0 |
+| TypeScript | 6.0.3 |
+| ionicons | 8.1.1 |
+| Playwright | 1.66.1 |
+| Android compileSdk / targetSdk | 37 (Android 17) |
+| Android minSdk | 26 |
+| AGP / Gradle / google-services | 9.4.1 / 9.8.2 / 4.5.0 |
+| @aparajita/capacitor-secure-storage | 8.0.1 (sin versión 9; validado en el dispositivo) |
+
+Quedan bloqueadas por peers del ecosistema, sin fecha: ESLint 10
+(angular-eslint/typescript-eslint exigen 9), Vitest 5 (`@angular/build`
+22 fija 4), TypeScript 7 y zone.js 0.16 (los fija Angular).
+
+### Validación funcional del ciclo
+
+- Web y APK: login/registro con almacenamiento seguro, módulos, cola
+  offline (simulation, survey y certificate con HTTP 201 al reconectar),
+  certificado PDF.
+- Log exportado con **0 errores** y cabecera con versión, rama y commit
+  reales. Eco de depuración opcional en **Configuración**.
+
 ## Actualización de CI/CD verificada — 14 de diciembre de 2026
 
 Esta sección prevalece sobre las fotografías anteriores de CI/CD de este
@@ -117,6 +184,23 @@ Los tres ambientes usan temporalmente el mismo proyecto Supabase. Ver
   `latest`, `main-preserved-462f528`, entre otras).
 - La promoción fue manual con PR: #43 `Integration` → `Laboratory` y
   #44 `Laboratory` → `main`.
+
+### 15 de diciembre de 2026: Angular 22 en producción
+
+- Angular **22.3.3**, CLI 22.3.1, @angular-eslint 22.8.0 y TypeScript
+  **6.0.3** (PR #48 y #49).
+- `npm audit`: **0 vulnerabilidades** (antes 5 moderadas y 1 alta).
+- Builds finales de la cadena, todos `SUCCESS`: Integration #11
+  (`b6156e7`), Laboratory #3 (`6d0e6fb`) y main #24 (`e39086f`).
+- Estado final: `ova-nequi-app` activo con `ova-nequi:main-e39086f…` y
+  `http://localhost:8080` con HTTP 200; `ova-nequi-laboratory` y
+  `ova-nequi-integration` detenidos; SonarQube apagado.
+- El Quality Gate salió `ERROR` en los tres ambientes y no bloqueó
+  ningún despliegue.
+- Limitaciones que permanecen: el aviso cosmético de
+  `polyfills.ts`/`zone-flags.ts` del builder de pruebas de Angular 22
+  (el archivo se incluye igual en el bundle) y la migración pendiente de
+  `ChangeDetectionStrategy.Eager` a OnPush.
 
 ## Pausa y traslado de equipo — 10 de diciembre de 2026
 
@@ -287,15 +371,16 @@ versiones y comandos que estaban vigentes en su fecha.
 ## Identidad del proyecto
 
 - Nombre: OVA Nequi.
-- Rama de trabajo utilizada: `feature/entrega-semana5-jenkins`.
+- Rama de trabajo utilizada: `feature/entrega-semana5-jenkins` (histórica);
+  hoy la rama estable de desarrollo es `Integration`.
 - Tipo: aplicación educativa web, PWA y Android.
 - Público principal: personas adultas mayores con discapacidad auditiva.
-- Frontend: Angular 20 e Ionic 8.
-- Runtime móvil: Capacitor 8.
-- Lenguaje: TypeScript 5.9.
+- Frontend: Angular 22.3.4 e Ionic 9.1.1.
+- Runtime móvil: Capacitor 9.2.0.
+- Lenguaje: TypeScript 6.0.3.
 - Persistencia local: `localStorage` en Web y SQLite en Android.
 - Persistencia sensible nativa: `@aparajita/capacitor-secure-storage` 8.0.1.
-- Pruebas: Jasmine, Karma y Angular TestBed.
+- Pruebas: Vitest 4 con Chrome vía Playwright y cobertura Istanbul.
 - Backend remoto: Supabase Free mediante API REST.
 
 ## Estado CI/CD actualizado — 5 de diciembre de 2026
@@ -477,7 +562,12 @@ aplicación a terceros:
 - Registra errores HTTP con método, URL, estado y duración mediante el
   interceptor [`logging.interceptor.ts`](../src/app/interceptors/logging.interceptor.ts).
 - Registra fallos y recuperaciones de sincronización offline.
-- Conserva como máximo 200 entradas en `localStorage`.
+- Conserva como máximo **50 000 entradas** en `localStorage`.
+- Incluye una cabecera con versión, rama y commit de la build (generada por
+  `scripts/generate-build-info.mjs` antes de build/test/lint/start).
+- Eco de depuración opcional: el interruptor **«Eco de depuración en
+  consola»** de Configuración reenvía `debug`/`info` a la consola nativa sin
+  duplicar entradas y persiste la preferencia.
 - Redacta claves que puedan contener contraseñas, tokens, secretos, API keys,
   autorizaciones o salts.
 - Permite exportar un archivo JSON y limpiar los registros desde
@@ -545,8 +635,11 @@ de otras cuentas se conservan. Si el servidor falla, el elemento permanece
 pendiente y se reintenta posteriormente.
 
 `NetworkService` combina eventos Web y el plugin nativo
-`@capacitor/network` 8.0.1. Esto permite reflejar correctamente el modo avión
-en Android.
+`@capacitor/network` 9.0.2. Esto permite reflejar correctamente el modo avión
+en Android. La detección no usa `navigator.onLine` como fuente de verdad:
+hace un `HEAD` sin CORS con nonce hacia el origen de Supabase, con timeout
+de 5 s, cada 20 s y al recuperar foco o visibilidad; un 5xx cuenta como
+sin conexión.
 
 ## Sincronización remota vigente
 

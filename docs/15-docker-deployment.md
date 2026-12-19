@@ -40,7 +40,7 @@ La solución utiliza una arquitectura basada en Angular, Docker y Nginx.
 
 ```text
 
-Angular 20
+Angular 22
 
 &#x20;   │
 

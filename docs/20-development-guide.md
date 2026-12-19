@@ -52,11 +52,11 @@ OVA Nequi
 
 ```text
 
-Angular 20
+Angular 22
 
-Ionic 8
+Ionic 9
 
-TypeScript 5.9
+TypeScript 6.0.3
 
 RxJS
 
@@ -74,7 +74,7 @@ RxJS
 
 ```text
 
-Capacitor 8
+Capacitor 9
 
 Android
 
@@ -152,7 +152,7 @@ Versión recomendada:
 
 
 
-Versión compatible con Angular 20.
+Versión compatible con Angular 22.
 
 
 

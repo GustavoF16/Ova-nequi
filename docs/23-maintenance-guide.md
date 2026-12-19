@@ -214,7 +214,7 @@ Revisar:
 
 ```text
 
-Angular 20
+Angular 22.3.4
 
 ```
 
@@ -276,6 +276,18 @@ ng update @angular/core @angular/cli
 
 
 
+\## Versión Actual
+
+
+
+```text
+
+Ionic 9.1.1 (sin IonicModule: usar src/app/ionic.imports.ts)
+
+```
+
+
+
 \## Verificar
 
 
@@ -309,6 +321,18 @@ npm update @ionic/angular
 
 
 \# Actualización Capacitor
+
+
+
+\## Versión Actual
+
+
+
+```text
+
+Capacitor 9.2.0 (compileSdk/targetSdk 37, minSdk 26, AGP 9.4.1, Gradle 9.8.2)
+
+```
 
 
 
