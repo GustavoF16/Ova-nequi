@@ -4,7 +4,7 @@
 
 ## Resumen Ejecutivo
 
-OVA Nequi es un Objeto Virtual de Aprendizaje (OVA) accesible, interactivo y multimedia desarrollado utilizando Angular 20, Ionic 8 y Capacitor 8, cuyo propósito principal es facilitar el aprendizaje y uso autónomo de la aplicación financiera Nequi por parte de personas adultas mayores con discapacidad auditiva.
+OVA Nequi es un Objeto Virtual de Aprendizaje (OVA) accesible, interactivo y multimedia desarrollado utilizando Angular 22, Ionic 9 y Capacitor 9, cuyo propósito principal es facilitar el aprendizaje y uso autónomo de la aplicación financiera Nequi por parte de personas adultas mayores con discapacidad auditiva.
 
 La plataforma fue concebida como una herramienta de inclusión digital y financiera que busca reducir las barreras tecnológicas mediante el uso de recursos visuales, actividades prácticas, simulaciones, contenidos accesibles y mecanismos de seguimiento académico.
 
@@ -161,14 +161,14 @@ Estos elementos reducen la dependencia de contenido exclusivamente auditivo dura
 
 ## Frontend
 
-- Angular 20
-- Ionic 8
-- TypeScript 5.9
+- Angular 22
+- Ionic 9
+- TypeScript 6.0.3
 - RxJS
 
 ## Plataforma Móvil
 
-- Capacitor 8
+- Capacitor 9
 - Android
 
 ## Persistencia

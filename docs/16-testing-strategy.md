@@ -1,6 +1,12 @@
 \# 16 - Testing Strategy
 
-
+> **Estado (19 de diciembre de 2026):** la suite activa tiene **188
+> pruebas** que se ejecutan en Chrome real mediante Playwright, con
+> cobertura de líneas **90.93 %** (mínimo exigido: 90 %) y lint limpio.
+> Se ejecuta en cada build de Jenkins (Integration, Laboratory y main) y
+> en GitHub Actions. El pipeline también ejecuta 74 pruebas Pester de los
+> scripts de PowerShell. E2E sigue pendiente (Incidencia 07); las cifras
+> históricas de este documento conservan su fecha.
 
 \# Estrategia de Pruebas
 
@@ -1134,8 +1140,9 @@ No im\*lementado.
 
 
 CI configurada en Jenkins para lint, pruebas, cobertura, análisis SonarQube,
-build Angular y build Docker. La ejecución del scanner añadida a la pipeline
-debe confirmarse; E2E permanece pendiente.
+build Angular y build Docker, validada de extremo a extremo en los tres
+ambientes (Integration, Laboratory y main) con despliegue local y Quality
+Gate informativo. E2E permanece pendiente.
 
 
 
@@ -1259,6 +1266,7 @@ OVA Nequi posee una infraestructura de pruebas configurada correctamente mediant
 
 
 
-La suite activa contiene 34 pruebas en 14 archivos y se ejecuta en Chrome
+La suite activa contiene 188 pruebas y se ejecuta en Chrome
 real. El reporte Istanbul se publica en `coverage/app` para la integración
-con SonarQube. Las pruebas unitarias no sustituyen las pruebas End To End.
+con SonarQube y alcanza 90.93 % de cobertura de líneas. Las pruebas
+unitarias no sustituyen las pruebas End To End.
