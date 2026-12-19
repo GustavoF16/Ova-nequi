@@ -1,7 +1,7 @@
 import type { Mock, MockedObject } from "vitest";
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { AlertController } from '@ionic/angular/standalone';
+import { AlertController } from '@ionic/angular';
 import { SwUpdate } from '@angular/service-worker';
 import { Subject, of } from 'rxjs';
 import { AppComponent } from './app.component';

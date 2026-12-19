@@ -32,6 +32,44 @@ describe('LoggingService', () => {
     });
   });
 
+  it('no reenvía los DEBUG a la consola por defecto', () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+    service.debug('test', 'traza silenciosa');
+
+    expect(log).not.toHaveBeenCalled();
+    log.mockRestore();
+  });
+
+  it('reenvía los DEBUG a la consola cuando el eco está activo', () => {
+    service.setDevEcho(true);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+    service.debug('test', 'traza visible');
+
+    expect(log).toHaveBeenCalledWith('[test] traza visible', undefined);
+    service.setDevEcho(false);
+    log.mockRestore();
+  });
+
+  it('el eco no se vuelve a capturar como entrada nueva', () => {
+    service.setDevEcho(true);
+    const antes = service.getEntries().length;
+
+    service.debug('test', 'traza unica');
+
+    expect(service.getEntries().length).toBe(antes + 1);
+    service.setDevEcho(false);
+  });
+
+  it('guarda el eco activado para la próxima sesión', () => {
+    service.setDevEcho(true);
+
+    expect(localStorage.getItem('ova-nequi-dev-echo')).toBe('1');
+    expect(new LoggingService().isDevEchoEnabled()).toBe(true);
+    service.setDevEcho(false);
+  });
+
   it('keeps only the most recent entries', () => {
     const cap = 20;
     (service as unknown as { maxEntries: number }).maxEntries = cap;

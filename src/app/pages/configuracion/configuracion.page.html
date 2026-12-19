@@ -69,6 +69,19 @@
         Los últimos errores se guardan localmente para ayudar a identificar
         fallos sin enviar datos automáticamente.
       </p>
+      <div class="setting-row" role="group" aria-labelledby="dev-echo-label">
+        <div>
+          <strong id="dev-echo-label">Eco de depuración en consola</strong>
+          <p>Reenvía los registros detallados a la consola nativa (visible en logcat) mientras sigues guardándolos aquí.</p>
+        </div>
+
+        <ion-toggle
+          [(ngModel)]="ecoDepuracion"
+          (ionChange)="cambiarEcoDepuracion()"
+          [attr.aria-checked]="ecoDepuracion"
+          aria-label="Activar eco de depuración en consola">
+        </ion-toggle>
+      </div>
       <div class="button-group">
         <ion-button
           expand="block"

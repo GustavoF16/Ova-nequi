@@ -1,5 +1,5 @@
 import { Component, inject, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import { IONIC_COMPONENTS } from '../../ionic.imports';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -12,7 +12,7 @@ import { NetworkService } from '../../services/network.service';
   styleUrls: ['encuestas.page.scss'],
   standalone: true,
   imports: [
-    IonicModule,
+    IONIC_COMPONENTS,
     FormsModule,
     RouterModule
   ]

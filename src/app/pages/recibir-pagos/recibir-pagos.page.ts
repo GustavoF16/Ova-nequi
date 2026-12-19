@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { RouterModule } from '@angular/router';
-import { IonicModule } from '@ionic/angular';
+import { IONIC_COMPONENTS } from '../../ionic.imports';
 import { Subscription } from 'rxjs';
 import { NetworkService } from '../../services/network.service';
 import { ReceivePaymentsAttempt, StorageService } from '../../services/storage.service';
@@ -17,7 +17,7 @@ interface DraggableOption {
   templateUrl: 'recibir-pagos.page.html',
   styleUrls: ['recibir-pagos.page.scss'],
   standalone: true,
-  imports: [IonicModule, CommonModule, RouterModule]
+  imports: [IONIC_COMPONENTS, CommonModule, RouterModule]
 })
 export class RecibirPagosPage implements OnInit, OnDestroy {
   private networkService = inject(NetworkService);

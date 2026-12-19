@@ -1,5 +1,5 @@
 import { Component, inject, ChangeDetectorRef, OnInit } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import { IONIC_COMPONENTS } from '../../ionic.imports';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { StorageService, AppSettings } from '../../services/storage.service';
@@ -10,7 +10,7 @@ import { LoggingService, LogExportFormat } from '../../services/logging.service'
   templateUrl: 'configuracion.page.html',
   standalone: true,
   imports: [
-    IonicModule,
+    IONIC_COMPONENTS,
     FormsModule,
     RouterModule
   ]
@@ -26,7 +26,10 @@ export class ConfiguracionPage implements OnInit {
 
   mensaje: string = '';
 
+  ecoDepuracion: boolean = false;
+
   ngOnInit(): void {
+    this.ecoDepuracion = this.loggingService.isDevEchoEnabled();
     void this.cargarConfiguracion().catch(error =>
       console.error('No se pudo cargar la configuración', error)
     );
@@ -106,6 +109,14 @@ export class ConfiguracionPage implements OnInit {
   limpiarLogs(): void {
     this.loggingService.clear();
     this.mensaje = '🧹 Registros de diagnóstico eliminados';
+  }
+
+  cambiarEcoDepuracion(): void {
+    this.loggingService.setDevEcho(this.ecoDepuracion);
+    this.mensaje = this.ecoDepuracion
+      ? '🐞 Eco de depuración activado (visible en logcat)'
+      : 'Eco de depuración desactivado';
+    this.changeDetector.markForCheck();
   }
 
   private aplicarConfiguracion(settings: AppSettings) {

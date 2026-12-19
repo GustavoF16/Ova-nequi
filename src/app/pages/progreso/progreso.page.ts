@@ -1,5 +1,5 @@
 import { Component, inject, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import { IONIC_COMPONENTS } from '../../ionic.imports';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { StorageService, UserProgressMap } from '../../services/storage.service';
@@ -12,7 +12,7 @@ import { Subscription } from 'rxjs';
   styleUrls: ['progreso.page.scss'],
   standalone: true,
   imports: [
-    IonicModule,
+    IONIC_COMPONENTS,
     CommonModule,
     RouterModule
   ]
