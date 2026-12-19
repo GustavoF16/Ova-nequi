@@ -4,6 +4,25 @@
 
 \# Historial de Cambios
 
+## Actualización 19 de diciembre de 2026 (2) — markForCheck en las suscripciones de conectividad
+
+- En Angular 22 **OnPush es la estrategia por defecto** (`OnPush = 0`;
+  `Eager` es opt-in). La app ya corre así en los 13 componentes desde
+  `f92a8db`, que está en producción.
+- Se corrigieron las 3 suscripciones a `NetworkService.online$` que
+  actualizaban `isOnline` **sin** `markForCheck()` y cuya plantilla sí
+  muestra ese estado: `recibir-pagos`, `pagar-servicios` y `certificados`.
+  Sin la marca, el distintivo de conexión podía quedarse desactualizado
+  cuando el sondeo (cada 20 s) cambiaba el estado fuera de un evento de la
+  página.
+- Se agregó una prueba por página: se emite un `Subject` de conectividad y
+  se verifica que se llamó a `markForCheck`. **191 pruebas** en total.
+- Lint limpio, build de producción correcto y cobertura de líneas
+  90.96 %.
+- La migración a **signals + zoneless** (que elimina la necesidad de marcar
+  manualmente) queda documentada en el roadmap como siguiente etapa; no se
+  aplicó aquí para no arriesgar el funcionamiento validado.
+
 ## Actualización 19 de diciembre de 2026 — Capacitor 9, Ionic 9 y logs con versión/commit
 
 - Se promovió la cadena completa por PRs manuales: #72 a #76 a Integration,
