@@ -8,6 +8,11 @@
 > [`26-current-state-baseline.md`](./26-current-state-baseline.md). Este
 > documento consolida las verificaciones funcionales realizadas el 14 de
 > noviembre de 2026 y la actualización de CI del 5 de diciembre de 2026.
+> **Última actualización general: 19 de diciembre de 2026** (ciclo
+> Capacitor 9 / Ionic 9, cadena Integration → Laboratory → main desplegada
+> en `43c18b7`): ver [`19-change-history.md`](./19-change-history.md),
+> [`24-ci-cd-strategy.md`](./24-ci-cd-strategy.md) y
+> [`26-current-state-baseline.md`](./26-current-state-baseline.md).
 > Los informes fechados conservan su fotografía histórica; para el estado
 > vigente, prevalecen esta línea base y los documentos técnicos actualizados.
 

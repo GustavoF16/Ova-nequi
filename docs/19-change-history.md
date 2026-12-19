@@ -4,6 +4,59 @@
 
 \# Historial de Cambios
 
+## Actualización 19 de diciembre de 2026 — Capacitor 9, Ionic 9 y logs con versión/commit
+
+- Se promovió la cadena completa por PRs manuales: #72 a #76 a Integration,
+  #78 Integration → Laboratory y #79 Laboratory → main. Jenkins Integration
+  #37, Laboratory #5 y main #26 terminaron en **SUCCESS** y producción quedó
+  desplegada en `43c18b7`.
+- **Capacitor 9** (PR #73): `@capacitor/core/cli/android` 9.2.0, plugins
+  oficiales 9.x y `@capacitor-community/sqlite` 9.0.0. En Android subieron
+  `compileSdk`/`targetSdk` a 37 (Android 17), `minSdk` a 26, AGP a 9.4.1,
+  Gradle a 9.8.2 y google-services a 4.5.0; `MainActivity` habilita
+  edge-to-edge, R8 quedó activo en release y se eliminó el módulo Cordova.
+  `@aparajita/capacitor-secure-storage` sigue en 8.0.1 (no hay versión 9)
+  y fue validado en el dispositivo.
+- **Ionic 9** (PR #77): Ionic 9 eliminó `IonicModule` y el punto de entrada
+  `/standalone`. Se creó `src/app/ionic.imports.ts` con `IONIC_COMPONENTS`
+  (los 19 componentes que usa la app) y las 12 páginas lo usan en sus
+  `imports`; `app.component`, su spec y `main.ts` importan desde
+  `@ionic/angular`. Ionic 9.1.1 y toolkit 13.
+- **Logs** (PRs #75 y #76): interruptor «Eco de depuración en consola» en
+  Configuración (reenvía debug/info a la consola nativa sin duplicar
+  entradas y persiste la preferencia); `scripts/generate-build-info.mjs`
+  genera `src/environments/build-info.ts` con versión, commit y rama antes
+  de build/test/lint/start, y la cabecera TXT y la metadata JSON del log los
+  incluyen. El Jenkinsfile pasa `GIT_COMMIT`/`GIT_BRANCH` como build-args al
+  `docker build`, así que la web también muestra el commit real.
+- **Herramienta** (PR #74): `scripts/run-with-answers.mjs` ejecuta comandos
+  interactivos respondiendo prompts por tiempo o por texto de salida.
+- **Dependencias** (#72 y #76): Angular 22.3.4, CLI/build 22.3.2, ionicons
+  8.1.1, toolkit 12.3.0, Playwright 1.66.1. Quedan bloqueadas por peers del
+  ecosistema: ESLint 10 (angular-eslint/typescript-eslint exigen 9),
+  Vitest 5 (`@angular/build` 22 fija 4), TypeScript 7 y zone.js 0.16 (los
+  fija Angular).
+- Validación: **188 pruebas** en verde, cobertura de líneas 90.93 %,
+  Quality Gate OK. En el dispositivo (web y APK) el log exportado mostró
+  **0 errores**: login/registro con almacenamiento seguro, módulos, cola
+  offline y sincronización (simulation, survey y certificate con HTTP 201),
+  certificado PDF y la cabecera con commit real.
+- SonarQube presentó cortes transitorios durante varios análisis; la
+  pipeline esperó su recuperación, reintentó y terminó con el análisis
+  cargado y el servidor apagado al final.
+
+## Actualización 15 de diciembre de 2026 — Angular 22 en producción
+
+- Se actualizó el proyecto a Angular 22.3.3, CLI 22.3.1, @angular-eslint
+  22.8.0 y TypeScript 6.0.3 (PR #48). Un PR posterior migró la
+  configuración de ESLint al formato flat y pasó el config de Vitest a
+  `.mts` (PR #49).
+- `npm audit` quedó en **0 vulnerabilidades** (antes 5 moderadas y 1 alta).
+- La cadena completa se desplegó en verde: Integration #11, Laboratory #3
+  y main #24, con un solo ambiente web activo en cada paso y el Quality
+  Gate informativo (salió `ERROR` sin bloquear).
+- Producción sirve `ova-nequi:main-e39086f…` con HTTP 200.
+
 ## Actualización 14 de diciembre de 2026 — Laboratory y producción desplegados
 
 - Se creó el trabajo `OVA-Nequi-Laboratory` y su build #1 desplegó

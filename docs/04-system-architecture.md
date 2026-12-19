@@ -30,7 +30,7 @@ La aplicación puede ejecutarse en:
 Usuario
     │
     ▼
-Angular 20 + Ionic 8
+Angular 22 + Ionic 9
     │
     ▼
 Pages / Components
@@ -65,8 +65,8 @@ Supabase REST (Free, configurado y validado)
 
 Implementada mediante:
 
-- Angular 20.
-- Ionic 8.
+- Angular 22.
+- Ionic 9.
 - Standalone Components.
 
 ### Responsabilidades
@@ -422,7 +422,7 @@ certificate
 Versión:
 
 ```text
-Capacitor 8
+Capacitor 9
 ```
 
 ---
