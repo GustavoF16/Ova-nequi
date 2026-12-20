@@ -1,8 +1,8 @@
 \# 16 - Testing Strategy
 
-> **Estado (19 de diciembre de 2026):** la suite activa tiene **188
+> **Estado (19 de diciembre de 2026):** la suite activa tiene **191
 > pruebas** que se ejecutan en Chrome real mediante Playwright, con
-> cobertura de líneas **90.93 %** (mínimo exigido: 90 %) y lint limpio.
+> cobertura de líneas **90.96 %** (mínimo exigido: 90 %) y lint limpio.
 > Se ejecuta en cada build de Jenkins (Integration, Laboratory y main) y
 > en GitHub Actions. El pipeline también ejecuta 74 pruebas Pester de los
 > scripts de PowerShell. E2E sigue pendiente (Incidencia 07); las cifras
@@ -1266,7 +1266,7 @@ OVA Nequi posee una infraestructura de pruebas configurada correctamente mediant
 
 
 
-La suite activa contiene 188 pruebas y se ejecuta en Chrome
+La suite activa contiene 191 pruebas y se ejecuta en Chrome
 real. El reporte Istanbul se publica en `coverage/app` para la integración
-con SonarQube y alcanza 90.93 % de cobertura de líneas. Las pruebas
+con SonarQube y alcanza 90.96 % de cobertura de líneas. Las pruebas
 unitarias no sustituyen las pruebas End To End.

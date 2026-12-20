@@ -6,7 +6,7 @@ import { CertificateDocument, CertificadosPage } from './certificados.page';
 import { Capacitor } from '@capacitor/core';
 import { NetworkService } from '../../services/network.service';
 import { StorageService } from '../../services/storage.service';
-import { of } from 'rxjs';
+import { Subject } from 'rxjs';
 
 describe('CertificadosPage', () => {
     let component: CertificadosPage;
@@ -14,8 +14,10 @@ describe('CertificadosPage', () => {
     let storageService: MockedObject<Pick<StorageService,
         'loadLogin' | 'loadUserProfile' | 'loadCertificate' | 'loadAllModuleProgressForCurrentUser' |
         'saveCertificate' | 'saveModuleProgressForCurrentUser'>>;
+    let onlineStatus: Subject<boolean>;
 
     beforeEach(() => {
+        onlineStatus = new Subject<boolean>();
         storageService = {
             loadLogin: vi.fn().mockName("StorageService.loadLogin"),
             loadUserProfile: vi.fn().mockName("StorageService.loadUserProfile"),
@@ -38,7 +40,7 @@ describe('CertificadosPage', () => {
                 provideRouter([]),
                 {
                     provide: NetworkService,
-                    useValue: { online$: of(true), isOnline: true }
+                    useValue: { online$: onlineStatus.asObservable(), isOnline: true }
                 },
                 { provide: StorageService, useValue: storageService }
             ]
@@ -51,6 +53,15 @@ describe('CertificadosPage', () => {
 
     it('should create', () => {
         expect(component).toBeTruthy();
+    });
+
+    it('refresca la vista cuando cambia la conectividad', () => {
+        const markForCheck = vi.spyOn(component['changeDetector'], 'markForCheck');
+
+        onlineStatus.next(false);
+
+        expect(component.isOnline).toBe(false);
+        expect(markForCheck).toHaveBeenCalled();
     });
 
     it('loads the logged-in learner and saved certificate date', async () => {

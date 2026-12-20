@@ -67,6 +67,17 @@ Quedan bloqueadas por peers del ecosistema, sin fecha: ESLint 10
 - Log exportado con **0 errores** y cabecera con versión, rama y commit
   reales. Eco de depuración opcional en **Configuración**.
 
+### Corrección OnPush (rama `fix/onpush-mark-for-check`)
+
+- Angular 22 usa **OnPush por defecto**; los 13 componentes ya corrían
+  así (el pin `Eager` de la migración se eliminó en `f92a8db`).
+- Se añadió `markForCheck()` en las 3 suscripciones a `online$` que
+  actualizaban `isOnline` sin marcar la vista: `recibir-pagos`,
+  `pagar-servicios` y `certificados`, cada una con su prueba.
+- Validación local de la rama: **191 pruebas**, cobertura de líneas
+  **90.96 %**, lint limpio y build correcto.
+- Siguiente etapa documentada: migración a signals + zoneless.
+
 ## Actualización de CI/CD verificada — 14 de diciembre de 2026
 
 Esta sección prevalece sobre las fotografías anteriores de CI/CD de este

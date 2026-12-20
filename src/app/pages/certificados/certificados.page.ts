@@ -49,7 +49,10 @@ export class CertificadosPage implements OnInit, OnDestroy {
   ngOnInit() {
     this.networkSubscription =
       this.networkService.online$.subscribe(
-        status => this.isOnline = status
+        status => {
+          this.isOnline = status;
+          this.changeDetector.markForCheck();
+        }
       );
   }
 
