@@ -5,14 +5,14 @@ import { IonicRouteStrategy, provideIonicAngular } from '@ionic/angular';
 
 import { routes } from './app/app.routes';
 import { AppComponent } from './app/app.component';
-import { ErrorHandler, isDevMode, provideZoneChangeDetection } from '@angular/core';
+import { ErrorHandler, isDevMode, provideZonelessChangeDetection } from '@angular/core';
 import { provideServiceWorker } from '@angular/service-worker';
 import { GlobalErrorHandler } from './app/services/logging.service';
 import { loggingInterceptor } from './app/interceptors/logging.interceptor';
 
 bootstrapApplication(AppComponent, {
   providers: [
-    provideZoneChangeDetection(),
+    provideZonelessChangeDetection(),
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
     provideIonicAngular(),
     provideHttpClient(withXhr(), withInterceptors([loggingInterceptor])),

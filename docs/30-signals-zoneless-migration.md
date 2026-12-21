@@ -98,7 +98,12 @@ Eliminar el marcado manual de la vista (`markForCheck`) y la dependencia de
 | 10 | 21/12/2026 | `7a38043` | `login` a signals | lint, 193 pruebas y build en verde | ✅ |
 | 11 | 21/12/2026 | `7ae310c` | `register` a signals | lint, 193 pruebas y build en verde | ✅ |
 | 12 | 21/12/2026 | `be609fa` | `configuración` a signals | lint, 193 pruebas y build en verde | ✅ |
-| 13 | 21/12/2026 | (siguiente) | `app.component` a signals | lint, 193 pruebas y build en verde | ✅ |
+| 13 | 21/12/2026 | `7071ba9` | `app.component` a signals | lint, 193 pruebas y build en verde | ✅ |
+| 14 | 21/12/2026 | (siguiente) | Zoneless: `provideZonelessChangeDetection()` y quitar zone.js | lint, 193 pruebas y build en verde | ✅ |
+
+**Fase 4 completada:** la aplicación arranca sin zone.js. El refresco de la
+vista depende de signals y de los eventos de plantilla. Pendiente la
+validación manual en web y APK (toasts, alerts, modales, teclado).
 
 **Fase 2 completa:** los 13 componentes usan signals para el estado que lee la
 plantilla y ninguno necesita `markForCheck` manual para refrescar la vista.
