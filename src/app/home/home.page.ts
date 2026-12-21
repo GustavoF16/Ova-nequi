@@ -1,7 +1,7 @@
-import { Component, inject, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { IONIC_COMPONENTS } from '../ionic.imports';
 import { Router, RouterModule } from '@angular/router';
-import { Subscription } from 'rxjs';
 import { StorageService, AppSettings } from '../services/storage.service';
 import { NetworkService } from '../services/network.service';
 
@@ -12,33 +12,23 @@ import { NetworkService } from '../services/network.service';
   standalone: true,
   imports: [IONIC_COMPONENTS, RouterModule]
 })
-export class HomePage implements OnInit, OnDestroy {
+export class HomePage implements OnInit {
 
   private router = inject(Router);
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
-  private changeDetector = inject(ChangeDetectorRef);
 
-  isOnline = true;
-  private networkSubscription!: Subscription;
+  // toSignal se suscribe a online$ y se desuscribe solo al destruir la página.
+  readonly isOnline = toSignal(this.networkService.online$, {
+    initialValue: this.networkService.isOnline
+  });
 
-  bienvenida: string = '';
+  readonly bienvenida = signal('');
 
   ngOnInit() {
     void this.cargarBienvenida().catch(error =>
       console.error('No se pudo cargar el mensaje de bienvenida', error)
     );
-
-    this.networkSubscription = this.networkService.online$.subscribe(
-      status => {
-        this.isOnline = status;
-        this.changeDetector.markForCheck();
-      }
-    );
-  }
-
-  ngOnDestroy() {
-    this.networkSubscription?.unsubscribe();
   }
 
   async cargarBienvenida() {
@@ -47,8 +37,9 @@ export class HomePage implements OnInit, OnDestroy {
 
     if (login) {
 
-      this.bienvenida =
-        `Bienvenido de nuevo, ${login.email}`;
+      this.bienvenida.set(
+        `Bienvenido de nuevo, ${login.email}`
+      );
 
       const settings =
         await this.storageService.loadSettingsForUser(
@@ -59,13 +50,10 @@ export class HomePage implements OnInit, OnDestroy {
         this.aplicarConfiguracion(settings);
       }
 
-      this.changeDetector.markForCheck();
       return;
     }
 
-    this.bienvenida =
-      'Bienvenido a OVA NEQUI';
-    this.changeDetector.markForCheck();
+    this.bienvenida.set('Bienvenido a OVA NEQUI');
   }
 
   async logout() {

@@ -86,7 +86,14 @@ Eliminar el marcado manual de la vista (`markForCheck`) y la dependencia de
 | # | Fecha | Commit | Paso | Validación | Estado |
 |---|---|---|---|---|---|
 | 0 | 21/12/2026 | `d6bd73f` | Plan y línea base | Sin cambios de código | ✅ |
-| 1 | 21/12/2026 | (siguiente) | Piloto `progreso` a signals | lint, 191 pruebas y build en verde | ✅ |
+| 1 | 21/12/2026 | `2c4fcd8` | Piloto `progreso` a signals | lint, 191 pruebas y build en verde | ✅ |
+| 2 | 21/12/2026 | (siguiente) | `home` a signals | lint, 191 pruebas y build en verde | ✅ |
+
+## Hallazgos
+
+- La plantilla de `home` es estática: `bienvenida` e `isOnline` no se
+  muestran en la vista (solo los usaban las pruebas). Aun así se convirtió
+  la página para eliminar la suscripción manual y el `markForCheck`.
 
 ## Patrón validado en el piloto (Fase 1)
 
