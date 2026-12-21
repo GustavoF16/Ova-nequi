@@ -8,8 +8,8 @@
   <section class="hero-card" role="region" aria-labelledby="receive-payments-title">
     <div class="hero-topline">
       <span class="eyebrow">Módulo interactivo</span>
-      <span class="status-badge" [class.offline]="!isOnline" role="status" aria-live="polite">
-        {{ isOnline ? 'Historial sincronizado localmente' : 'Sin conexión, guardado local activo' }}
+      <span class="status-badge" [class.offline]="!isOnline()" role="status" aria-live="polite">
+        {{ isOnline() ? 'Historial sincronizado localmente' : 'Sin conexión, guardado local activo' }}
       </span>
     </div>
 
@@ -35,11 +35,11 @@
 
     <div class="hero-metrics">
       <article>
-        <strong>{{ attempts }}</strong>
+        <strong>{{ attempts() }}</strong>
         <span>Intentos guardados</span>
       </article>
       <article>
-        <strong>{{ correctAttempts }}</strong>
+        <strong>{{ correctAttempts() }}</strong>
         <span>Respuestas correctas</span>
       </article>
       <article>
@@ -102,9 +102,9 @@
             class="draggable-option"
             draggable="true"
             (dragstart)="onDragStart($event, option.id)"
-            (click)="selectedOptionId = option.id"
-            [class.selected]="selectedOptionId === option.id"
-            [attr.aria-pressed]="selectedOptionId === option.id"
+            (click)="selectedOptionId.set(option.id)"
+            [class.selected]="selectedOptionId() === option.id"
+            [attr.aria-pressed]="selectedOptionId() === option.id"
             [attr.aria-label]="'Seleccionar opción: ' + option.label">
             <span class="option-dot"></span>
             <span class="option-text">
@@ -127,7 +127,7 @@
           (keydown.enter)="validarRespuesta()"
           (keydown.space)="validarRespuesta()">
           <div class="drop-icon">⇣</div>
-          <h4 aria-live="polite">{{ dropMessage }}</h4>
+          <h4 aria-live="polite">{{ dropMessage() }}</h4>
           <p id="drop-zone-help">Coloca aquí la acción más segura para recibir pagos y confirmar que el dinero sí corresponde.</p>
         </div>
 
@@ -137,11 +137,11 @@
       </div>
     </div>
 
-    @if (feedback) {
+    @if (feedback()) {
       <div class="feedback-card" role="status" aria-live="polite">
         <div class="feedback-icon">✓</div>
         <div>
-          <p class="feedback-message">{{ feedback }}</p>
+          <p class="feedback-message">{{ feedback() }}</p>
           <p class="feedback-score">Historia guardada con tus intentos recientes.</p>
         </div>
       </div>
@@ -157,9 +157,9 @@
       <div class="section-chip">Últimos 10</div>
     </div>
 
-    @if (history.length) {
+    @if (history().length) {
       <div class="history-list">
-        @for (item of history; track item) {
+        @for (item of history(); track item) {
           <article class="history-item">
             <div class="history-state" [class.correct]="item.isCorrect">
               {{ item.isCorrect ? 'Correcto' : 'Incorrecto' }}
