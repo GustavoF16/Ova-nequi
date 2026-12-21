@@ -53,31 +53,31 @@ describe('LoginPage', () => {
     });
 
     it('rejects missing credentials without looking up a user', async () => {
-        component.email = 'ana@example.com';
+        component.email.set('ana@example.com');
 
         await component.login();
 
-        expect(component.mensaje).toBe('⚠️ Ingresa correo y contraseña');
+        expect(component.mensaje()).toBe('⚠️ Ingresa correo y contraseña');
         expect(storageService.loadUserProfile).not.toHaveBeenCalled();
     });
 
     it('rejects an invalid email before looking up a user', async () => {
-        component.email = 'not-an-email';
-        component.password = 'Password1';
+        component.email.set('not-an-email');
+        component.password.set('Password1');
 
         await component.login();
 
-        expect(component.mensaje).toBe('⚠️ Ingresa un correo electrónico válido');
+        expect(component.mensaje()).toBe('⚠️ Ingresa un correo electrónico válido');
         expect(storageService.loadUserProfile).not.toHaveBeenCalled();
     });
 
     it('reports an unknown account without creating a session', async () => {
-        component.email = 'ana@example.com';
-        component.password = 'Password1';
+        component.email.set('ana@example.com');
+        component.password.set('Password1');
 
         await component.login();
 
-        expect(component.mensaje).toBe('⚠️ Usuario no encontrado. Regístrate primero.');
+        expect(component.mensaje()).toBe('⚠️ Usuario no encontrado. Regístrate primero.');
         expect(storageService.saveLogin).not.toHaveBeenCalled();
         expect(router.navigate).not.toHaveBeenCalled();
     });
@@ -89,8 +89,8 @@ describe('LoginPage', () => {
             salt: 'stored-salt'
         });
         storageService.verifyPassword.mockResolvedValue(true);
-        component.email = ' ANA@EXAMPLE.COM ';
-        component.password = ' Password1 ';
+        component.email.set(' ANA@EXAMPLE.COM ');
+        component.password.set(' Password1 ');
 
         await component.login();
 
@@ -109,12 +109,12 @@ describe('LoginPage', () => {
             salt: 'stored-salt'
         });
         storageService.verifyPassword.mockResolvedValue(false);
-        component.email = 'ana@example.com';
-        component.password = 'incorrecta';
+        component.email.set('ana@example.com');
+        component.password.set('incorrecta');
 
         await component.login();
 
-        expect(component.mensaje).toContain('Contraseña incorrecta');
+        expect(component.mensaje()).toContain('Contraseña incorrecta');
         expect(storageService.saveLogin).not.toHaveBeenCalled();
         expect(router.navigate).not.toHaveBeenCalled();
     });
@@ -124,7 +124,7 @@ describe('LoginPage', () => {
 
         await component.cargarLogin();
 
-        expect(component.email).toBe('ana@example.com');
+        expect(component.email()).toBe('ana@example.com');
     });
 
     it('no rompe la app si falla la carga del login guardado', async () => {
@@ -142,8 +142,8 @@ describe('LoginPage', () => {
             email: 'ana@example.com',
             password: 'legacy-password'
         });
-        component.email = 'ana@example.com';
-        component.password = 'legacy-password';
+        component.email.set('ana@example.com');
+        component.password.set('legacy-password');
 
         await component.login();
 
