@@ -85,4 +85,19 @@ Eliminar el marcado manual de la vista (`markForCheck`) y la dependencia de
 
 | # | Fecha | Commit | Paso | Validación | Estado |
 |---|---|---|---|---|---|
-| 0 | 21/12/2026 | (este commit) | Plan y línea base | Sin cambios de código | ✅ |
+| 0 | 21/12/2026 | `d6bd73f` | Plan y línea base | Sin cambios de código | ✅ |
+| 1 | 21/12/2026 | (siguiente) | Piloto `progreso` a signals | lint, 191 pruebas y build en verde | ✅ |
+
+## Patrón validado en el piloto (Fase 1)
+
+- Observable de servicio → `toSignal(observable$, { initialValue })` (se
+  desuscribe solo). Requiere que el mock del servicio tenga los mismos
+  miembros que usa la página.
+- Estado de la página → `signal(valorInicial)` y `set()` en las cargas
+  asíncronas; la plantilla lo lee con `()`.
+- Métodos que leen signals (por ejemplo `getModuleProgress`) se conservan:
+  al leer el signal dentro, la plantilla queda rastreada igualmente.
+- Se eliminan `ChangeDetectorRef`, `Subscription`, `ngOnDestroy` cuando ya
+  no hacen falta.
+- Los specs cambian `component.campo` por `component.campo()` y las
+  asignaciones por `component.campo.set(...)`.

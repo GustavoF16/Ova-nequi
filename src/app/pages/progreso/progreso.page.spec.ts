@@ -25,7 +25,7 @@ describe('ProgresoPage', () => {
       providers: [
         provideRouter([]),
         { provide: StorageService, useValue: storageService },
-        { provide: NetworkService, useValue: { online$: of(true) } }
+        { provide: NetworkService, useValue: { online$: of(true), isOnline: true } }
       ]
     }).compileComponents();
 
@@ -43,29 +43,29 @@ describe('ProgresoPage', () => {
     storageService.loadOverallProgressForCurrentUser.mockResolvedValue(0.6);
 
     fixture.detectChanges();
-    await vi.waitFor(() => expect(component.progreso).toBeCloseTo(0.6, 5));
+    await vi.waitFor(() => expect(component.progreso()).toBeCloseTo(0.6, 5));
 
-    expect(component.mensaje).toBe('👍 Vas muy bien, sigue así.');
+    expect(component.mensaje()).toBe('👍 Vas muy bien, sigue así.');
   });
 
   it('limita el progreso al 100% y felicita al completar el curso', async () => {
     storageService.loadOverallProgressForCurrentUser.mockResolvedValue(1.5);
 
     fixture.detectChanges();
-    await vi.waitFor(() => expect(component.progreso).toBe(1));
+    await vi.waitFor(() => expect(component.progreso()).toBe(1));
 
-    expect(component.mensaje).toBe('🎉 Has completado todo el curso.');
+    expect(component.mensaje()).toBe('🎉 Has completado todo el curso.');
   });
 
   it('muestra el mensaje inicial cuando no hay avance', async () => {
     fixture.detectChanges();
-    await vi.waitFor(() => expect(component.mensaje).toBe('🚀 Comienza a aprender con los módulos.'));
+    await vi.waitFor(() => expect(component.mensaje()).toBe('🚀 Comienza a aprender con los módulos.'));
   });
 
   it('devuelve 0 para un módulo sin progreso', () => {
     expect(component.getModuleProgress('survey')).toBe(0);
 
-    component.moduleProgress = { survey: 0.5 };
+    component.moduleProgress.set({ survey: 0.5 });
 
     expect(component.getModuleProgress('survey')).toBe(0.5);
   });

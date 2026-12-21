@@ -1,10 +1,10 @@
-import { Component, inject, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { IONIC_COMPONENTS } from '../../ionic.imports';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { StorageService, UserProgressMap } from '../../services/storage.service';
 import { NetworkService } from '../../services/network.service';
-import { Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-progreso',
@@ -17,18 +17,19 @@ import { Subscription } from 'rxjs';
     RouterModule
   ]
 })
-export class ProgresoPage implements OnInit, OnDestroy {
+export class ProgresoPage implements OnInit {
 
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
-  private changeDetector = inject(ChangeDetectorRef);
 
-  isOnline = true;
-  private networkSubscription!: Subscription;
+  // toSignal se suscribe a online$ y se desuscribe solo al destruir la página.
+  readonly isOnline = toSignal(this.networkService.online$, {
+    initialValue: this.networkService.isOnline
+  });
 
-  progreso: number = 0;
+  readonly progreso = signal(0);
 
-  moduleProgress: UserProgressMap = {
+  readonly moduleProgress = signal<UserProgressMap>({
     modulos: 0,
     sendMoney: 0,
     receivePayments: 0,
@@ -36,7 +37,7 @@ export class ProgresoPage implements OnInit, OnDestroy {
     simulation: 0,
     survey: 0,
     certificate: 0
-  };
+  });
 
   moduleKeys: Array<keyof UserProgressMap> = [
     'modulos',
@@ -58,59 +59,45 @@ export class ProgresoPage implements OnInit, OnDestroy {
     certificate: 'Certificado'
   };
 
-  mensaje: string = '';
+  readonly mensaje = signal('');
 
   ngOnInit() {
     void this.cargarProgreso().catch(error =>
       console.error('No se pudo cargar el progreso', error)
     );
-
-    this.networkSubscription =
-      this.networkService.online$.subscribe(
-        status => {
-          this.isOnline = status;
-          this.changeDetector.markForCheck();
-        }
-      );
-  }
-
-  ngOnDestroy() {
-    this.networkSubscription?.unsubscribe();
   }
 
   async cargarProgreso() {
 
-    this.moduleProgress =
-      await this.storageService.loadAllModuleProgressForCurrentUser();
+    this.moduleProgress.set(
+      await this.storageService.loadAllModuleProgressForCurrentUser()
+    );
 
-    this.progreso =
+    let progreso =
       await this.storageService.loadOverallProgressForCurrentUser();
 
-    if (this.progreso > 1) {
-      this.progreso = 1;
+    if (progreso > 1) {
+      progreso = 1;
     }
 
-    if (this.progreso >= 1) {
+    this.progreso.set(progreso);
 
-      this.mensaje =
-        '🎉 Has completado todo el curso.';
+    if (progreso >= 1) {
 
-    } else if (this.progreso >= 0.5) {
+      this.mensaje.set('🎉 Has completado todo el curso.');
 
-      this.mensaje =
-        '👍 Vas muy bien, sigue así.';
+    } else if (progreso >= 0.5) {
+
+      this.mensaje.set('👍 Vas muy bien, sigue así.');
 
     } else {
 
-      this.mensaje =
-        '🚀 Comienza a aprender con los módulos.';
+      this.mensaje.set('🚀 Comienza a aprender con los módulos.');
     }
-
-    this.changeDetector.markForCheck();
   }
 
   getModuleProgress(key: keyof UserProgressMap): number {
-    return this.moduleProgress[key] ?? 0;
+    return this.moduleProgress()[key] ?? 0;
   }
 
 }
