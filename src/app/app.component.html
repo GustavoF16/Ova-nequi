@@ -15,7 +15,7 @@
       <ion-buttons slot="end">
 
         <ion-chip
-          [color]="isOnline ? 'success' : 'danger'"
+          [color]="isOnline() ? 'success' : 'danger'"
           aria-live="polite">
 
           <ion-icon
@@ -24,7 +24,7 @@
           </ion-icon>
 
           <ion-label>
-            {{ isOnline ? 'En línea' : 'Sin conexión' }}
+            {{ isOnline() ? 'En línea' : 'Sin conexión' }}
           </ion-label>
 
         </ion-chip>
@@ -58,7 +58,7 @@
     role="presentation"
     tabindex="-1">
 
-    @if (!isOnline) {
+    @if (!isOnline()) {
       <div
         class="offline-banner"
         role="status"
@@ -74,11 +74,11 @@
     <ion-router-outlet></ion-router-outlet>
 
     <ion-toast
-      [isOpen]="showToast"
-      [message]="toastMessage"
+      [isOpen]="showToast()"
+      [message]="toastMessage()"
       duration="2000"
       position="bottom"
-      (ionDidDismiss)="showToast = false">
+      (ionDidDismiss)="showToast.set(false)">
     </ion-toast>
 
   </ion-content>
