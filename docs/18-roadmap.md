@@ -41,12 +41,14 @@
 > 4. Mantener actualizadas las ramas locales con `git pull --ff-only`.
 > 5. Evaluar convertir el Quality Gate en bloqueante cuando haya una línea
 >    base alcanzable.
-> 6. Migrar `ChangeDetectionStrategy.Eager` a OnPush: cambio listo en la
->    rama `docs/angular22-production` (commits `c349ca5` y `7bb0711`);
->    requiere validación página por página antes de promoverlo.
-> 7. Actualizar ESLint 10, Vitest 5, TypeScript 7 y zone.js 0.16 cuando el
+> 6. (Hecho) OnPush es el default de Angular 22; las 3 suscripciones a
+>    `online$` sin `markForCheck()` se corrigieron con pruebas en
+>    `fix/onpush-mark-for-check`.
+> 7. Migrar a signals + zoneless para eliminar el marcado manual (siguiente
+>    etapa; no aplicada para no arriesgar el funcionamiento validado).
+> 8. Actualizar ESLint 10, Vitest 5, TypeScript 7 y zone.js 0.16 cuando el
 >    ecosistema de Angular lo permita.
-> 8. Firma release de la APK y publicación (Fase 7) siguen pendientes.
+> 9. Firma release de la APK y publicación (Fase 7) siguen pendientes.
 > Ver [`26-current-state-baseline.md`](./26-current-state-baseline.md).
 
 ## Fase de sincronización remota completada

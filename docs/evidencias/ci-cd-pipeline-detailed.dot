@@ -1,0 +1,70 @@
+digraph CICDPipeline {
+    graph [
+        rankdir=TB,
+        bgcolor="white",
+        pad="0.22",
+        nodesep="0.42",
+        ranksep="0.48",
+        splines=polyline,
+        fontname="Arial",
+        fontsize=18,
+        labelloc="t",
+        label="Flujo detallado de CI/CD - OVA Nequi"
+    ];
+    node [
+        shape=box,
+        style="rounded,filled",
+        fontname="Arial",
+        fontsize=10,
+        margin="0.15,0.09",
+        color="#496A92",
+        fillcolor="#EEF4FB",
+        penwidth=1.15
+    ];
+    edge [
+        fontname="Arial",
+        fontsize=8,
+        color="#516B87",
+        arrowsize=0.7,
+        penwidth=1.0
+    ];
+
+    repo [label="Repositorio GitHub\npush, pull_request y ejecución manual",
+        shape=folder, fillcolor="#F4F4F4", color="#7B8794"];
+
+    subgraph cluster_hosted {
+        label="GitHub Actions | runner ubuntu-latest";
+        style="rounded";
+        color="#9FBCE0";
+        fontname="Arial";
+        fontsize=12;
+        gha_trigger [label="Checkout + Node.js 24\nnpm ci"];
+        gha_quality [label="Lint + pruebas unitarias\nChromeHeadless + cobertura"];
+        gha_build [label="Build Angular de producción\nCompose + Docker smoke /login"];
+        gha_condition [label="Solo push a main\nRequiere secreto y variables",
+            fillcolor="#FFF4DC", color="#D19A36"];
+        gha_cloud [label="SonarQube Cloud\nPrimera ejecución pendiente",
+            fillcolor="#FFF4DC", color="#D19A36"];
+        gha_trigger -> gha_quality -> gha_build -> gha_condition -> gha_cloud;
+    }
+
+    subgraph cluster_local {
+        label="Jenkins local | agente Windows";
+        style="rounded";
+        color="#9FC9B1";
+        fontname="Arial";
+        fontsize=12;
+        j_poll [label="SCM polling\nCada 5 minutos"];
+        j_validate [label="npm install, lint y pruebas\nSonarQube local: hasta 3 intentos\nFallo = UNSTABLE; Deploy se omite",
+            fillcolor="#FFF4DC", color="#D19A36"];
+        j_build [label="Build Angular + Docker\nArchiva www y coverage"];
+        j_gate [label="Solo en main: Actions SUCCESS\nMismo SHA, evento push, ci.yml\nEspera hasta 15 minutos",
+            fillcolor="#FFF4DC", color="#D19A36"];
+        j_deploy [label="Compose force-recreate\nVerifica /login HTTP 2xx\nServicio local ova-nequi"];
+        j_poll -> j_validate -> j_build -> j_gate -> j_deploy;
+    }
+
+    repo -> gha_trigger [label="Eventos CI"];
+    repo -> j_poll [label="Checkout del agente"];
+    gha_build -> j_gate [label="API: mismo SHA", constraint=false];
+}

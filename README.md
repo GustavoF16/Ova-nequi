@@ -115,14 +115,14 @@ duplicados por doble clic, reconexiones simultáneas o eventos repetidos de red.
 
 ## Frontend
 
-- Angular 20
-- Ionic 8
-- TypeScript 5.9
+- Angular 22
+- Ionic 9
+- TypeScript 6.0.3
 - RxJS
 
 ## Móvil
 
-- Capacitor 8
+- Capacitor 9
 - Android
 
 ## Persistencia
@@ -147,6 +147,7 @@ duplicados por doble clic, reconexiones simultáneas o eventos repetidos de red.
 - Vitest
 - Playwright (Chrome)
 - Angular TestBed
+- 191 pruebas; cobertura de líneas 90.96 %
 
 ---
 
@@ -473,9 +474,9 @@ npx cap open android
 
 ✅ PWA habilitada en build de producción
 
-✅ Jenkins CI configurada; esta rama añade despliegue local de `main` condicionado a GitHub Actions.
+✅ Pipeline Jenkins de tres ambientes (Integration → Laboratory → main) validada de extremo a extremo.
 
-⚠️ SonarQube configurado; análisis pendiente de primera ejecución en Jenkins.
+✅ SonarQube analizado en cada build con Quality Gate informativo; el servidor se apaga al final de la pipeline.
 
 ⚠️ Pruebas E2E
 
@@ -489,14 +490,15 @@ npx cap open android
 
 ## CI/CD vigente
 
-Jenkins ejecuta lint, pruebas con generación LCOV, análisis SonarQube, build
-Angular y Docker. En esta rama temporal, el despliegue local queda limitado a
-`main`: Jenkins espera que GitHub Actions termine exitosamente para el mismo
-commit y luego actualiza Docker Compose y verifica `/login` en el puerto 8080.
-La comprobación consulta la API pública de GitHub desde Jenkins; no requiere
-exponer Jenkins a internet ni guardar un token en el repositorio. La ejecución
-end-to-end en el agente Jenkins aún debe confirmarse. No se publica una imagen
-en un registry y el Quality Gate de SonarQube continúa siendo informativo.
+Jenkins ejecuta en cada rama (`Integration`, `Laboratory` y `main`) lint,
+pruebas con generación LCOV, análisis SonarQube (encendido y apagado
+automáticos con bloqueo compartido), build Angular y build Docker. Antes de
+desplegar espera que GitHub Actions (CI y APK) termine exitosamente para el
+mismo commit, actualiza Docker Compose y verifica la aplicación en el puerto
+8080. Solo un ambiente web permanece activo a la vez y la promoción entre
+ramas es manual por Pull Request. El ciclo se validó de extremo a extremo en
+los tres ambientes. No se publica una imagen en un registry y el Quality Gate
+de SonarQube es informativo.
 
 # Autor
 
@@ -511,5 +513,5 @@ Proyecto Académico OVA Nequi
 # Rama de Referencia
 
 ```text
-feature/entrega-semana5-jenkins
+Integration
 ```

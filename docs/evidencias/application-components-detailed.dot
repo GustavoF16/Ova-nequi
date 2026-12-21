@@ -1,0 +1,111 @@
+digraph ApplicationComponents {
+    graph [
+        rankdir=TB,
+        bgcolor="white",
+        pad="0.28",
+        nodesep="0.32",
+        ranksep="0.45",
+        splines=ortho,
+        fontname="Arial",
+        fontsize=20,
+        labelloc="t",
+        label="Arquitectura detallada de componentes - OVA Nequi"
+    ];
+    node [
+        shape=box,
+        style="rounded,filled",
+        fontname="Arial",
+        fontsize=11,
+        margin="0.16,0.10",
+        color="#496A92",
+        fillcolor="#EEF4FB",
+        penwidth=1.2
+    ];
+    edge [
+        fontname="Arial",
+        fontsize=9,
+        color="#516B87",
+        arrowsize=0.72,
+        penwidth=1.0
+    ];
+
+    subgraph cluster_channels {
+        label="Canales y entrega";
+        style="rounded";
+        color="#B5C6D9";
+        fontname="Arial";
+        fontsize=12;
+        browser [label="Navegador web"];
+        android [label="Aplicación Android"];
+        nginx [label="Docker + Nginx\nEntrega del bundle web", fillcolor="#F4F4F4", color="#7B8794"];
+        capacitor [label="Capacitor bridge\nPlugins nativos", fillcolor="#F4F4F4", color="#7B8794"];
+    }
+
+    subgraph cluster_presentation {
+        label="Presentación Angular e Ionic";
+        style="rounded";
+        color="#9FBCE0";
+        fontname="Arial";
+        fontsize=12;
+        app [label="AppComponent\nShell, conectividad y notificaciones"];
+        routes [label="Rutas lazy loaded"];
+        guard [label="authGuard\nValida sesión local", fillcolor="#FFF4DC", color="#D19A36"];
+        pages [label="Páginas funcionales\nLogin, módulos, simulaciones,\nencuestas, progreso y certificados"];
+    }
+
+    subgraph cluster_services {
+        label="Servicios de aplicación";
+        style="rounded";
+        color="#9FC9B1";
+        fontname="Arial";
+        fontsize=12;
+        storage [label="StorageService\nSesión, perfiles y datos funcionales", fillcolor="#EEF8F0", color="#55966A"];
+        network [label="NetworkService\nEstado de conectividad", fillcolor="#EEF8F0", color="#55966A"];
+        queue [label="Cola offline\nOperaciones pendientes", fillcolor="#FFF4DC", color="#D19A36"];
+        api [label="ApiService\nSincroniza actividad remota", fillcolor="#EEF8F0", color="#55966A"];
+    }
+
+    subgraph cluster_local_data {
+        label="Persistencia local por plataforma";
+        style="rounded";
+        color="#9FC9B1";
+        fontname="Arial";
+        fontsize=12;
+        localstorage [shape=cylinder, label="LocalStorage\nWeb", fillcolor="#EAF6EC", color="#55966A"];
+        database [label="DatabaseService + SQLite\nDatos funcionales nativos", fillcolor="#EAF6EC", color="#55966A"];
+        secure [label="Secure Storage\nValores sensibles nativos", fillcolor="#EAF6EC", color="#55966A"];
+    }
+
+    subgraph cluster_integration {
+        label="Comunicación externa y observabilidad";
+        style="rounded";
+        color="#D7C293";
+        fontname="Arial";
+        fontsize=12;
+        http [label="Angular HttpClient"];
+        interceptor [label="loggingInterceptor\nIntercepción de errores HTTP", fillcolor="#FFF4DC", color="#D19A36"];
+        logger [label="LoggingService\nEventos de error estructurados", fillcolor="#F4F4F4", color="#7B8794"];
+        supabase [label="Supabase REST\nEncuestas, simulaciones,\ncertificados", fillcolor="#FFF4DC", color="#D19A36"];
+    }
+
+    browser -> nginx [label="Carga HTTPS"];
+    nginx -> app [label="Sirve bundle web"];
+    android -> capacitor [label="Abre cliente nativo"];
+    capacitor -> app [label="Plugins y runtime"];
+    app -> routes [label="Inicializa navegación"];
+    routes -> pages [label="Resuelve ruta"];
+    guard -> storage [label="Consulta sesión", style=dashed];
+    pages -> storage [label="Lee y persiste"];
+    pages -> network [label="Consulta conectividad"];
+    pages -> api [label="Envia actividad"];
+    storage -> localstorage [label="Web"];
+    storage -> database [label="Android"];
+    storage -> secure [label="Valores sensibles"];
+    storage -> queue [label="Guarda pendientes"];
+    network -> queue [label="Al reconectar"];
+    queue -> api [label="Reintenta sincronización"];
+    api -> http [label="Solicitudes REST"];
+    http -> interceptor [label="Cadena HTTP"];
+    interceptor -> supabase [label="HTTPS"];
+    interceptor -> logger [label="Fallas HTTP", style=dashed];
+}

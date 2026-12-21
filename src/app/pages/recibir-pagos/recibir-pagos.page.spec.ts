@@ -1,7 +1,7 @@
 import type { MockedObject } from "vitest";
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject } from 'rxjs';
 import { RecibirPagosPage } from './recibir-pagos.page';
 import { StorageService } from '../../services/storage.service';
 import { NetworkService } from '../../services/network.service';
@@ -11,8 +11,10 @@ describe('RecibirPagosPage', () => {
   let fixture: ComponentFixture<RecibirPagosPage>;
   let storageService: MockedObject<Pick<StorageService,
     'loadReceivePaymentsHistory' | 'saveReceivePaymentsAttempt' | 'saveModuleProgressForCurrentUser'>>;
+  let onlineStatus: Subject<boolean>;
 
   beforeEach(async () => {
+    onlineStatus = new Subject<boolean>();
     storageService = {
       loadReceivePaymentsHistory: vi.fn().mockName("StorageService.loadReceivePaymentsHistory"),
       saveReceivePaymentsAttempt: vi.fn().mockName("StorageService.saveReceivePaymentsAttempt"),
@@ -27,7 +29,7 @@ describe('RecibirPagosPage', () => {
       providers: [
         provideRouter([]),
         { provide: StorageService, useValue: storageService },
-        { provide: NetworkService, useValue: { online$: of(true) } }
+        { provide: NetworkService, useValue: { online$: onlineStatus.asObservable() } }
       ]
     }).compileComponents();
 
@@ -39,6 +41,15 @@ describe('RecibirPagosPage', () => {
   it('carga el historial al iniciar', () => {
     expect(storageService.loadReceivePaymentsHistory).toHaveBeenCalled();
     expect(component.attempts).toBe(0);
+  });
+
+  it('refresca la vista cuando cambia la conectividad', () => {
+    const markForCheck = vi.spyOn(component['changeDetector'], 'markForCheck');
+
+    onlineStatus.next(false);
+
+    expect(component.isOnline).toBe(false);
+    expect(markForCheck).toHaveBeenCalled();
   });
 
   it('guarda la opción al iniciar el arrastre', () => {
