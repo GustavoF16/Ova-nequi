@@ -4,6 +4,29 @@
 
 \# Historial de Cambios
 
+## Actualización 21 de diciembre de 2026 — Migración a signals + zoneless
+
+- Rama `chore/signals-zoneless` creada desde `Integration` (`430b79e`).
+  El registro paso a paso (15 commits, cada uno con lint, pruebas y build
+  en verde) está en
+  [30 - Migración a signals + zoneless](./30-signals-zoneless-migration.md).
+- **Los 13 componentes** (11 páginas, `home` y `app.component`) usan
+  signals para el estado que lee la plantilla. `NetworkService.online$` se
+  consume con `toSignal()` y se eliminaron las suscripciones manuales,
+  `ChangeDetectorRef`, `ngOnDestroy` y los `markForCheck`.
+- Los formularios con `ngModel` pasaron a `[ngModel]` +
+  `(ngModelChange)="signal.set($event)"`, con pruebas de enlace en
+  `encuestas` y `simulaciones`.
+- Arrays y objetos mutados en sitio (`wordSearchWords`, `crosswordAnswers`)
+  se convirtieron a actualizaciones inmutables con signals.
+- **Zoneless**: `main.ts` usa `provideZonelessChangeDetection()`;
+  `zone.js` se quitó de `polyfills.ts`, de la configuración de pruebas en
+  `angular.json` y de `package.json`/lockfile.
+- Validación local: **193 pruebas**, cobertura de líneas **90.41 %**, lint
+  limpio y build correcto. **Pendiente** la validación manual en web y APK
+  (toasts, alerts, modales, teclado, conexión y sincronización) antes de
+  promover la rama.
+
 ## Actualización 19 de diciembre de 2026 (2) — markForCheck en las suscripciones de conectividad
 
 - En Angular 22 **OnPush es la estrategia por defecto** (`OnPush = 0`;

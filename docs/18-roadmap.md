@@ -44,8 +44,9 @@
 > 6. (Hecho) OnPush es el default de Angular 22; las 3 suscripciones a
 >    `online$` sin `markForCheck()` se corrigieron con pruebas en
 >    `fix/onpush-mark-for-check`.
-> 7. Migrar a signals + zoneless para eliminar el marcado manual (siguiente
->    etapa; no aplicada para no arriesgar el funcionamiento validado).
+> 7. (Hecho en rama) Migración a signals + zoneless implementada en
+>    `chore/signals-zoneless` (sin zone.js); pendiente la validación manual
+>    y su promoción.
 > 8. Actualizar ESLint 10, Vitest 5, TypeScript 7 y zone.js 0.16 cuando el
 >    ecosistema de Angular lo permita.
 > 9. Firma release de la APK y publicación (Fase 7) siguen pendientes.
