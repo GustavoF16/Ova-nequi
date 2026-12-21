@@ -1,0 +1,88 @@
+# 30 - Migración a signals + zoneless
+
+> Documento vivo. Cada paso de la migración actualiza su entrada en el
+> registro final con fecha, commit, validación y resultado.
+
+## Objetivo
+
+Eliminar el marcado manual de la vista (`markForCheck`) y la dependencia de
+`zone.js`, usando signals de Angular. Al terminar, la aplicación debe:
+
+- Seguir funcionando igual en web y en Android (APK).
+- Pasar lint, pruebas y build en **cada paso** (no solo al final).
+- Mantener la documentación actualizada dentro de la misma rama.
+
+## Estrategia
+
+- Rama temporal `chore/signals-zoneless` creada desde `Integration`.
+- Pasos pequeños y reversibles; cada paso termina con:
+  `npm run lint` limpio, `npm test` en verde y `npm run build` correcto.
+- No se tocan Supabase, el `Jenkinsfile` ni los scripts de despliegue.
+- Si un paso no se puede validar, se revierte aislado (cada paso es un
+  commit independiente).
+
+## Estado de partida (línea base)
+
+| Dato | Valor |
+|---|---|
+| Fecha | 21 de diciembre de 2026 |
+| Commit base | `430b79e` (Integration) |
+| Pruebas | 191 en verde |
+| Cobertura de líneas | 90.96 % |
+| Estrategia de detección | OnPush por defecto (Angular 22) con `markForCheck` manual |
+| Motor actual | Zone.js (`provideZoneChangeDetection()` en `main.ts`) |
+| Componentes | 13 (11 páginas + `home` + `app.component`) |
+
+## Fases
+
+### Fase 0 - Plan y línea base (este commit)
+- Crear este documento con la estrategia, riesgos y registro.
+- Sin cambios de código.
+
+### Fase 1 - Piloto en una página
+- Elegida: `progreso` (estado simple: conexión, progreso, mensaje).
+- Patrón a replicar:
+  - `toSignal()` para observables de servicios.
+  - `signal()` para el estado propio de la página.
+  - Se eliminan suscripciones manuales, `ChangeDetectorRef` y `ngOnDestroy`
+    cuando dejan de hacer falta.
+  - Plantilla con `estado()` en lugar de `estado`.
+- Validar y registrar el patrón en este documento para el resto.
+
+### Fase 2 - Resto de páginas, una por una
+- Mismo patrón, una página por commit (con su spec actualizado).
+- Orden propuesto (de menor a mayor complejidad): home, encuestas,
+  simulaciones, enviar-dinero, recibir-pagos, pagar-servicios,
+  certificados, módulos, login, register, configuración, `app.component`.
+
+### Fase 3 - Servicios
+- Evaluar exponer signals donde aporte (`NetworkService`, estado de
+  sincronización). Mantener los observables existentes si algo externo
+  los consume, para no romper compatibilidad.
+
+### Fase 4 - Zoneless
+- Cambiar `provideZoneChangeDetection()` por
+  `provideZonelessChangeDetection()` en `main.ts`.
+- Quitar `zone.js` de `polyfills.ts` y de `package.json`.
+- Ejecutar pruebas, build y validación manual completa (web y APK).
+- Este es el único paso que cambia el motor; debe hacerse al final, cuando
+  todo el estado ya sea signal.
+
+### Fase 5 - Cierre
+- Actualizar README, 16, 17, 18, 19 y 26.
+- Validación completa y promoción por PR como siempre.
+
+## Riesgos y mitigaciones
+
+| Riesgo | Mitigación |
+|---|---|
+| Una vista no se actualiza porque un cambio de estado no es signal ni marca la vista | Usar signals en todo estado que la plantilla lea; las pruebas y la revisión manual por página lo detectan |
+| Los specs llaman `fixture.detectChanges()` y pueden enmascarar fallos de refresco | Revisar manualmente cada página cambiada en la app real |
+| Ionic con zoneless | Hacer la fase 4 al final y validar todas las pantallas (toasts, alerts, modales) |
+| Regresión silenciosa | Cada paso es un commit aislado y revertible; Jenkins valida al promover |
+
+## Registro de pasos
+
+| # | Fecha | Commit | Paso | Validación | Estado |
+|---|---|---|---|---|---|
+| 0 | 21/12/2026 | (este commit) | Plan y línea base | Sin cambios de código | ✅ |
