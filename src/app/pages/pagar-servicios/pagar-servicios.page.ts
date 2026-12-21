@@ -76,7 +76,10 @@ export class PagarServiciosPage implements OnInit, OnDestroy {
   ];
 
   ngOnInit() {
-    this.networkSubscription = this.networkService.online$.subscribe(status => this.isOnline = status);
+    this.networkSubscription = this.networkService.online$.subscribe(status => {
+      this.isOnline = status;
+      this.changeDetector.markForCheck();
+    });
     void this.loadHistory();
   }
 
