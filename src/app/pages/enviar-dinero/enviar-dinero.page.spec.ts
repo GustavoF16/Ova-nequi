@@ -27,7 +27,7 @@ describe('EnviarDineroPage', () => {
       providers: [
         provideRouter([]),
         { provide: StorageService, useValue: storageService },
-        { provide: NetworkService, useValue: { online$: of(true) } }
+        { provide: NetworkService, useValue: { online$: of(true), isOnline: true } }
       ]
     }).compileComponents();
   });
@@ -50,9 +50,9 @@ describe('EnviarDineroPage', () => {
 
     createPage();
 
-    await vi.waitFor(() => expect(component.puntaje).toBe(100));
-    expect(component.respuesta1).toBe('revisar-numero');
-    expect(component.mensaje).toContain('Ya completaste este módulo');
+    await vi.waitFor(() => expect(component.puntaje()).toBe(100));
+    expect(component.respuesta1()).toBe('revisar-numero');
+    expect(component.mensaje()).toContain('Ya completaste este módulo');
   });
 
   it('pide responder las 3 preguntas antes de calificar', async () => {
@@ -60,37 +60,37 @@ describe('EnviarDineroPage', () => {
 
     await component.calificarRespuestas();
 
-    expect(component.mensaje).toContain('Responde las 3 preguntas');
+    expect(component.mensaje()).toContain('Responde las 3 preguntas');
     expect(storageService.saveSendMoneyLesson).not.toHaveBeenCalled();
   });
 
   it('califica las respuestas correctas y guarda el progreso completo', async () => {
     createPage();
-    component.respuesta1 = 'revisar-numero';
-    component.respuesta2 = 'confirmar-monto';
-    component.respuesta3 = 'guardar-comprobante';
+    component.respuesta1.set('revisar-numero');
+    component.respuesta2.set('confirmar-monto');
+    component.respuesta3.set('guardar-comprobante');
 
     await component.calificarRespuestas();
 
-    expect(component.puntaje).toBe(100);
+    expect(component.puntaje()).toBe(100);
     expect(storageService.saveSendMoneyLesson).toHaveBeenCalledWith(expect.objectContaining({
       score: 100,
       completed: true
     }));
     expect(storageService.saveModuleProgressForCurrentUser).toHaveBeenCalledWith('sendMoney', 1);
-    expect(component.mensaje).toContain('Respuestas correctas');
+    expect(component.mensaje()).toContain('Respuestas correctas');
   });
 
   it('califica parcialmente cuando solo una respuesta es correcta', async () => {
     createPage();
-    component.respuesta1 = 'revisar-numero';
-    component.respuesta2 = 'otra';
-    component.respuesta3 = 'otra';
+    component.respuesta1.set('revisar-numero');
+    component.respuesta2.set('otra');
+    component.respuesta3.set('otra');
 
     await component.calificarRespuestas();
 
-    expect(component.puntaje).toBe(33);
+    expect(component.puntaje()).toBe(33);
     expect(storageService.saveModuleProgressForCurrentUser).toHaveBeenCalledWith('sendMoney', 0.33);
-    expect(component.mensaje).toContain('Buen intento');
+    expect(component.mensaje()).toContain('Buen intento');
   });
 });

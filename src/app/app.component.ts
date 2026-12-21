@@ -1,4 +1,5 @@
-import { Component, OnDestroy, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   IonApp,
   IonRouterOutlet,
@@ -14,7 +15,7 @@ import {
   IonContent,
   AlertController
 } from '@ionic/angular';
-import { Subscription } from 'rxjs';
+import { distinctUntilChanged, skip } from 'rxjs';
 import { SwUpdate } from '@angular/service-worker';
 import { addIcons } from 'ionicons';
 import { logOutOutline, wifi } from 'ionicons/icons';
@@ -42,19 +43,20 @@ import { LoggingService } from './services/logging.service';
     IonRouterOutlet
   ],
 })
-export class AppComponent implements OnInit, OnDestroy {
+export class AppComponent implements OnInit {
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
   private router = inject(Router);
   private loggingService = inject(LoggingService);
   private alertController = inject(AlertController);
-  private changeDetector = inject(ChangeDetectorRef);
-  isOnline = true;
-  showToast = false;
-  toastMessage = '';
-  private networkSubscription!: Subscription;
-  private navigationSubscription!: Subscription;
-  private initialStatusSet = false;
+  private readonly destroyRef = inject(DestroyRef);
+
+  // toSignal se suscribe a online$ y se desuscribe solo al destruir el componente.
+  readonly isOnline = toSignal(this.networkService.online$, {
+    initialValue: this.networkService.isOnline
+  });
+  readonly showToast = signal(false);
+  readonly toastMessage = signal('');
   private swUpdate = inject(SwUpdate, { optional: true });
   private updatePrompted = false;
 
@@ -67,27 +69,22 @@ export class AppComponent implements OnInit, OnDestroy {
   ngOnInit() {
     this.networkService.init();
 
-    this.networkSubscription = this.networkService.online$.subscribe(
-      status => {
-        if (this.initialStatusSet && status !== this.isOnline) {
-          this.toastMessage = status
-            ? 'Conexión restaurada'
-            : 'No hay conexión. Algunas funciones pueden estar limitadas.';
-          this.showToast = true;
+    this.networkService.online$
+      .pipe(skip(1), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe(status => {
+        this.toastMessage.set(status
+          ? 'Conexión restaurada'
+          : 'No hay conexión. Algunas funciones pueden estar limitadas.');
+        this.showToast.set(true);
+      });
+
+    this.router.events
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(event => {
+        if (event instanceof NavigationEnd) {
+          this.loggingService.trace('router', 'Navegación completada', { url: event.urlAfterRedirects });
         }
-
-        this.isOnline = status;
-        this.initialStatusSet = true;
-        // The component uses OnPush: mark it so the header reflects the new status.
-        this.changeDetector.markForCheck();
-      }
-    );
-
-    this.navigationSubscription = this.router.events.subscribe(event => {
-      if (event instanceof NavigationEnd) {
-        this.loggingService.trace('router', 'Navegación completada', { url: event.urlAfterRedirects });
-      }
-    });
+      });
 
     this.watchForUpdates();
   }
@@ -138,11 +135,6 @@ export class AppComponent implements OnInit, OnDestroy {
     location.reload();
   }
 
-  ngOnDestroy() {
-    this.networkSubscription?.unsubscribe();
-    this.navigationSubscription?.unsubscribe();
-  }
-
   async logout() {
     const alert = await this.alertController.create({
       header: '¿Cerrar sesión?',
@@ -161,9 +153,8 @@ export class AppComponent implements OnInit, OnDestroy {
     }
 
     await this.storageService.logout();
-    this.toastMessage = 'Sesión cerrada';
-    this.showToast = true;
-    this.changeDetector.markForCheck();
+    this.toastMessage.set('Sesión cerrada');
+    this.showToast.set(true);
     await this.router.navigate(['/login'], { replaceUrl: true });
   }
 }

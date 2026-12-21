@@ -1,9 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { IONIC_COMPONENTS } from '../../ionic.imports';
-import { Subscription } from 'rxjs';
 import { NetworkService } from '../../services/network.service';
 import { SendMoneyLessonAnswers, SendMoneyLessonRecord, StorageService } from '../../services/storage.service';
 
@@ -14,19 +14,21 @@ import { SendMoneyLessonAnswers, SendMoneyLessonRecord, StorageService } from '.
   standalone: true,
   imports: [IONIC_COMPONENTS, CommonModule, FormsModule, RouterModule]
 })
-export class EnviarDineroPage implements OnInit, OnDestroy {
+export class EnviarDineroPage implements OnInit {
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
-  private changeDetector = inject(ChangeDetectorRef);
-  private networkSubscription!: Subscription;
 
-  isOnline = true;
-  respuesta1 = '';
-  respuesta2 = '';
-  respuesta3 = '';
-  mensaje = '';
-  puntaje = 0;
-  ultimaActualizacion = '';
+  // toSignal se suscribe a online$ y se desuscribe solo al destruir la página.
+  readonly isOnline = toSignal(this.networkService.online$, {
+    initialValue: this.networkService.isOnline
+  });
+
+  readonly respuesta1 = signal('');
+  readonly respuesta2 = signal('');
+  readonly respuesta3 = signal('');
+  readonly mensaje = signal('');
+  readonly puntaje = signal(0);
+  readonly ultimaActualizacion = signal('');
 
   readonly pasos = [
     'Abre el módulo y confirma que estás enviando dinero a la persona correcta.',
@@ -57,15 +59,6 @@ export class EnviarDineroPage implements OnInit, OnDestroy {
     void this.cargarLeccionGuardada().catch(error =>
       console.error('No se pudo cargar la lección guardada', error)
     );
-
-    this.networkSubscription = this.networkService.online$.subscribe(status => {
-      this.isOnline = status;
-      this.changeDetector.markForCheck();
-    });
-  }
-
-  ngOnDestroy() {
-    this.networkSubscription?.unsubscribe();
   }
 
   private async cargarLeccionGuardada() {
@@ -75,21 +68,20 @@ export class EnviarDineroPage implements OnInit, OnDestroy {
       return;
     }
 
-    this.respuesta1 = saved.pregunta1;
-    this.respuesta2 = saved.pregunta2;
-    this.respuesta3 = saved.pregunta3;
-    this.puntaje = saved.score;
-    this.ultimaActualizacion = saved.savedAt;
+    this.respuesta1.set(saved.pregunta1);
+    this.respuesta2.set(saved.pregunta2);
+    this.respuesta3.set(saved.pregunta3);
+    this.puntaje.set(saved.score);
+    this.ultimaActualizacion.set(saved.savedAt);
 
     if (saved.completed) {
-      this.mensaje = '✅ Ya completaste este módulo. Puedes volver a responder para mejorar tu puntaje.';
+      this.mensaje.set('✅ Ya completaste este módulo. Puedes volver a responder para mejorar tu puntaje.');
     }
-    this.changeDetector.markForCheck();
   }
 
   async calificarRespuestas() {
-    if (!this.respuesta1 || !this.respuesta2 || !this.respuesta3) {
-      this.mensaje = '⚠️ Responde las 3 preguntas para evaluar lo aprendido.';
+    if (!this.respuesta1() || !this.respuesta2() || !this.respuesta3()) {
+      this.mensaje.set('⚠️ Responde las 3 preguntas para evaluar lo aprendido.');
       return;
     }
 
@@ -101,30 +93,29 @@ export class EnviarDineroPage implements OnInit, OnDestroy {
 
     let aciertos = 0;
 
-    if (this.respuesta1 === correctas.pregunta1) aciertos += 1;
-    if (this.respuesta2 === correctas.pregunta2) aciertos += 1;
-    if (this.respuesta3 === correctas.pregunta3) aciertos += 1;
+    if (this.respuesta1() === correctas.pregunta1) aciertos += 1;
+    if (this.respuesta2() === correctas.pregunta2) aciertos += 1;
+    if (this.respuesta3() === correctas.pregunta3) aciertos += 1;
 
-    this.puntaje = Math.round((aciertos / 3) * 100);
+    this.puntaje.set(Math.round((aciertos / 3) * 100));
 
     const completed = aciertos === 3;
 
     const record: SendMoneyLessonRecord = {
-      pregunta1: this.respuesta1,
-      pregunta2: this.respuesta2,
-      pregunta3: this.respuesta3,
-      score: this.puntaje,
+      pregunta1: this.respuesta1(),
+      pregunta2: this.respuesta2(),
+      pregunta3: this.respuesta3(),
+      score: this.puntaje(),
       completed,
       savedAt: new Date().toISOString()
     };
 
     await this.storageService.saveSendMoneyLesson(record);
-    await this.storageService.saveModuleProgressForCurrentUser('sendMoney', this.puntaje / 100);
+    await this.storageService.saveModuleProgressForCurrentUser('sendMoney', this.puntaje() / 100);
 
-    this.ultimaActualizacion = record.savedAt;
-    this.mensaje = completed
+    this.ultimaActualizacion.set(record.savedAt);
+    this.mensaje.set(completed
       ? '🎉 Respuestas correctas. Ya dominas los pasos básicos para enviar dinero.'
-      : '👍 Buen intento. Revisa la guía y vuelve a intentarlo para mejorar tu puntaje.';
-    this.changeDetector.markForCheck();
+      : '👍 Buen intento. Revisa la guía y vuelve a intentarlo para mejorar tu puntaje.');
   }
 }

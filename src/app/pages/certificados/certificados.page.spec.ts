@@ -56,12 +56,11 @@ describe('CertificadosPage', () => {
     });
 
     it('refresca la vista cuando cambia la conectividad', () => {
-        const markForCheck = vi.spyOn(component['changeDetector'], 'markForCheck');
-
         onlineStatus.next(false);
+        fixture.detectChanges();
 
-        expect(component.isOnline).toBe(false);
-        expect(markForCheck).toHaveBeenCalled();
+        expect(component.isOnline()).toBe(false);
+        expect(fixture.nativeElement.textContent).toContain('No hay conexión');
     });
 
     it('loads the logged-in learner and saved certificate date', async () => {
@@ -79,15 +78,15 @@ describe('CertificadosPage', () => {
 
         await component.cargarCertificado();
 
-        expect(component.nombre).toBe('Ana Pérez');
-        expect(component.cedula).toBe('123456');
-        expect(component.fecha).toBe('08/12/2026');
+        expect(component.nombre()).toBe('Ana Pérez');
+        expect(component.cedula()).toBe('123456');
+        expect(component.fecha()).toBe('08/12/2026');
     });
 
     it('blocks certificate generation until all required activities are complete', async () => {
         await component.generarCertificado();
 
-        expect(component.mensaje).toContain('Debes completar todos los módulos');
+        expect(component.mensaje()).toContain('Debes completar todos los módulos');
         expect(storageService.saveCertificate).not.toHaveBeenCalled();
         expect(storageService.saveModuleProgressForCurrentUser).not.toHaveBeenCalled();
     });
@@ -100,8 +99,8 @@ describe('CertificadosPage', () => {
             simulation: 1,
             survey: 1
         });
-        component.nombre = 'Ana Pérez';
-        component.fecha = '08/12/2026';
+        component.nombre.set('Ana Pérez');
+        component.fecha.set('08/12/2026');
 
         await component.generarCertificado();
 
@@ -110,8 +109,8 @@ describe('CertificadosPage', () => {
             fecha: '08/12/2026'
         });
         expect(storageService.saveModuleProgressForCurrentUser).toHaveBeenCalledWith('certificate', 1);
-        expect(component.mensaje).toBe('✅ Certificado generado correctamente');
-        expect(component.generando).toBe(false);
+        expect(component.mensaje()).toBe('✅ Certificado generado correctamente');
+        expect(component.generando()).toBe(false);
     });
 
     it('prevents a second save while course completion is being checked', async () => {
@@ -145,7 +144,7 @@ describe('CertificadosPage', () => {
                 fileName: 'certificado-nequi.pdf',
                 data: expect.stringMatching(/^JVBER/)
             });
-            expect(component.mensaje).toBe(message);
+            expect(component.mensaje()).toBe(message);
         } finally {
             save.mockRestore();
             platform.mockRestore();
@@ -155,7 +154,7 @@ describe('CertificadosPage', () => {
     it('blocks the PDF download until all required activities are complete', async () => {
         await component.descargarPDF();
 
-        expect(component.mensaje).toContain('antes de descargar');
+        expect(component.mensaje()).toContain('antes de descargar');
     });
 
     it('reports an Android document save failure', async () => {
@@ -168,7 +167,7 @@ describe('CertificadosPage', () => {
 
         try {
             await component.descargarPDF();
-            expect(component.mensaje).toBe('❌ Error guardando PDF');
+            expect(component.mensaje()).toBe('❌ Error guardando PDF');
             expect(log).toHaveBeenCalled();
         } finally {
             log.mockRestore();

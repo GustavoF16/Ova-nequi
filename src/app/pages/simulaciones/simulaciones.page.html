@@ -13,7 +13,7 @@
         Prueba el flujo de envío con un número y monto para guardar tu simulación.
       </p>
 
-      @if (!isOnline) {
+      @if (!isOnline()) {
         <div class="status-note" role="status">
           No hay conexión. La simulación se guarda localmente y se mantendrá en el dispositivo hasta la próxima vez que tengas red.
         </div>
@@ -24,7 +24,8 @@
           <label for="numero">Número celular</label>
           <input
             id="numero"
-            [(ngModel)]="numero"
+            [ngModel]="numero()"
+            (ngModelChange)="numero.set($event)"
             name="numero"
             placeholder="Número celular"
             inputmode="numeric"
@@ -38,7 +39,8 @@
             <label for="monto">Monto</label>
             <input
               id="monto"
-              [(ngModel)]="monto"
+              [ngModel]="monto()"
+              (ngModelChange)="monto.set($event)"
               name="monto"
               type="number"
               placeholder="Monto"
@@ -50,16 +52,16 @@
               <ion-button
                 expand="block"
                 class="contrast-btn"
-                [disabled]="enviando"
+                [disabled]="enviando()"
                 (click)="enviar()"
                 aria-label="Enviar simulación de dinero">
-                {{ enviando ? 'Enviando...' : 'Enviar dinero' }}
+                {{ enviando() ? 'Enviando...' : 'Enviar dinero' }}
               </ion-button>
             </div>
 
-            @if (mensaje) {
+            @if (mensaje()) {
               <div class="status-note" role="status">
-                {{ mensaje }}
+                {{ mensaje() }}
               </div>
             }
           </form>

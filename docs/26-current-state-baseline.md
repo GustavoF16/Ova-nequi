@@ -78,6 +78,19 @@ Quedan bloqueadas por peers del ecosistema, sin fecha: ESLint 10
   **90.96 %**, lint limpio y build correcto.
 - Siguiente etapa documentada: migración a signals + zoneless.
 
+### Migración a signals + zoneless (rama `chore/signals-zoneless`)
+
+- Los 13 componentes usan signals para el estado de la plantilla;
+  `NetworkService.online$` se consume con `toSignal()` y ya no hay
+  `markForCheck` manual.
+- Zoneless: `provideZonelessChangeDetection()` en `main.ts`; `zone.js`
+  eliminado de `polyfills.ts`, de la configuración de pruebas y de las
+  dependencias.
+- Validación local: **193 pruebas**, cobertura de líneas **90.41 %**, lint
+  limpio y build correcto. **Pendiente** la validación manual en web y APK.
+- Registro paso a paso:
+  [30 - Migración a signals + zoneless](./30-signals-zoneless-migration.md).
+
 ## Actualización de CI/CD verificada — 14 de diciembre de 2026
 
 Esta sección prevalece sobre las fotografías anteriores de CI/CD de este

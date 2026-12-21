@@ -27,7 +27,7 @@ describe('HomePage', () => {
       providers: [
         provideRouter([]),
         { provide: StorageService, useValue: storageService },
-        { provide: NetworkService, useValue: { online$: of(true) } }
+        { provide: NetworkService, useValue: { online$: of(true), isOnline: true } }
       ]
     }).compileComponents();
 
@@ -57,14 +57,14 @@ describe('HomePage', () => {
 
     createPage();
 
-    await vi.waitFor(() => expect(component.bienvenida).toContain('Bienvenido de nuevo, ana@example.com'));
+    await vi.waitFor(() => expect(component.bienvenida()).toContain('Bienvenido de nuevo, ana@example.com'));
     expect(document.body.style.fontSize).toBe('20px');
   });
 
   it('muestra la bienvenida por defecto sin sesión', async () => {
     createPage();
 
-    await vi.waitFor(() => expect(component.bienvenida).toBe('Bienvenido a OVA NEQUI'));
+    await vi.waitFor(() => expect(component.bienvenida()).toBe('Bienvenido a OVA NEQUI'));
   });
 
   it('aplica los tamaños de texto pequeño y mediano', async () => {
