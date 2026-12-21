@@ -29,7 +29,7 @@ describe('EncuestasPage', () => {
       providers: [
         provideRouter([]),
         { provide: StorageService, useValue: storageService },
-        { provide: NetworkService, useValue: { online$: online.asObservable() } }
+        { provide: NetworkService, useValue: { online$: online.asObservable(), isOnline: true } }
       ]
     }).compileComponents();
 
@@ -42,40 +42,50 @@ describe('EncuestasPage', () => {
     expect(component).toBeTruthy();
   });
 
+  it('actualiza la respuesta desde el formulario', () => {
+    const radio: HTMLInputElement =
+      fixture.nativeElement.querySelector('input[name="pregunta1"][value="si"]');
+
+    radio.checked = true;
+    radio.dispatchEvent(new Event('change'));
+
+    expect(component.respuesta1()).toBe('si');
+  });
+
   it('carga las respuestas guardadas al iniciar', async () => {
     storageService.loadSurvey.mockResolvedValue({ respuesta1: 'si', respuesta2: 'no' });
 
     await component.cargarEncuesta();
 
-    expect(component.respuesta1).toBe('si');
-    expect(component.respuesta2).toBe('no');
+    expect(component.respuesta1()).toBe('si');
+    expect(component.respuesta2()).toBe('no');
   });
 
   it('pide responder todas las preguntas', async () => {
     await component.enviarEncuesta();
 
-    expect(component.mensaje).toContain('Debes responder todas las preguntas');
+    expect(component.mensaje()).toContain('Debes responder todas las preguntas');
     expect(storageService.saveSurvey).not.toHaveBeenCalled();
   });
 
   it('envía la encuesta y guarda el progreso estando en línea', async () => {
-    component.respuesta1 = 'si';
-    component.respuesta2 = 'no';
+    component.respuesta1.set('si');
+    component.respuesta2.set('no');
 
     await component.enviarEncuesta();
 
     expect(storageService.saveSurvey).toHaveBeenCalledWith({ respuesta1: 'si', respuesta2: 'no' });
     expect(storageService.saveModuleProgressForCurrentUser).toHaveBeenCalledWith('survey', 1);
-    expect(component.mensaje).toContain('enviada correctamente');
+    expect(component.mensaje()).toContain('enviada correctamente');
   });
 
   it('avisa que la encuesta se enviará al recuperar la conexión', async () => {
     online.next(false);
-    component.respuesta1 = 'si';
-    component.respuesta2 = 'si';
+    component.respuesta1.set('si');
+    component.respuesta2.set('si');
 
     await component.enviarEncuesta();
 
-    expect(component.mensaje).toContain('guardada localmente');
+    expect(component.mensaje()).toContain('guardada localmente');
   });
 });

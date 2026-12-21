@@ -87,13 +87,20 @@ Eliminar el marcado manual de la vista (`markForCheck`) y la dependencia de
 |---|---|---|---|---|---|
 | 0 | 21/12/2026 | `d6bd73f` | Plan y línea base | Sin cambios de código | ✅ |
 | 1 | 21/12/2026 | `2c4fcd8` | Piloto `progreso` a signals | lint, 191 pruebas y build en verde | ✅ |
-| 2 | 21/12/2026 | (siguiente) | `home` a signals | lint, 191 pruebas y build en verde | ✅ |
+| 2 | 21/12/2026 | `daed83d` | `home` a signals | lint, 191 pruebas y build en verde | ✅ |
+| 3 | 21/12/2026 | (siguiente) | `encuestas` a signals | lint, 192 pruebas y build en verde | ✅ |
 
 ## Hallazgos
 
 - La plantilla de `home` es estática: `bienvenida` e `isOnline` no se
   muestran en la vista (solo los usaban las pruebas). Aun así se convirtió
   la página para eliminar la suscripción manual y el `markForCheck`.
+- La conversión de `encuestas` encontró que su suscripción a `online$`
+  también carecía de `markForCheck()` (un punto adicional a los tres
+  corregidos antes); con `toSignal` queda resuelto.
+- `[(ngModel)]` con signals no es soportado de forma implícita: se usa
+  `[ngModel]` + `(ngModelChange)="signal.set($event)"`, con prueba de
+  enlace formulario → signal.
 
 ## Patrón validado en el piloto (Fase 1)
 
