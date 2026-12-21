@@ -33,7 +33,7 @@
       </article>
     </div>
 
-    @if (!isOnline) {
+    @if (!isOnline()) {
       <div class="status-note hero-status" role="status">
         No hay conexión. Puedes seguir navegando; algunos recursos visuales podrían tardar en cargar.
       </div>
@@ -129,7 +129,7 @@
             </div>
 
             <p class="status-note" role="status" aria-live="polite">
-              {{ captionNotice }}
+              {{ captionNotice() }}
             </p>
           </div>
 

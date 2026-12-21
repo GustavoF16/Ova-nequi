@@ -93,7 +93,8 @@ Eliminar el marcado manual de la vista (`markForCheck`) y la dependencia de
 | 5 | 21/12/2026 | `d6a737e` | `enviar-dinero` a signals | lint, 193 pruebas y build en verde | ✅ |
 | 6 | 21/12/2026 | `bdfa468` | `recibir-pagos` a signals | lint, 193 pruebas y build en verde | ✅ |
 | 7 | 21/12/2026 | `a7e2721` | `pagar-servicios` a signals | lint, 193 pruebas y build en verde | ✅ |
-| 8 | 21/12/2026 | (siguiente) | `certificados` a signals | lint, 193 pruebas y build en verde | ✅ |
+| 8 | 21/12/2026 | `87ff526` | `certificados` a signals | lint, 193 pruebas y build en verde | ✅ |
+| 9 | 21/12/2026 | (siguiente) | `módulos` a signals | lint, 193 pruebas y build en verde | ✅ |
 
 ## Hallazgos
 
