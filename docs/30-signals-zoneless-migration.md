@@ -91,7 +91,8 @@ Eliminar el marcado manual de la vista (`markForCheck`) y la dependencia de
 | 3 | 21/12/2026 | `1f72459` | `encuestas` a signals | lint, 192 pruebas y build en verde | ✅ |
 | 4 | 21/12/2026 | `7e25cc0` | `simulaciones` a signals | lint, 193 pruebas y build en verde | ✅ |
 | 5 | 21/12/2026 | `d6a737e` | `enviar-dinero` a signals | lint, 193 pruebas y build en verde | ✅ |
-| 6 | 21/12/2026 | (siguiente) | `recibir-pagos` a signals | lint, 193 pruebas y build en verde | ✅ |
+| 6 | 21/12/2026 | `bdfa468` | `recibir-pagos` a signals | lint, 193 pruebas y build en verde | ✅ |
+| 7 | 21/12/2026 | (siguiente) | `pagar-servicios` a signals | lint, 193 pruebas y build en verde | ✅ |
 
 ## Hallazgos
 
@@ -112,6 +113,9 @@ Eliminar el marcado manual de la vista (`markForCheck`) y la dependencia de
 - En `recibir-pagos` la prueba de conectividad se reescribió: antes espiaba
   `markForCheck` y ahora verifica el valor del signal y el texto de la
   plantilla («Sin conexión»).
+- En `pagar-servicios` el array `wordSearchWords` se mutaba en sitio; ahora es
+  un signal que se actualiza de forma inmutable (`update` con `map`), y el
+  crucigrama usa `setCrosswordAnswer()` con `[ngModel]` + `(ngModelChange)`.
 
 ## Patrón validado en el piloto (Fase 1)
 

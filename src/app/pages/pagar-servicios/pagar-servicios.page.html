@@ -8,8 +8,8 @@
   <section class="hero-card" role="region" aria-labelledby="pay-services-title">
     <div class="hero-topline">
       <span class="eyebrow">Módulo interactivo</span>
-      <span class="status-badge" [class.offline]="!isOnline" role="status" aria-live="polite">
-        {{ isOnline ? 'Historial listo para guardar' : 'Sin conexión, progreso local activo' }}
+      <span class="status-badge" [class.offline]="!isOnline()" role="status" aria-live="polite">
+        {{ isOnline() ? 'Historial listo para guardar' : 'Sin conexión, progreso local activo' }}
       </span>
     </div>
 
@@ -20,11 +20,11 @@
 
     <div class="hero-badges">
       <article>
-        <strong>{{ attempts }}</strong>
+        <strong>{{ attempts() }}</strong>
         <span>Intentos guardados</span>
       </article>
       <article>
-        <strong>{{ correctAttempts }}</strong>
+        <strong>{{ correctAttempts() }}</strong>
         <span>Completados</span>
       </article>
       <article>
@@ -87,7 +87,8 @@
             autocomplete="off"
             autocorrect="off"
             spellcheck="false"
-            [(ngModel)]="crosswordAnswers[clue.key]"
+            [ngModel]="crosswordAnswers()[clue.key]"
+            (ngModelChange)="setCrosswordAnswer(clue.key, $event)"
             [name]="clue.key"
             [attr.aria-label]="clue.clue"
             placeholder="Escribe aquí">
@@ -101,12 +102,12 @@
         </ion-button>
       </div>
 
-      @if (crosswordFeedback) {
+      @if (crosswordFeedback()) {
         <div class="feedback-card" role="status" aria-live="polite">
           <div class="feedback-icon">✎</div>
           <div>
-            <p class="feedback-message">{{ crosswordFeedback }}</p>
-            <p class="feedback-score">Puntaje del crucigrama: {{ crosswordScore }}%</p>
+            <p class="feedback-message">{{ crosswordFeedback() }}</p>
+            <p class="feedback-score">Puntaje del crucigrama: {{ crosswordScore() }}%</p>
           </div>
         </div>
       }
@@ -125,7 +126,7 @@
 
       <div class="word-search-wrapper">
         <div class="word-list">
-          @for (word of wordSearchWords; track word) {
+          @for (word of wordSearchWords(); track word) {
             <button
               type="button"
               class="word-chip"
@@ -158,8 +159,8 @@
         </ion-button>
       </div>
 
-      @if (wordSearchFeedback) {
-        <p class="status-note" role="status">{{ wordSearchFeedback }}</p>
+      @if (wordSearchFeedback()) {
+        <p class="status-note" role="status">{{ wordSearchFeedback() }}</p>
       }
     </section>
 
@@ -172,9 +173,9 @@
         <div class="section-chip">Últimos 10</div>
       </div>
 
-      @if (history.length) {
+      @if (history().length) {
         <div class="history-list">
-          @for (item of history; track item) {
+          @for (item of history(); track item) {
             <article class="history-item">
               <div class="history-state" [class.correct]="item.completed">
                 {{ item.completed ? 'Completo' : 'En progreso' }}
