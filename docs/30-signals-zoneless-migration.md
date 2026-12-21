@@ -88,7 +88,8 @@ Eliminar el marcado manual de la vista (`markForCheck`) y la dependencia de
 | 0 | 21/12/2026 | `d6bd73f` | Plan y línea base | Sin cambios de código | ✅ |
 | 1 | 21/12/2026 | `2c4fcd8` | Piloto `progreso` a signals | lint, 191 pruebas y build en verde | ✅ |
 | 2 | 21/12/2026 | `daed83d` | `home` a signals | lint, 191 pruebas y build en verde | ✅ |
-| 3 | 21/12/2026 | (siguiente) | `encuestas` a signals | lint, 192 pruebas y build en verde | ✅ |
+| 3 | 21/12/2026 | `1f72459` | `encuestas` a signals | lint, 192 pruebas y build en verde | ✅ |
+| 4 | 21/12/2026 | (siguiente) | `simulaciones` a signals | lint, 193 pruebas y build en verde | ✅ |
 
 ## Hallazgos
 
