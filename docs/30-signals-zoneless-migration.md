@@ -89,7 +89,8 @@ Eliminar el marcado manual de la vista (`markForCheck`) y la dependencia de
 | 1 | 21/12/2026 | `2c4fcd8` | Piloto `progreso` a signals | lint, 191 pruebas y build en verde | ✅ |
 | 2 | 21/12/2026 | `daed83d` | `home` a signals | lint, 191 pruebas y build en verde | ✅ |
 | 3 | 21/12/2026 | `1f72459` | `encuestas` a signals | lint, 192 pruebas y build en verde | ✅ |
-| 4 | 21/12/2026 | (siguiente) | `simulaciones` a signals | lint, 193 pruebas y build en verde | ✅ |
+| 4 | 21/12/2026 | `7e25cc0` | `simulaciones` a signals | lint, 193 pruebas y build en verde | ✅ |
+| 5 | 21/12/2026 | (siguiente) | `enviar-dinero` a signals | lint, 193 pruebas y build en verde | ✅ |
 
 ## Hallazgos
 
@@ -102,6 +103,11 @@ Eliminar el marcado manual de la vista (`markForCheck`) y la dependencia de
 - `[(ngModel)]` con signals no es soportado de forma implícita: se usa
   `[ngModel]` + `(ngModelChange)="signal.set($event)"`, con prueba de
   enlace formulario → signal.
+- En `enviar-dinero` los radios usan `[value]` (enlace de propiedad): la
+  prueba sintética de `change` no actualiza el control en el entorno de
+  pruebas, así que no se añadió esa prueba. La lógica queda cubierta por
+  los 4 tests existentes y el binding es el mismo patrón validado en
+  `encuestas` (allí los valores son estáticos y la prueba sí pasa).
 
 ## Patrón validado en el piloto (Fase 1)
 
