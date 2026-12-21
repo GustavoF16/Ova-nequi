@@ -64,8 +64,8 @@ describe('ConfiguracionPage', () => {
 
     await component.cargarConfiguracion();
 
-    expect(component.modoOscuro).toBe(true);
-    expect(component.tamanoTexto).toBe('grande');
+    expect(component.modoOscuro()).toBe(true);
+    expect(component.tamanoTexto()).toBe('grande');
     expect(document.body.classList.contains('dark')).toBe(true);
     expect(document.body.classList.contains('text-grande')).toBe(true);
   });
@@ -75,13 +75,13 @@ describe('ConfiguracionPage', () => {
 
     await component.cargarConfiguracion();
 
-    expect(component.tamanoTexto).toBe('pequeno');
+    expect(component.tamanoTexto()).toBe('pequeno');
     expect(document.body.classList.contains('text-pequeno')).toBe(true);
   });
 
   it('guarda el modo oscuro del usuario y lo aplica', async () => {
     storageService.loadLogin.mockResolvedValue({ email: 'ana@example.com' });
-    component.modoOscuro = true;
+    component.modoOscuro.set(true);
 
     await component.cambiarModo();
 
@@ -90,11 +90,11 @@ describe('ConfiguracionPage', () => {
       tamanoTexto: 'medio'
     });
     expect(document.body.classList.contains('dark')).toBe(true);
-    expect(component.mensaje).toContain('Modo oscuro activado');
+    expect(component.mensaje()).toContain('Modo oscuro activado');
   });
 
   it('guarda el tamaño de texto global sin sesión', async () => {
-    component.tamanoTexto = 'grande';
+    component.tamanoTexto.set('grande');
 
     await component.cambiarTexto();
 
@@ -102,15 +102,15 @@ describe('ConfiguracionPage', () => {
       modoOscuro: false,
       tamanoTexto: 'grande'
     });
-    expect(component.mensaje).toContain('Tamaño de texto cambiado');
+    expect(component.mensaje()).toContain('Tamaño de texto cambiado');
   });
 
   it('exporta los registros en el formato pedido', async () => {
     await component.exportarLogs('csv');
 
     expect(loggingService.export).toHaveBeenCalledWith('csv');
-    expect(component.mensaje).toContain('CSV');
-    expect(component.mensaje).toContain('descarga del navegador');
+    expect(component.mensaje()).toContain('CSV');
+    expect(component.mensaje()).toContain('descarga del navegador');
   });
 
   it('informa cuando la exportación falla', async () => {
@@ -118,7 +118,7 @@ describe('ConfiguracionPage', () => {
 
     await component.exportarLogs('json');
 
-    expect(component.mensaje).toContain('No se pudieron exportar');
+    expect(component.mensaje()).toContain('No se pudieron exportar');
     expect(loggingService.error).toHaveBeenCalled();
   });
 
@@ -126,20 +126,20 @@ describe('ConfiguracionPage', () => {
     component.limpiarLogs();
 
     expect(loggingService.clear).toHaveBeenCalledTimes(1);
-    expect(component.mensaje).toContain('eliminados');
+    expect(component.mensaje()).toContain('eliminados');
   });
 
   it('activa el eco de depuración en consola', () => {
-    component.ecoDepuracion = true;
+    component.ecoDepuracion.set(true);
 
     component.cambiarEcoDepuracion();
 
     expect(loggingService.setDevEcho).toHaveBeenCalledWith(true);
-    expect(component.mensaje).toContain('Eco de depuración activado');
+    expect(component.mensaje()).toContain('Eco de depuración activado');
   });
 
   it('guarda el modo oscuro global sin sesión', async () => {
-    component.modoOscuro = true;
+    component.modoOscuro.set(true);
 
     await component.cambiarModo();
 
@@ -151,7 +151,7 @@ describe('ConfiguracionPage', () => {
 
   it('guarda el tamaño de texto del usuario con sesión', async () => {
     storageService.loadLogin.mockResolvedValue({ email: 'ana@example.com' });
-    component.tamanoTexto = 'grande';
+    component.tamanoTexto.set('grande');
 
     await component.cambiarTexto();
 

@@ -1,4 +1,4 @@
-import { Component, inject, ChangeDetectorRef, OnInit } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { IONIC_COMPONENTS } from '../../ionic.imports';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -18,18 +18,17 @@ import { LoggingService, LogExportFormat } from '../../services/logging.service'
 export class ConfiguracionPage implements OnInit {
   private storageService = inject(StorageService);
   private loggingService = inject(LoggingService);
-  private changeDetector = inject(ChangeDetectorRef);
 
-  modoOscuro: boolean = false;
+  readonly modoOscuro = signal(false);
 
-  tamanoTexto: 'pequeno' | 'medio' | 'grande' = 'medio';
+  readonly tamanoTexto = signal<'pequeno' | 'medio' | 'grande'>('medio');
 
-  mensaje: string = '';
+  readonly mensaje = signal('');
 
-  ecoDepuracion: boolean = false;
+  readonly ecoDepuracion = signal(false);
 
   ngOnInit(): void {
-    this.ecoDepuracion = this.loggingService.isDevEchoEnabled();
+    this.ecoDepuracion.set(this.loggingService.isDevEchoEnabled());
     void this.cargarConfiguracion().catch(error =>
       console.error('No se pudo cargar la configuración', error)
     );
@@ -49,18 +48,17 @@ export class ConfiguracionPage implements OnInit {
     }
 
     if (settings) {
-      this.modoOscuro = settings.modoOscuro;
-      this.tamanoTexto = settings.tamanoTexto;
+      this.modoOscuro.set(settings.modoOscuro);
+      this.tamanoTexto.set(settings.tamanoTexto);
       this.aplicarConfiguracion(settings);
     }
-    this.changeDetector.markForCheck();
   }
 
   async cambiarModo() {
 
     const settings: AppSettings = {
-      modoOscuro: this.modoOscuro,
-      tamanoTexto: this.tamanoTexto
+      modoOscuro: this.modoOscuro(),
+      tamanoTexto: this.tamanoTexto()
     };
 
     const login = await this.storageService.loadLogin();
@@ -71,15 +69,14 @@ export class ConfiguracionPage implements OnInit {
     }
 
     this.aplicarConfiguracion(settings);
-    this.mensaje = this.modoOscuro ? '🌙 Modo oscuro activado' : '☀️ Modo claro activado';
-    this.changeDetector.markForCheck();
+    this.mensaje.set(this.modoOscuro() ? '🌙 Modo oscuro activado' : '☀️ Modo claro activado');
   }
 
   async cambiarTexto() {
 
     const settings: AppSettings = {
-      modoOscuro: this.modoOscuro,
-      tamanoTexto: this.tamanoTexto
+      modoOscuro: this.modoOscuro(),
+      tamanoTexto: this.tamanoTexto()
     };
 
     const login = await this.storageService.loadLogin();
@@ -90,33 +87,30 @@ export class ConfiguracionPage implements OnInit {
     }
 
     this.aplicarConfiguracion(settings);
-    this.mensaje = '🔤 Tamaño de texto cambiado';
-    this.changeDetector.markForCheck();
+    this.mensaje.set('🔤 Tamaño de texto cambiado');
 
   }
 
   async exportarLogs(formato: LogExportFormat = 'json'): Promise<void> {
     try {
       const result = await this.loggingService.export(formato);
-      this.mensaje = `📄 Registros exportados (${formato.toUpperCase()}): ${result.destination}`;
+      this.mensaje.set(`📄 Registros exportados (${formato.toUpperCase()}): ${result.destination}`);
     } catch (error) {
-      this.mensaje = '⚠️ No se pudieron exportar los registros';
+      this.mensaje.set('⚠️ No se pudieron exportar los registros');
       this.loggingService.error('logs', 'No se pudieron exportar los registros', error);
     }
-    this.changeDetector.markForCheck();
   }
 
   limpiarLogs(): void {
     this.loggingService.clear();
-    this.mensaje = '🧹 Registros de diagnóstico eliminados';
+    this.mensaje.set('🧹 Registros de diagnóstico eliminados');
   }
 
   cambiarEcoDepuracion(): void {
-    this.loggingService.setDevEcho(this.ecoDepuracion);
-    this.mensaje = this.ecoDepuracion
+    this.loggingService.setDevEcho(this.ecoDepuracion());
+    this.mensaje.set(this.ecoDepuracion()
       ? '🐞 Eco de depuración activado (visible en logcat)'
-      : 'Eco de depuración desactivado';
-    this.changeDetector.markForCheck();
+      : 'Eco de depuración desactivado');
   }
 
   private aplicarConfiguracion(settings: AppSettings) {
