@@ -45,22 +45,22 @@ describe('RegisterPage', () => {
     });
 
     function fillValidFields(): void {
-        component.nombre = 'Ana';
-        component.apellido = 'Pérez';
-        component.cedula = '123456';
-        component.email = 'ana@example.com';
-        component.password = 'Password1';
-        component.confirmPassword = 'Password1';
+        component.nombre.set('Ana');
+        component.apellido.set('Pérez');
+        component.cedula.set('123456');
+        component.email.set('ana@example.com');
+        component.password.set('Password1');
+        component.confirmPassword.set('Password1');
     }
 
     it('creates an account without logging the email to the console', async () => {
         const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => undefined);
-        component.nombre = 'Ana';
-        component.apellido = 'Pérez';
-        component.cedula = '123456';
-        component.email = ' ANA@EXAMPLE.COM ';
-        component.password = 'Password1';
-        component.confirmPassword = 'Password1';
+        component.nombre.set('Ana');
+        component.apellido.set('Pérez');
+        component.cedula.set('123456');
+        component.email.set(' ANA@EXAMPLE.COM ');
+        component.password.set('Password1');
+        component.confirmPassword.set('Password1');
 
         await component.register();
 
@@ -69,62 +69,62 @@ describe('RegisterPage', () => {
             passwordHash: 'hash',
             salt: 'salt'
         }));
-        expect(component.mensaje).toContain('Cuenta creada correctamente');
+        expect(component.mensaje()).toContain('Cuenta creada correctamente');
         expect(consoleLog).not.toHaveBeenCalled();
     });
 
     it('shows a safe error message and logs no registration details on failure', async () => {
         storageService.loadUserProfile.mockRejectedValue(new Error('internal storage detail'));
-        component.nombre = 'Ana';
-        component.apellido = 'Pérez';
-        component.cedula = '123456';
-        component.email = 'ana@example.com';
-        component.password = 'Password1';
-        component.confirmPassword = 'Password1';
+        component.nombre.set('Ana');
+        component.apellido.set('Pérez');
+        component.cedula.set('123456');
+        component.email.set('ana@example.com');
+        component.password.set('Password1');
+        component.confirmPassword.set('Password1');
 
         await component.register();
 
-        expect(component.mensaje).toBe('❌ No se pudo crear la cuenta. Inténtalo de nuevo.');
+        expect(component.mensaje()).toBe('❌ No se pudo crear la cuenta. Inténtalo de nuevo.');
         expect(loggingService.error).toHaveBeenCalledWith('register', 'No se pudo crear la cuenta', 'internal storage detail');
         expect(loggingService.error).not.toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.stringContaining('ana@example.com'));
     });
 
     it('rejects an invalid email', async () => {
         fillValidFields();
-        component.email = 'no-es-correo';
+        component.email.set('no-es-correo');
 
         await component.register();
 
-        expect(component.mensaje).toContain('correo electrónico válido');
+        expect(component.mensaje()).toContain('correo electrónico válido');
         expect(storageService.loadUserProfile).not.toHaveBeenCalled();
     });
 
     it('rejects a cedula outside the allowed length', async () => {
         fillValidFields();
-        component.cedula = '123';
+        component.cedula.set('123');
 
         await component.register();
 
-        expect(component.mensaje).toContain('cédula debe tener entre 6 y 10 dígitos');
+        expect(component.mensaje()).toContain('cédula debe tener entre 6 y 10 dígitos');
     });
 
     it('rejects a weak password', async () => {
         fillValidFields();
-        component.password = 'corta';
-        component.confirmPassword = 'corta';
+        component.password.set('corta');
+        component.confirmPassword.set('corta');
 
         await component.register();
 
-        expect(component.mensaje).toContain('mínimo 8 caracteres');
+        expect(component.mensaje()).toContain('mínimo 8 caracteres');
     });
 
     it('rejects mismatched passwords', async () => {
         fillValidFields();
-        component.confirmPassword = 'OtraPassword1';
+        component.confirmPassword.set('OtraPassword1');
 
         await component.register();
 
-        expect(component.mensaje).toContain('Las contraseñas no coinciden');
+        expect(component.mensaje()).toContain('Las contraseñas no coinciden');
     });
 
     it('rejects an email that is already registered', async () => {
@@ -133,7 +133,7 @@ describe('RegisterPage', () => {
 
         await component.register();
 
-        expect(component.mensaje).toContain('ya existe');
+        expect(component.mensaje()).toContain('ya existe');
         expect(storageService.saveUserProfile).not.toHaveBeenCalled();
     });
 
@@ -145,20 +145,20 @@ describe('RegisterPage', () => {
 
     it('requires name, last name and cedula', async () => {
         fillValidFields();
-        component.nombre = ' ';
+        component.nombre.set(' ');
 
         await component.register();
 
-        expect(component.mensaje).toContain('nombre, apellido y cédula');
+        expect(component.mensaje()).toContain('nombre, apellido y cédula');
     });
 
     it('requires email and password', async () => {
         fillValidFields();
-        component.email = '';
+        component.email.set('');
 
         await component.register();
 
-        expect(component.mensaje).toContain('Ingresa correo y contraseña');
+        expect(component.mensaje()).toContain('Ingresa correo y contraseña');
     });
 
     it('redirects to login after creating the account', async () => {

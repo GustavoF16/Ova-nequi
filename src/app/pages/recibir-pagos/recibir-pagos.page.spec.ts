@@ -29,7 +29,7 @@ describe('RecibirPagosPage', () => {
       providers: [
         provideRouter([]),
         { provide: StorageService, useValue: storageService },
-        { provide: NetworkService, useValue: { online$: onlineStatus.asObservable() } }
+        { provide: NetworkService, useValue: { online$: onlineStatus.asObservable(), isOnline: true } }
       ]
     }).compileComponents();
 
@@ -40,16 +40,15 @@ describe('RecibirPagosPage', () => {
 
   it('carga el historial al iniciar', () => {
     expect(storageService.loadReceivePaymentsHistory).toHaveBeenCalled();
-    expect(component.attempts).toBe(0);
+    expect(component.attempts()).toBe(0);
   });
 
   it('refresca la vista cuando cambia la conectividad', () => {
-    const markForCheck = vi.spyOn(component['changeDetector'], 'markForCheck');
-
     onlineStatus.next(false);
+    fixture.detectChanges();
 
-    expect(component.isOnline).toBe(false);
-    expect(markForCheck).toHaveBeenCalled();
+    expect(component.isOnline()).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('Sin conexión');
   });
 
   it('guarda la opción al iniciar el arrastre', () => {
@@ -57,7 +56,7 @@ describe('RecibirPagosPage', () => {
 
     component.onDragStart(new DragEvent('dragstart', { dataTransfer }), 'verify-sender');
 
-    expect(component.selectedOptionId).toBe('verify-sender');
+    expect(component.selectedOptionId()).toBe('verify-sender');
     expect(dataTransfer.getData('text/plain')).toBe('verify-sender');
   });
 
@@ -75,26 +74,26 @@ describe('RecibirPagosPage', () => {
 
     component.onDrop(new DragEvent('drop', { dataTransfer }));
 
-    expect(component.dropMessage).toContain('Verificar nombre');
+    expect(component.dropMessage()).toContain('Verificar nombre');
   });
 
   it('ignora un drop sin opción', () => {
-    component.selectedOptionId = null;
+    component.selectedOptionId.set(null);
 
     component.onDrop(new DragEvent('drop', { dataTransfer: new DataTransfer() }));
 
-    expect(component.dropMessage).toBe('Arrastra la opción correcta hasta aquí.');
+    expect(component.dropMessage()).toBe('Arrastra la opción correcta hasta aquí.');
   });
 
   it('pide seleccionar una opción antes de validar', async () => {
     await component.validarRespuesta();
 
-    expect(component.feedback).toContain('Arrastra una opción');
+    expect(component.feedback()).toContain('Arrastra una opción');
     expect(storageService.saveReceivePaymentsAttempt).not.toHaveBeenCalled();
   });
 
   it('valida la opción correcta, guarda el intento y actualiza el progreso', async () => {
-    component.selectedOptionId = 'verify-sender';
+    component.selectedOptionId.set('verify-sender');
 
     await component.validarRespuesta();
 
@@ -103,15 +102,15 @@ describe('RecibirPagosPage', () => {
       isCorrect: true
     }));
     expect(storageService.saveModuleProgressForCurrentUser).toHaveBeenCalledWith('receivePayments', 1);
-    expect(component.feedback).toContain('Correcto');
+    expect(component.feedback()).toContain('Correcto');
   });
 
   it('valida una opción incorrecta con progreso parcial', async () => {
-    component.selectedOptionId = 'share-password';
+    component.selectedOptionId.set('share-password');
 
     await component.validarRespuesta();
 
     expect(storageService.saveModuleProgressForCurrentUser).toHaveBeenCalledWith('receivePayments', 0.5);
-    expect(component.feedback).toContain('Intenta de nuevo');
+    expect(component.feedback()).toContain('Intenta de nuevo');
   });
 });

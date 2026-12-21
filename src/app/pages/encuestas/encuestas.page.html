@@ -13,7 +13,7 @@
     </p>
 
     <form role="form" novalidate>
-      @if (!isOnline) {
+      @if (!isOnline()) {
         <div class="status-note" role="status" aria-live="polite">
           No hay conexión. Tus respuestas se guardarán localmente y se mantendrán cuando vuelvas a estar en línea.
         </div>
@@ -27,7 +27,8 @@
             type="radio"
             name="pregunta1"
             value="si"
-            [(ngModel)]="respuesta1">
+            [ngModel]="respuesta1()"
+            (ngModelChange)="respuesta1.set($event)">
             <span>Sí</span>
           </label>
 
@@ -36,7 +37,8 @@
               type="radio"
               name="pregunta1"
               value="no"
-              [(ngModel)]="respuesta1">
+              [ngModel]="respuesta1()"
+              (ngModelChange)="respuesta1.set($event)">
               <span>No</span>
             </label>
           </div>
@@ -49,7 +51,8 @@
                 type="radio"
                 name="pregunta2"
                 value="si"
-                [(ngModel)]="respuesta2">
+                [ngModel]="respuesta2()"
+                (ngModelChange)="respuesta2.set($event)">
                 <span>Sí</span>
               </label>
 
@@ -58,7 +61,8 @@
                   type="radio"
                   name="pregunta2"
                   value="no"
-                  [(ngModel)]="respuesta2">
+                  [ngModel]="respuesta2()"
+                  (ngModelChange)="respuesta2.set($event)">
                   <span>No</span>
                 </label>
               </div>
@@ -67,16 +71,16 @@
                 <ion-button
                   expand="full"
                   class="contrast-btn"
-                  [disabled]="enviando"
+                  [disabled]="enviando()"
                   (click)="enviarEncuesta()"
                   aria-label="Enviar encuesta">
-                  {{ enviando ? 'Enviando...' : 'Enviar encuesta' }}
+                  {{ enviando() ? 'Enviando...' : 'Enviar encuesta' }}
                 </ion-button>
               </div>
 
-              @if (mensaje) {
+              @if (mensaje()) {
                 <div class="status-note survey-message" role="status" aria-live="polite">
-                  {{ mensaje }}
+                  {{ mensaje() }}
                 </div>
               }
 

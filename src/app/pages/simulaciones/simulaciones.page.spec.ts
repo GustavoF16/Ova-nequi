@@ -27,7 +27,7 @@ describe('SimulacionesPage', () => {
       providers: [
         provideRouter([]),
         { provide: StorageService, useValue: storageService },
-        { provide: NetworkService, useValue: { online$: of(true) } }
+        { provide: NetworkService, useValue: { online$: of(true), isOnline: true } }
       ]
     }).compileComponents();
 
@@ -40,41 +40,50 @@ describe('SimulacionesPage', () => {
     expect(component).toBeTruthy();
   });
 
+  it('actualiza el número desde el formulario', () => {
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('#numero');
+
+    input.value = '3001112233';
+    input.dispatchEvent(new Event('input'));
+
+    expect(component.numero()).toBe('3001112233');
+  });
+
   it('recupera la simulación guardada al iniciar', async () => {
     storageService.loadSimulation.mockResolvedValue({ numero: '3001234567', monto: 50 });
 
     await component.cargarSimulacion();
 
-    expect(component.numero).toBe('3001234567');
-    expect(component.monto).toBe(50);
+    expect(component.numero()).toBe('3001234567');
+    expect(component.monto()).toBe(50);
   });
 
   it('exige número y monto antes de enviar', async () => {
-    component.numero = '';
-    component.monto = 0;
+    component.numero.set('');
+    component.monto.set(0);
 
     await component.enviar();
 
-    expect(component.mensaje).toContain('Complete todos los campos');
+    expect(component.mensaje()).toContain('Complete todos los campos');
     expect(storageService.saveSimulation).not.toHaveBeenCalled();
   });
 
   it('guarda la simulación y el progreso del módulo', async () => {
-    component.numero = '3001234567';
-    component.monto = 100;
+    component.numero.set('3001234567');
+    component.monto.set(100);
 
     await component.enviar();
 
     expect(storageService.saveSimulation).toHaveBeenCalledWith({ numero: '3001234567', monto: 100 });
     expect(storageService.saveModuleProgressForCurrentUser).toHaveBeenCalledWith('simulation', 1);
-    expect(component.mensaje).toContain('Dinero enviado correctamente');
-    expect(component.enviando).toBe(false);
+    expect(component.mensaje()).toContain('Dinero enviado correctamente');
+    expect(component.enviando()).toBe(false);
   });
 
   it('ignora un segundo envío mientras el primero está en curso', async () => {
-    component.numero = '3001234567';
-    component.monto = 100;
-    component.enviando = true;
+    component.numero.set('3001234567');
+    component.monto.set(100);
+    component.enviando.set(true);
 
     await component.enviar();
 

@@ -44,15 +44,15 @@ describe('ModulosPage', () => {
 
     component.onSubtitleFileSelected({ target: { files: [file] } } as unknown as Event);
 
-    expect(component.captionNotice).toBe('Solo se admite un archivo VTT para subtítulos.');
+    expect(component.captionNotice()).toBe('Solo se admite un archivo VTT para subtítulos.');
   });
 
   it('ignora un input sin archivos', () => {
-    component.captionNotice = 'sin cambios';
+    component.captionNotice.set('sin cambios');
 
     component.onSubtitleFileSelected({ target: { files: [] } } as unknown as Event);
 
-    expect(component.captionNotice).toBe('sin cambios');
+    expect(component.captionNotice()).toBe('sin cambios');
   });
 
   it('carga un archivo VTT y lo anuncia', () => {
@@ -62,7 +62,7 @@ describe('ModulosPage', () => {
     component.onSubtitleFileSelected({ target: { files: [file] } } as unknown as Event);
 
     expect(createObjectURL).toHaveBeenCalledWith(file);
-    expect(component.captionNotice).toContain('subtitulos.vtt');
+    expect(component.captionNotice()).toContain('subtitulos.vtt');
     createObjectURL.mockRestore();
   });
 });

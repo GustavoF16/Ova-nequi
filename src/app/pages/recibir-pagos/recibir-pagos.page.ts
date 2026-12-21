@@ -1,8 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterModule } from '@angular/router';
 import { IONIC_COMPONENTS } from '../../ionic.imports';
-import { Subscription } from 'rxjs';
 import { NetworkService } from '../../services/network.service';
 import { ReceivePaymentsAttempt, StorageService } from '../../services/storage.service';
 
@@ -19,19 +19,21 @@ interface DraggableOption {
   standalone: true,
   imports: [IONIC_COMPONENTS, CommonModule, RouterModule]
 })
-export class RecibirPagosPage implements OnInit, OnDestroy {
+export class RecibirPagosPage implements OnInit {
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
-  private changeDetector = inject(ChangeDetectorRef);
-  private networkSubscription!: Subscription;
 
-  isOnline = true;
-  selectedOptionId: string | null = null;
-  dropMessage = 'Arrastra la opción correcta hasta aquí.';
-  feedback = '';
-  history: ReceivePaymentsAttempt[] = [];
-  attempts = 0;
-  correctAttempts = 0;
+  // toSignal se suscribe a online$ y se desuscribe solo al destruir la página.
+  readonly isOnline = toSignal(this.networkService.online$, {
+    initialValue: this.networkService.isOnline
+  });
+
+  readonly selectedOptionId = signal<string | null>(null);
+  readonly dropMessage = signal('Arrastra la opción correcta hasta aquí.');
+  readonly feedback = signal('');
+  readonly history = signal<ReceivePaymentsAttempt[]>([]);
+  readonly attempts = signal(0);
+  readonly correctAttempts = signal(0);
 
   readonly correctOptionId = 'verify-sender';
 
@@ -61,19 +63,11 @@ export class RecibirPagosPage implements OnInit, OnDestroy {
   ];
 
   ngOnInit() {
-    this.networkSubscription = this.networkService.online$.subscribe(status => {
-      this.isOnline = status;
-      this.changeDetector.markForCheck();
-    });
     void this.loadHistory();
   }
 
-  ngOnDestroy() {
-    this.networkSubscription?.unsubscribe();
-  }
-
   onDragStart(event: DragEvent, optionId: string) {
-    this.selectedOptionId = optionId;
+    this.selectedOptionId.set(optionId);
     if (event.dataTransfer) {
       event.dataTransfer.setData('text/plain', optionId);
       event.dataTransfer.effectAllowed = 'move';
@@ -89,26 +83,26 @@ export class RecibirPagosPage implements OnInit, OnDestroy {
 
   onDrop(event: DragEvent) {
     event.preventDefault();
-    const optionId = event.dataTransfer?.getData('text/plain') || this.selectedOptionId;
+    const optionId = event.dataTransfer?.getData('text/plain') || this.selectedOptionId();
 
     if (!optionId) {
       return;
     }
 
-    this.selectedOptionId = optionId;
+    this.selectedOptionId.set(optionId);
     const option = this.options.find(item => item.id === optionId);
-    this.dropMessage = option ? `Has soltado: ${option.label}` : 'Opción recibida.';
+    this.dropMessage.set(option ? `Has soltado: ${option.label}` : 'Opción recibida.');
   }
 
   async validarRespuesta() {
-    if (!this.selectedOptionId) {
-      this.feedback = '⚠️ Arrastra una opción al cuadro antes de validar.';
+    if (!this.selectedOptionId()) {
+      this.feedback.set('⚠️ Arrastra una opción al cuadro antes de validar.');
       return;
     }
 
-    const isCorrect = this.selectedOptionId === this.correctOptionId;
+    const isCorrect = this.selectedOptionId() === this.correctOptionId;
     const attempt: ReceivePaymentsAttempt = {
-      selectedOption: this.selectedOptionId,
+      selectedOption: this.selectedOptionId()!,
       isCorrect,
       savedAt: new Date().toISOString()
     };
@@ -116,22 +110,20 @@ export class RecibirPagosPage implements OnInit, OnDestroy {
     await this.storageService.saveReceivePaymentsAttempt(attempt);
     await this.storageService.saveModuleProgressForCurrentUser('receivePayments', isCorrect ? 1 : 0.5);
 
-    this.history = await this.storageService.loadReceivePaymentsHistory();
-    this.attempts = this.history.length;
-    this.correctAttempts = this.history.filter(item => item.isCorrect).length;
-    this.feedback = isCorrect
+    this.history.set(await this.storageService.loadReceivePaymentsHistory());
+    this.attempts.set(this.history().length);
+    this.correctAttempts.set(this.history().filter(item => item.isCorrect).length);
+    this.feedback.set(isCorrect
       ? '🎉 Correcto. Ya identificaste la acción segura para recibir pagos.'
-      : '👍 Intenta de nuevo: la opción correcta protege tu cuenta y confirma el remitente.';
-    this.dropMessage = isCorrect
+      : '👍 Intenta de nuevo: la opción correcta protege tu cuenta y confirma el remitente.');
+    this.dropMessage.set(isCorrect
       ? 'Validación completada. Puedes volver a probar para mejorar tu historial.'
-      : 'Arrastra la opción correcta nuevamente para mejorar tu resultado.';
-    this.changeDetector.markForCheck();
+      : 'Arrastra la opción correcta nuevamente para mejorar tu resultado.');
   }
 
   private async loadHistory() {
-    this.history = await this.storageService.loadReceivePaymentsHistory();
-    this.attempts = this.history.length;
-    this.correctAttempts = this.history.filter(item => item.isCorrect).length;
-    this.changeDetector.markForCheck();
+    this.history.set(await this.storageService.loadReceivePaymentsHistory());
+    this.attempts.set(this.history().length);
+    this.correctAttempts.set(this.history().filter(item => item.isCorrect).length);
   }
 }

@@ -119,6 +119,7 @@ duplicados por doble clic, reconexiones simultáneas o eventos repetidos de red.
 - Ionic 9
 - TypeScript 6.0.3
 - RxJS
+- Zoneless (signals, sin zone.js)
 
 ## Móvil
 
@@ -147,7 +148,7 @@ duplicados por doble clic, reconexiones simultáneas o eventos repetidos de red.
 - Vitest
 - Playwright (Chrome)
 - Angular TestBed
-- 191 pruebas; cobertura de líneas 90.96 %
+- 193 pruebas; cobertura de líneas 90.41 %
 
 ---
 

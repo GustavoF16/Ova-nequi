@@ -19,9 +19,9 @@
       </div>
 
       <ion-toggle
-        [(ngModel)]="modoOscuro"
+        [ngModel]="modoOscuro()" (ngModelChange)="modoOscuro.set($event)"
         (ionChange)="cambiarModo()"
-        [attr.aria-checked]="modoOscuro"
+        [attr.aria-checked]="modoOscuro()"
         aria-label="Activar modo oscuro">
       </ion-toggle>
     </div>
@@ -36,7 +36,7 @@
       </p>
 
       <ion-segment
-        [(ngModel)]="tamanoTexto"
+        [ngModel]="tamanoTexto()" (ngModelChange)="tamanoTexto.set($event)"
         (ionChange)="cambiarTexto()"
         aria-labelledby="font-size-label"
         aria-describedby="font-size-help"
@@ -57,9 +57,9 @@
       </ion-segment>
     </div>
 
-    @if (mensaje) {
+    @if (mensaje()) {
       <div class="status-note" role="status">
-        {{ mensaje }}
+        {{ mensaje() }}
       </div>
     }
 
@@ -76,9 +76,9 @@
         </div>
 
         <ion-toggle
-          [(ngModel)]="ecoDepuracion"
+          [ngModel]="ecoDepuracion()" (ngModelChange)="ecoDepuracion.set($event)"
           (ionChange)="cambiarEcoDepuracion()"
-          [attr.aria-checked]="ecoDepuracion"
+          [attr.aria-checked]="ecoDepuracion()"
           aria-label="Activar eco de depuración en consola">
         </ion-toggle>
       </div>

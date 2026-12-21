@@ -1,9 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { IONIC_COMPONENTS } from '../../ionic.imports';
-import { Subscription } from 'rxjs';
 import { NetworkService } from '../../services/network.service';
 import { PayServicesAttempt, StorageService } from '../../services/storage.service';
 
@@ -21,27 +21,29 @@ interface WordSearchWord {
   standalone: true,
   imports: [IONIC_COMPONENTS, CommonModule, FormsModule, RouterModule]
 })
-export class PagarServiciosPage implements OnInit, OnDestroy {
+export class PagarServiciosPage implements OnInit {
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
-  private changeDetector = inject(ChangeDetectorRef);
-  private networkSubscription!: Subscription;
 
-  isOnline = true;
-  crosswordAnswers: Record<CrosswordAnswerKey, string> = {
+  // toSignal se suscribe a online$ y se desuscribe solo al destruir la página.
+  readonly isOnline = toSignal(this.networkService.online$, {
+    initialValue: this.networkService.isOnline
+  });
+
+  readonly crosswordAnswers = signal<Record<CrosswordAnswerKey, string>>({
     factura: '',
     codigo: '',
     saldo: '',
     pago: ''
-  };
-  crosswordFeedback = '';
-  crosswordScore = 0;
+  });
+  readonly crosswordFeedback = signal('');
+  readonly crosswordScore = signal(0);
 
-  wordSearchSelection: string[] = [];
-  wordSearchFeedback = '';
-  history: PayServicesAttempt[] = [];
-  attempts = 0;
-  correctAttempts = 0;
+  readonly wordSearchSelection = signal<string[]>([]);
+  readonly wordSearchFeedback = signal('');
+  readonly history = signal<PayServicesAttempt[]>([]);
+  readonly attempts = signal(0);
+  readonly correctAttempts = signal(0);
 
   readonly crosswordClues = [
     { key: 'factura' as const, clue: 'Documento que suele llegar por consumo de luz, agua o teléfono.' },
@@ -50,12 +52,12 @@ export class PagarServiciosPage implements OnInit, OnDestroy {
     { key: 'pago' as const, clue: 'Acción final para completar una transacción.' }
   ];
 
-  readonly wordSearchWords: WordSearchWord[] = [
+  readonly wordSearchWords = signal<WordSearchWord[]>([
     { word: 'SERVICIO', found: false },
     { word: 'RECARGA', found: false },
     { word: 'FACTURA', found: false },
     { word: 'SALDO', found: false }
-  ];
+  ]);
 
   readonly wordSearchGrid: string[][] = [
     ['S', 'E', 'R', 'V', 'I', 'C', 'I', 'O'],
@@ -76,23 +78,20 @@ export class PagarServiciosPage implements OnInit, OnDestroy {
   ];
 
   ngOnInit() {
-    this.networkSubscription = this.networkService.online$.subscribe(status => {
-      this.isOnline = status;
-      this.changeDetector.markForCheck();
-    });
     void this.loadHistory();
   }
 
-  ngOnDestroy() {
-    this.networkSubscription?.unsubscribe();
+  setCrosswordAnswer(key: CrosswordAnswerKey, value: string) {
+    this.crosswordAnswers.update(answers => ({ ...answers, [key]: value }));
   }
 
   async validateCrossword() {
+    const answers = this.crosswordAnswers();
     const normalized = {
-      factura: this.clean(this.crosswordAnswers.factura),
-      codigo: this.clean(this.crosswordAnswers.codigo),
-      saldo: this.clean(this.crosswordAnswers.saldo),
-      pago: this.clean(this.crosswordAnswers.pago)
+      factura: this.clean(answers.factura),
+      codigo: this.clean(answers.codigo),
+      saldo: this.clean(answers.saldo),
+      pago: this.clean(answers.pago)
     };
 
     const expected = {
@@ -103,18 +102,20 @@ export class PagarServiciosPage implements OnInit, OnDestroy {
     } satisfies Record<CrosswordAnswerKey, string>;
 
     const matched = (Object.keys(expected) as CrosswordAnswerKey[]).filter(key => normalized[key] === expected[key]).length;
-    this.crosswordScore = Math.round((matched / 4) * 100);
+    this.crosswordScore.set(Math.round((matched / 4) * 100));
 
-    this.crosswordFeedback = matched === 4
+    this.crosswordFeedback.set(matched === 4
       ? '✅ Crucigrama completo. Reconoces los elementos clave para pagar servicios.'
-      : '🧠 Sigue intentándolo. Revisa las pistas y completa las palabras pendientes.';
+      : '🧠 Sigue intentándolo. Revisa las pistas y completa las palabras pendientes.');
 
     await this.saveAttempt();
   }
 
   toggleWord(word: WordSearchWord) {
-    word.found = !word.found;
-    this.wordSearchSelection = this.wordSearchWords.filter(item => item.found).map(item => item.word);
+    this.wordSearchWords.update(words => words.map(item =>
+      item.word === word.word ? { ...item, found: !item.found } : item
+    ));
+    this.wordSearchSelection.set(this.wordSearchWords().filter(item => item.found).map(item => item.word));
     this.updateWordSearchFeedback();
   }
 
@@ -124,44 +125,43 @@ export class PagarServiciosPage implements OnInit, OnDestroy {
   }
 
   getFoundCount(): number {
-    return this.wordSearchWords.filter(item => item.found).length;
+    return this.wordSearchWords().filter(item => item.found).length;
   }
 
   private updateWordSearchFeedback() {
     const foundCount = this.getFoundCount();
-    if (foundCount === this.wordSearchWords.length) {
-      this.wordSearchFeedback = '🎉 Encontraste todas las palabras clave de la sopa de letras.';
+    const total = this.wordSearchWords().length;
+    if (foundCount === total) {
+      this.wordSearchFeedback.set('🎉 Encontraste todas las palabras clave de la sopa de letras.');
     } else {
-      this.wordSearchFeedback = `Has encontrado ${foundCount} de ${this.wordSearchWords.length} palabras.`;
+      this.wordSearchFeedback.set(`Has encontrado ${foundCount} de ${total} palabras.`);
     }
   }
 
   private async saveAttempt() {
-    const crosswordComplete = this.crosswordScore === 100;
-    const wordSearchComplete = this.getFoundCount() === this.wordSearchWords.length;
+    const crosswordComplete = this.crosswordScore() === 100;
+    const wordSearchComplete = this.getFoundCount() === this.wordSearchWords().length;
     const completed = crosswordComplete && wordSearchComplete;
 
     const attempt: PayServicesAttempt = {
-      crosswordAnswers: { ...this.crosswordAnswers },
-      foundWords: [...this.wordSearchSelection],
-      score: Math.round((this.crosswordScore + (this.getFoundCount() / this.wordSearchWords.length) * 100) / 2),
+      crosswordAnswers: { ...this.crosswordAnswers() },
+      foundWords: [...this.wordSearchSelection()],
+      score: Math.round((this.crosswordScore() + (this.getFoundCount() / this.wordSearchWords().length) * 100) / 2),
       completed,
       savedAt: new Date().toISOString()
     };
 
     await this.storageService.savePayServicesAttempt(attempt);
     await this.storageService.saveModuleProgressForCurrentUser('payServices', attempt.score / 100);
-    this.history = await this.storageService.loadPayServicesHistory();
-    this.attempts = this.history.length;
-    this.correctAttempts = this.history.filter(item => item.completed).length;
-    this.changeDetector.markForCheck();
+    this.history.set(await this.storageService.loadPayServicesHistory());
+    this.attempts.set(this.history().length);
+    this.correctAttempts.set(this.history().filter(item => item.completed).length);
   }
 
   private async loadHistory() {
-    this.history = await this.storageService.loadPayServicesHistory();
-    this.attempts = this.history.length;
-    this.correctAttempts = this.history.filter(item => item.completed).length;
-    this.changeDetector.markForCheck();
+    this.history.set(await this.storageService.loadPayServicesHistory());
+    this.attempts.set(this.history().length);
+    this.correctAttempts.set(this.history().filter(item => item.completed).length);
   }
 
   private clean(value: string): string {
