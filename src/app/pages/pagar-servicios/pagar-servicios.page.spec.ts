@@ -27,7 +27,7 @@ describe('PagarServiciosPage', () => {
       imports: [PagarServiciosPage],
       providers: [
         provideRouter([]),
-        { provide: NetworkService, useValue: { online$: onlineStatus.asObservable() } },
+        { provide: NetworkService, useValue: { online$: onlineStatus.asObservable(), isOnline: true } },
         { provide: StorageService, useValue: storageService }
       ]
     }).compileComponents();
@@ -53,23 +53,23 @@ describe('PagarServiciosPage', () => {
 
   it('refresca la vista cuando cambia la conectividad', () => {
     fixture.detectChanges();
-    const markForCheck = vi.spyOn(fixture.componentInstance['changeDetector'], 'markForCheck');
 
     onlineStatus.next(false);
+    fixture.detectChanges();
 
-    expect(fixture.componentInstance.isOnline).toBe(false);
-    expect(markForCheck).toHaveBeenCalled();
+    expect(fixture.componentInstance.isOnline()).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('Sin conexión');
   });
 
   it('califica el crucigrama parcialmente y guarda el intento', async () => {
     fixture.detectChanges();
     const page = fixture.componentInstance;
-    page.crosswordAnswers = { factura: 'factura', codigo: 'CODIGO', saldo: '', pago: '' };
+    page.crosswordAnswers.set({ factura: 'factura', codigo: 'CODIGO', saldo: '', pago: '' });
 
     await page.validateCrossword();
 
-    expect(page.crosswordScore).toBe(50);
-    expect(page.crosswordFeedback).toContain('Sigue intentándolo');
+    expect(page.crosswordScore()).toBe(50);
+    expect(page.crosswordFeedback()).toContain('Sigue intentándolo');
     expect(storageService.savePayServicesAttempt).toHaveBeenCalledWith(expect.objectContaining({
       score: 25,
       completed: false
@@ -80,34 +80,34 @@ describe('PagarServiciosPage', () => {
   it('completa el crucigrama ignorando espacios y mayúsculas', async () => {
     fixture.detectChanges();
     const page = fixture.componentInstance;
-    page.crosswordAnswers = { factura: ' Factura ', codigo: 'codigo', saldo: 'SALDO', pago: 'Pago' };
+    page.crosswordAnswers.set({ factura: ' Factura ', codigo: 'codigo', saldo: 'SALDO', pago: 'Pago' });
 
     await page.validateCrossword();
 
-    expect(page.crosswordScore).toBe(100);
-    expect(page.crosswordFeedback).toContain('Crucigrama completo');
+    expect(page.crosswordScore()).toBe(100);
+    expect(page.crosswordFeedback()).toContain('Crucigrama completo');
   });
 
   it('marca palabras encontradas y actualiza el feedback', () => {
     fixture.detectChanges();
     const page = fixture.componentInstance;
 
-    page.toggleWord(page.wordSearchWords[0]);
+    page.toggleWord(page.wordSearchWords()[0]);
 
-    expect(page.wordSearchWords[0].found).toBe(true);
-    expect(page.wordSearchSelection).toEqual(['SERVICIO']);
-    expect(page.wordSearchFeedback).toContain('1 de 4');
+    expect(page.wordSearchWords()[0].found).toBe(true);
+    expect(page.wordSearchSelection()).toEqual(['SERVICIO']);
+    expect(page.wordSearchFeedback()).toContain('1 de 4');
     expect(page.getFoundCount()).toBe(1);
   });
 
   it('guarda el intento al finalizar la sopa de letras', async () => {
     fixture.detectChanges();
     const page = fixture.componentInstance;
-    page.wordSearchWords.forEach(word => word.found = true);
+    page.wordSearchWords.set(page.wordSearchWords().map(word => ({ ...word, found: true })));
 
     await page.finishWordSearch();
 
-    expect(page.wordSearchFeedback).toContain('Encontraste todas');
+    expect(page.wordSearchFeedback()).toContain('Encontraste todas');
     expect(storageService.savePayServicesAttempt).toHaveBeenCalled();
     expect(storageService.saveModuleProgressForCurrentUser).toHaveBeenCalledWith('payServices', 0.5);
   });

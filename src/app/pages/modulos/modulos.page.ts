@@ -1,16 +1,14 @@
 import {
   AfterViewInit,
-  ChangeDetectorRef,
   Component,
   ElementRef,
   inject,
-  OnDestroy,
-  OnInit,
-  ViewChild
+  ViewChild,
+  signal
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { IONIC_COMPONENTS } from '../../ionic.imports';
 import { RouterModule } from '@angular/router';
-import { Subscription } from 'rxjs';
 import { NetworkService } from '../../services/network.service';
 import { StorageService } from '../../services/storage.service';
 
@@ -21,14 +19,15 @@ import { StorageService } from '../../services/storage.service';
   standalone: true,
   imports: [IONIC_COMPONENTS, RouterModule]
 })
-export class ModulosPage implements OnInit, AfterViewInit, OnDestroy {
+export class ModulosPage implements AfterViewInit {
 
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
-  private changeDetector = inject(ChangeDetectorRef);
 
-  isOnline = true;
-  private networkSubscription!: Subscription;
+  // toSignal se suscribe a online$ y se desuscribe solo al destruir la página.
+  readonly isOnline = toSignal(this.networkService.online$, {
+    initialValue: this.networkService.isOnline
+  });
 
   @ViewChild('videoPlayer', { static: false })
   videoPlayer!: ElementRef<HTMLVideoElement>;
@@ -36,19 +35,8 @@ export class ModulosPage implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('subtitleTrack', { static: false })
   subtitleTrack!: ElementRef<HTMLTrackElement>;
 
-  captionNotice =
-    'Subtítulos en español cargados automáticamente.';
-
-  ngOnInit(): void {
-    this.networkSubscription =
-      this.networkService.online$.subscribe(
-        (status: boolean) => {
-          this.isOnline = status;
-          this.changeDetector.markForCheck();
-        }
-      );
-
-  }
+  readonly captionNotice =
+    signal('Subtítulos en español cargados automáticamente.');
 
   /**
    * Se ejecuta cada vez que la página vuelve a estar activa (también al
@@ -97,10 +85,6 @@ export class ModulosPage implements OnInit, AfterViewInit, OnDestroy {
     );
   }
 
-  ngOnDestroy() {
-    this.networkSubscription?.unsubscribe();
-  }
-
   onSubtitleFileSelected(event: Event) {
 
     const input =
@@ -113,8 +97,9 @@ export class ModulosPage implements OnInit, AfterViewInit, OnDestroy {
     const file = input.files[0];
 
     if (!file.name.toLowerCase().endsWith('.vtt')) {
-      this.captionNotice =
-        'Solo se admite un archivo VTT para subtítulos.';
+      this.captionNotice.set(
+        'Solo se admite un archivo VTT para subtítulos.'
+      );
       return;
     }
 
@@ -123,8 +108,9 @@ export class ModulosPage implements OnInit, AfterViewInit, OnDestroy {
 
     this.setSubtitleTrack(url);
 
-    this.captionNotice =
-      `Subtítulos cargados: ${file.name}`;
+    this.captionNotice.set(
+      `Subtítulos cargados: ${file.name}`
+    );
   }
 
   private setSubtitleTrack(src: string) {

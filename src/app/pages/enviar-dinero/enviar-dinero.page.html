@@ -11,10 +11,10 @@
 
       <span
         class="status-badge"
-        [class.offline]="!isOnline"
+        [class.offline]="!isOnline()"
         role="status"
         aria-live="polite">
-        {{ isOnline ? 'En línea y guardando progreso' : 'Sin conexión, progreso local activo' }}
+        {{ isOnline() ? 'En línea y guardando progreso' : 'Sin conexión, progreso local activo' }}
       </span>
     </div>
 
@@ -56,7 +56,7 @@
       Antes de confirmar una transferencia, revisa el destino, el monto y el comprobante final. Esa secuencia reduce errores y mejora la seguridad.
     </p>
 
-    @if (!isOnline) {
+    @if (!isOnline()) {
       <div class="status-note soft" role="status" aria-live="polite">
         Estás sin conexión, pero igual puedes leer la guía y responder el ejercicio. Las respuestas se guardarán localmente.
       </div>
@@ -101,7 +101,8 @@
               type="radio"
               name="pregunta1"
               [value]="opcion.value"
-              [(ngModel)]="respuesta1" />
+              [ngModel]="respuesta1()"
+              (ngModelChange)="respuesta1.set($event)" />
               <span>{{ opcion.label }}</span>
             </label>
           }
@@ -118,7 +119,8 @@
                 type="radio"
                 name="pregunta2"
                 [value]="opcion.value"
-                [(ngModel)]="respuesta2" />
+                [ngModel]="respuesta2()"
+                (ngModelChange)="respuesta2.set($event)" />
                 <span>{{ opcion.label }}</span>
               </label>
             }
@@ -135,7 +137,8 @@
                   type="radio"
                   name="pregunta3"
                   [value]="opcion.value"
-                  [(ngModel)]="respuesta3" />
+                  [ngModel]="respuesta3()"
+                  (ngModelChange)="respuesta3.set($event)" />
                   <span>{{ opcion.label }}</span>
                 </label>
               }
@@ -152,19 +155,19 @@
             </div>
           </form>
 
-          @if (mensaje) {
+          @if (mensaje()) {
             <div class="feedback-card" role="status" aria-live="polite">
               <div class="feedback-icon">✓</div>
               <div>
-                <p class="feedback-message">{{ mensaje }}</p>
-                @if (puntaje) {
+                <p class="feedback-message">{{ mensaje() }}</p>
+                @if (puntaje()) {
                   <p class="feedback-score">
-                    Puntaje: {{ puntaje }}%
+                    Puntaje: {{ puntaje() }}%
                   </p>
                 }
-                @if (ultimaActualizacion) {
+                @if (ultimaActualizacion()) {
                   <p class="feedback-time">
-                    Guardado: {{ ultimaActualizacion | date:'medium' }}
+                    Guardado: {{ ultimaActualizacion() | date:'medium' }}
                   </p>
                 }
               </div>

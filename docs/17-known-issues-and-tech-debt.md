@@ -26,8 +26,12 @@
 > - OnPush es el default de Angular 22. Las 3 suscripciones a `online$`
 >   sin `markForCheck()` (recibir-pagos, pagar-servicios y certificados) se
 >   corrigieron con pruebas en la rama `fix/onpush-mark-for-check`
->   (191 pruebas, cobertura de líneas 90.96 %). La migración a signals +
->   zoneless queda como siguiente etapa del roadmap.
+>   (191 pruebas, cobertura de líneas 90.96 %).
+> - La migración a signals + zoneless está implementada en la rama
+>   `chore/signals-zoneless` (los 13 componentes con signals y sin
+>   zone.js; 193 pruebas, cobertura de líneas 90.41 %). Queda pendiente la
+>   validación manual en web y APK antes de promoverla. Detalle en
+>   [`30-signals-zoneless-migration.md`](./30-signals-zoneless-migration.md).
 > Consultar [`26-current-state-baseline.md`](./26-current-state-baseline.md)
 > y [`24-ci-cd-strategy.md`](./24-ci-cd-strategy.md).
 

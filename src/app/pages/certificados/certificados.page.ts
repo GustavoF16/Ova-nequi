@@ -1,9 +1,9 @@
-import { Component, OnDestroy, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { IONIC_COMPONENTS } from '../../ionic.imports';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { jsPDF } from 'jspdf';
-import { Subscription } from 'rxjs';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { StorageService } from '../../services/storage.service';
@@ -28,33 +28,22 @@ export const CertificateDocument = {
     RouterModule
   ]
 })
-export class CertificadosPage implements OnInit, OnDestroy {
+export class CertificadosPage {
 
   private networkService = inject(NetworkService);
   private storageService = inject(StorageService);
-  private changeDetector = inject(ChangeDetectorRef);
 
-  isOnline = true;
-  private networkSubscription!: Subscription;
+  // toSignal se suscribe a online$ y se desuscribe solo al destruir la página.
+  readonly isOnline = toSignal(this.networkService.online$, {
+    initialValue: this.networkService.isOnline
+  });
 
-  nombre: string = '';
-  cedula: string = '';
-  fecha: string = new Date().toLocaleDateString();
+  readonly nombre = signal('');
+  readonly cedula = signal('');
+  readonly fecha = signal(new Date().toLocaleDateString());
 
-  mensaje: string = '';
-  generando = false;
-
-  constructor() {}
-
-  ngOnInit() {
-    this.networkSubscription =
-      this.networkService.online$.subscribe(
-        status => {
-          this.isOnline = status;
-          this.changeDetector.markForCheck();
-        }
-      );
-  }
+  readonly mensaje = signal('');
+  readonly generando = signal(false);
 
   ionViewWillEnter(): void {
     void this.cargarCertificado().catch(error =>
@@ -62,14 +51,10 @@ export class CertificadosPage implements OnInit, OnDestroy {
     );
   }
 
-  ngOnDestroy() {
-    this.networkSubscription?.unsubscribe();
-  }
-
   async cargarCertificado() {
 
-    this.nombre = '';
-    this.cedula = '';
+    this.nombre.set('');
+    this.cedula.set('');
 
     const login =
       await this.storageService.loadLogin();
@@ -82,11 +67,13 @@ export class CertificadosPage implements OnInit, OnDestroy {
         );
 
       if (user) {
-        this.nombre =
-          `${user.nombre ?? ''} ${user.apellido ?? ''}`.trim();
+        this.nombre.set(
+          `${user.nombre ?? ''} ${user.apellido ?? ''}`.trim()
+        );
 
-        this.cedula =
-          user.cedula ?? '';
+        this.cedula.set(
+          user.cedula ?? ''
+        );
       }
     }
 
@@ -94,9 +81,8 @@ export class CertificadosPage implements OnInit, OnDestroy {
       await this.storageService.loadCertificate();
 
     if (saved) {
-      this.fecha = saved.fecha;
+      this.fecha.set(saved.fecha);
     }
-    this.changeDetector.markForCheck();
   }
 
   /**
@@ -119,11 +105,11 @@ export class CertificadosPage implements OnInit, OnDestroy {
   }
 
   async generarCertificado() {
-    if (this.generando) {
+    if (this.generando()) {
       return;
     }
 
-    this.generando = true;
+    this.generando.set(true);
 
     try {
       const completed =
@@ -131,15 +117,16 @@ export class CertificadosPage implements OnInit, OnDestroy {
 
       if (!completed) {
 
-        this.mensaje =
-          '⚠️ Debes completar todos los módulos, la simulación y la encuesta antes de generar el certificado.';
+        this.mensaje.set(
+          '⚠️ Debes completar todos los módulos, la simulación y la encuesta antes de generar el certificado.'
+        );
 
         return;
       }
 
       await this.storageService.saveCertificate({
-        nombre: this.nombre,
-        fecha: this.fecha
+        nombre: this.nombre(),
+        fecha: this.fecha()
       });
 
       await this.storageService
@@ -148,11 +135,11 @@ export class CertificadosPage implements OnInit, OnDestroy {
           1
         );
 
-      this.mensaje =
-        '✅ Certificado generado correctamente';
+      this.mensaje.set(
+        '✅ Certificado generado correctamente'
+      );
     } finally {
-      this.generando = false;
-      this.changeDetector.markForCheck();
+      this.generando.set(false);
     }
   }
 
@@ -163,9 +150,9 @@ export class CertificadosPage implements OnInit, OnDestroy {
 
     if (!completed) {
 
-      this.mensaje =
-        '⚠️ Debes completar todos los módulos, la simulación y la encuesta antes de descargar el certificado.';
-      this.changeDetector.markForCheck();
+      this.mensaje.set(
+        '⚠️ Debes completar todos los módulos, la simulación y la encuesta antes de descargar el certificado.'
+      );
       return;
     }
 
@@ -188,18 +175,18 @@ export class CertificadosPage implements OnInit, OnDestroy {
       'Certificado de finalización';
 
     const recipient =
-      this.nombre || 'Participante';
+      this.nombre() || 'Participante';
 
     const documentNumber =
-      this.cedula
-        ? `C.C. ${this.cedula}`
+      this.cedula()
+        ? `C.C. ${this.cedula()}`
         : '';
 
     const course =
       'Uso básico de Nequi';
 
     const issued =
-      `Emitido el ${this.fecha}`;
+      `Emitido el ${this.fecha()}`;
 
     const body = [
       'Este certificado acredita que el participante ha completado',
@@ -360,12 +347,12 @@ export class CertificadosPage implements OnInit, OnDestroy {
       try {
         const base64 = doc.output('datauristring').split(',')[1];
         const result = await CertificateDocument.save({ fileName, data: base64 });
-        this.mensaje = result.saved
+        this.mensaje.set(result.saved
           ? '📄 PDF guardado correctamente'
-          : 'Guardado del PDF cancelado';
+          : 'Guardado del PDF cancelado');
       } catch (error) {
         console.error('ERROR PDF:', error);
-        this.mensaje = '❌ Error guardando PDF';
+        this.mensaje.set('❌ Error guardando PDF');
       }
 
     } else if (Capacitor.isNativePlatform()) {
@@ -383,26 +370,27 @@ export class CertificadosPage implements OnInit, OnDestroy {
 
         console.log('PDF RESULT:', result);
 
-        this.mensaje =
-          '📄 PDF guardado correctamente en Documentos';
+        this.mensaje.set(
+          '📄 PDF guardado correctamente en Documentos'
+        );
 
       } catch (error) {
 
         console.error('ERROR PDF:', error);
 
-        this.mensaje =
-          '❌ Error guardando PDF';
+        this.mensaje.set(
+          '❌ Error guardando PDF'
+        );
       }
 
     } else {
 
       doc.save(fileName);
 
-      this.mensaje =
-        '📄 PDF descargado correctamente';
+      this.mensaje.set(
+        '📄 PDF descargado correctamente'
+      );
     }
-
-    this.changeDetector.markForCheck();
   }
 
 }

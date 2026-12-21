@@ -52,7 +52,7 @@ describe('AppComponent', () => {
             providers: [
                 provideRouter([]),
                 { provide: AlertController, useValue: alertController },
-                { provide: NetworkService, useValue: { online$: of(true), init: vi.fn() } },
+                { provide: NetworkService, useValue: { online$: of(true), isOnline: true, init: vi.fn() } },
                 { provide: StorageService, useValue: storageService },
                 { provide: SwUpdate, useValue: swUpdate }
             ]
@@ -94,8 +94,8 @@ describe('AppComponent', () => {
         expect(router.navigate).toHaveBeenCalledWith(['/login'], {
             replaceUrl: true
         });
-        expect(component.toastMessage).toBe('Sesión cerrada');
-        expect(component.showToast).toBe(true);
+        expect(component.toastMessage()).toBe('Sesión cerrada');
+        expect(component.showToast()).toBe(true);
     });
 
     it('prompts to update when a new version of the PWA is ready', async () => {
