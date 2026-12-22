@@ -86,6 +86,20 @@ Cada ejecución crea una carpeta en `%TEMP%\ova-nequi-e2e-<fecha>` con:
 - `logs-aplicacion.json` (todos los logs internos);
 - `certificado-nequi.pdf`.
 
+## Diagnóstico de incidencias de red
+
+Cada error de consola, petición fallida y respuesta HTTP `>= 400` se guarda con
+su marca de tiempo ISO, y `resumen.json` incluye la memoria libre al inicio y
+al final de la corrida. Con eso se puede correlacionar una caída con:
+
+- la RAM de la máquina (Chrome + Docker + buildkit corren a la vez);
+- el access log de nginx del contenedor (`docker logs ova-nequi-<ambiente>`);
+- logcat en la APK (`adb logcat`).
+
+Si nginx sirve las peticiones con 200 y el navegador reporta
+`ERR_CONNECTION_RESET`, el corte está en la capa de conexión local (Docker
+Desktop/WSL2 o reutilización de keep-alive), no en la aplicación.
+
 ## Notas
 
 - Cada corrida crea un usuario de prueba local y una fila ficticia en

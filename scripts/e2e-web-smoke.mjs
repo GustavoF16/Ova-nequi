@@ -11,6 +11,7 @@ import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { freemem, totalmem } from 'node:os';
 
 const baseUrl = process.env.E2E_BASE_URL || 'http://localhost:8082';
 const expectedPrefix = process.env.E2E_STORAGE_PREFIX || 'ova-nequi:integration:';
@@ -27,6 +28,13 @@ const testCedula = String(10000000 + (stamp % 89999999));
 
 const evidenceDir = join(tmpdir(), `ova-nequi-e2e-${new Date().toISOString().replace(/[:.]/g, '-')}`);
 mkdirSync(evidenceDir, { recursive: true });
+
+const iso = () => new Date().toISOString();
+const memorySample = () => ({
+  totalMb: Math.round(totalmem() / 1048576),
+  freeMb: Math.round(freemem() / 1048576)
+});
+const memoryAtStart = memorySample();
 
 const results = [];
 const consoleErrors = [];
@@ -78,14 +86,14 @@ const openPage = async (url, options = {}) => {
 page.on('console', message => {
   const type = message.type();
   const text = message.text();
-  if (type === 'error') consoleErrors.push(text);
-  if (type === 'warning') consoleWarnings.push(text);
+  if (type === 'error') consoleErrors.push(`${text} @ ${iso()}`);
+  if (type === 'warning') consoleWarnings.push(`${text} @ ${iso()}`);
   const preview = text.length > 180 ? `${text.slice(0, 180)}…` : text;
   console.log(`  [consola:${type}] ${preview}`);
 });
-page.on('pageerror', error => pageErrors.push(error.message));
+page.on('pageerror', error => pageErrors.push(`${error.message} @ ${iso()}`));
 page.on('requestfailed', request =>
-  failedRequests.push(`${request.method()} ${request.url()} :: ${request.failure()?.errorText}`)
+  failedRequests.push(`${request.method()} ${request.url()} :: ${request.failure()?.errorText} @ ${iso()}`)
 );
 page.on('response', response => {
   const request = response.request();
@@ -95,7 +103,7 @@ page.on('response', response => {
     console.log(`  >> POST /${table} respondió HTTP ${response.status()}`);
   }
   if (response.status() >= 400) {
-    httpErrors.push(`${response.status()} ${request.method()} ${response.url()}`);
+    httpErrors.push(`${response.status()} ${request.method()} ${response.url()} @ ${iso()}`);
   }
 });
 page.on('request', request => {
@@ -384,6 +392,7 @@ const summary = {
   expectedPrefix,
   testEmail,
   evidenceDir,
+  memory: { atStart: memoryAtStart, atEnd: memorySample() },
   results,
   supabaseHosts: [...supabaseHosts],
   apiWrites,
@@ -400,6 +409,7 @@ console.log('\n===== RESUMEN =====');
 console.log(`URL: ${baseUrl}`);
 console.log(`Usuario de prueba: ${testEmail}`);
 console.log(`Evidencias: ${evidenceDir}`);
+console.log(`Memoria: total ${summary.memory.atEnd.totalMb} MB, libre al inicio ${summary.memory.atStart.freeMb} MB, libre al final ${summary.memory.atEnd.freeMb} MB`);
 for (const result of results) {
   console.log(`${result.ok ? 'OK  ' : 'FAIL'} ${result.name}${result.detail ? ` :: ${result.detail}` : ''}`);
 }
