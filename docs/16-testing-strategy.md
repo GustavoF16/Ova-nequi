@@ -1,8 +1,9 @@
 \# 16 - Testing Strategy
 
-> **Estado (21 de diciembre de 2026):** la suite activa tiene **193
+> **Estado (22 de diciembre de 2026):** la suite activa tiene **222
 > pruebas** que se ejecutan en Chrome real mediante Playwright, con
-> cobertura de líneas **90.41 %** (mínimo exigido: 90 %) y lint limpio.
+> cobertura de líneas **96.36 %** y de sentencias **95.46 %** (mínimo
+> exigido: 90 %; meta actual: 95 %) y lint limpio.
 > Desde la rama \`chore/signals-zoneless\` la aplicación corre sin zone.js
 > (zoneless), con refresco de vista basado en signals.
 > Se ejecuta en cada build de Jenkins (Integration, Laboratory y main) y
@@ -1268,7 +1269,8 @@ OVA Nequi posee una infraestructura de pruebas configurada correctamente mediant
 
 
 
-La suite activa contiene 193 pruebas y se ejecuta en Chrome
+La suite activa contiene 222 pruebas y se ejecuta en Chrome
 real. El reporte Istanbul se publica en `coverage/app` para la integración
-con SonarQube y alcanza 90.41 % de cobertura de líneas. Las pruebas
+con SonarQube y alcanza 96.36 % de cobertura de líneas (95.46 % de
+sentencias). Las pruebas
 unitarias no sustituyen las pruebas End To End.

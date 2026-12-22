@@ -863,9 +863,34 @@ docs/29-temporary-shared-supabase-database.md
 
 ```
 
-Registra que `Integration`, `Laboratory` y `main` comparten el mismo
+Registra que `Integration`, `Laboratory` y `main` compartieron el mismo
 proyecto Supabase durante la etapa académica, las reglas de prueba que
-protegen los datos existentes y la condición para separar los ambientes.
+protegieron los datos existentes y la condición para separar los ambientes.
+Fue sustituida el 22 de diciembre de 2026 por
+[31 - Base de datos Supabase por ambiente](./31-per-environment-supabase.md).
+
+### 30 - Migración a signals + zoneless
+
+```text
+
+docs/30-signals-zoneless-migration.md
+
+```
+
+Registro paso a paso de la migración de toda la app a signals y a detección de
+cambios zoneless, con las pruebas y el coverage de cada paso.
+
+### 31 - Base de datos Supabase por ambiente
+
+```text
+
+docs/31-per-environment-supabase.md
+
+```
+
+Mapeo de cada ambiente a su proyecto Supabase y cómo se inyecta la
+configuración en el build (Docker/Jenkins y APK/GitHub Actions) a partir de
+`supabase/environments.json`.
 
 ### Evidencias SonarQube local
 

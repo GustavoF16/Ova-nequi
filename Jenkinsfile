@@ -28,6 +28,7 @@ pipeline {
                         error 'Jenkins no proporcionó un SHA de commit válido.'
                     }
                     env.OVA_BRANCH = branch
+                    env.OVA_ENVIRONMENT = branch
                     def imageBranch = [Integration: 'integration', Laboratory: 'laboratory', main: 'main'][branch]
                     env.OVA_IMAGE = "ova-nequi:${imageBranch}-${env.GIT_COMMIT}"
                     env.OVA_SONAR_PROJECT = branch == 'main' ? 'OVA-Nequi' : "OVA-Nequi-${branch}"
@@ -191,7 +192,7 @@ pipeline {
 
         stage('Docker Build') {
             steps {
-                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker.exe" build --build-arg GIT_COMMIT=%GIT_COMMIT% --build-arg GIT_BRANCH=%OVA_BRANCH% -t "%OVA_IMAGE%" .'
+                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker.exe" build --build-arg GIT_COMMIT=%GIT_COMMIT% --build-arg GIT_BRANCH=%OVA_BRANCH% --build-arg OVA_ENVIRONMENT=%OVA_ENVIRONMENT% -t "%OVA_IMAGE%" .'
             }
         }
 

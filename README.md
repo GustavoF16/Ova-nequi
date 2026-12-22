@@ -77,15 +77,18 @@ La plataforma también puede ser utilizada por:
 
 La aplicación conserva los datos localmente y también puede sincronizarlos con
 Supabase. El modo local/offline sigue funcionando aunque el servicio remoto no
-esté disponible. En la configuración vigente del proyecto, la sincronización
-remota está habilitada para el proyecto gratuito `ova-nequi`.
+esté disponible. Cada ambiente (`Integration`, `Laboratory`, `main`) puede usar
+su propio proyecto Supabase.
 
 Para activarla:
 
 1. Crea un proyecto gratuito en Supabase.
 2. Ejecuta [`supabase/schema.sql`](./supabase/schema.sql) en el SQL Editor.
-3. Usa `https://TU_PROYECTO.supabase.co/rest/v1` como `apiUrl` y copia la clave pública `anon` en los archivos de entorno.
-4. Cambia `remoteSyncEnabled` a `true` en ambos entornos.
+3. Registra el `Project URL` y la clave pública (`anon`/publishable) del proyecto
+   en [`supabase/environments.json`](./supabase/environments.json); el build
+   genera la configuración. También puedes sobreescribirla con
+   `SUPABASE_URL` y `SUPABASE_ANON_KEY`.
+4. Verifica que `remoteSyncEnabled` sea `true` en ambos entornos.
 5. Ejecuta las pruebas, sincroniza Capacitor y genera nuevamente la APK.
 
 La clave `service_role` nunca debe incluirse en la aplicación. La integración
@@ -148,7 +151,7 @@ duplicados por doble clic, reconexiones simultáneas o eventos repetidos de red.
 - Vitest
 - Playwright (Chrome)
 - Angular TestBed
-- 193 pruebas; cobertura de líneas 90.41 %
+- 222 pruebas; cobertura de líneas 96.36 % y de sentencias 95.46 %
 
 ---
 

@@ -184,14 +184,16 @@ producción (`ova-nequi-app`) quede detenido antes de dar el despliegue
 por válido. El script reemplaza el contenedor del ambiente y conserva las
 imágenes; solo elimina su propio contenedor de respaldo temporal.
 
-### Base de datos Supabase compartida
+### Base de datos Supabase por ambiente
 
-Durante la etapa académica, `Integration`, `Laboratory` y `main` utilizan
-el mismo proyecto Supabase. Es una limitación temporal: no se crean bases
-de datos nuevas, no se modifican esquemas ni credenciales, y las pruebas
-deben usar datos ficticios y evitar operaciones destructivas. Los
-detalles están en
-[29 - Limitación temporal: base de datos Supabase compartida](./29-temporary-shared-supabase-database.md).
+Cada ambiente (`Integration`, `Laboratory`, `main`) usa su propio proyecto
+Supabase. La configuración se genera en el build desde
+[`supabase/environments.json`](../supabase/environments.json), por lo que
+Jenkins inyecta la del ambiente en la imagen Docker y GitHub Actions en el APK
+de cada rama. Detalles y procedimiento en
+[31 - Base de datos Supabase por ambiente](./31-per-environment-supabase.md).
+La decisión anterior de compartir una sola base quedó registrada en
+[29 - Limitación temporal](./29-temporary-shared-supabase-database.md).
 
 ### Limitaciones pendientes
 

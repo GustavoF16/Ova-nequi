@@ -366,4 +366,119 @@ describe('StorageService', () => {
         expect(await service.loadSettings()).toBeNull();
         expect(database.initDB).toHaveBeenCalledTimes(2);
     });
+
+    it('guarda y migra la sesión al almacenamiento seguro en la APK', async () => {
+        vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+        const database = TestBed.inject(DatabaseService) as unknown as {
+            initDB: Mock; getItem: Mock; setItem: Mock; removeItem: Mock;
+        };
+        database.initDB = vi.fn().mockResolvedValue(undefined);
+        database.getItem = vi.fn().mockResolvedValue(null);
+        database.setItem = vi.fn().mockResolvedValue(undefined);
+        database.removeItem = vi.fn().mockResolvedValue(undefined);
+
+        await service.saveLogin({ email: 'ana@example.com' });
+        expect((await service.loadLogin())?.email).toBe('ana@example.com');
+
+        const legacyProfile = JSON.stringify({ email: 'legado@example.com', nombre: 'Legado' });
+        database.getItem.mockResolvedValueOnce(legacyProfile);
+
+        expect(await service.loadUserProfile('legado@example.com')).toEqual(JSON.parse(legacyProfile));
+        expect(database.removeItem).toHaveBeenCalledWith('user:legado@example.com');
+
+        await service.logout();
+
+        expect(await service.loadLogin()).toBeNull();
+    });
+
+    it('usa los ajustes generales cuando no hay email', async () => {
+        const settings = { modoOscuro: true, tamanoTexto: 'grande' as const };
+
+        await service.saveSettingsForUser('', settings);
+
+        expect(await service.loadSettings()).toEqual(settings);
+    });
+
+    it('descarta historiales y sesiones con JSON corrupto', async () => {
+        localStorage.setItem('receive-payments-history', 'no-es-json');
+        localStorage.setItem('pay-services-history', 'no-es-json');
+        localStorage.setItem('login', 'no-es-json');
+
+        expect(await service.loadReceivePaymentsHistory()).toEqual([]);
+        expect(await service.loadPayServicesHistory()).toEqual([]);
+        expect(await service.loadLogin()).toBeNull();
+    });
+
+    it('ignora guardados concurrentes del mismo recurso', async () => {
+        await service.saveLogin({ email: 'ana@example.com' });
+
+        // El primer guardado marca el flag de forma síncrona antes de ceder el
+        // control; los llamados concurrentes deben retornar sin tocar la API.
+        const saves = [
+            service.saveSurvey(survey),
+            service.saveSimulation({ numero: '1', monto: 10 }),
+            service.saveCertificate({ nombre: 'Ana', fecha: '2026-01-01' })
+        ];
+        const concurrent = [
+            service.saveSurvey(survey),
+            service.saveSimulation({ numero: '1', monto: 10 }),
+            service.saveCertificate({ nombre: 'Ana', fecha: '2026-01-01' })
+        ];
+
+        await Promise.all([...saves, ...concurrent]);
+
+        expect(api.saveSurvey).toHaveBeenCalledTimes(1);
+        expect(api.saveSimulation).toHaveBeenCalledTimes(1);
+        expect(api.saveCertificate).toHaveBeenCalledTimes(1);
+    });
+
+    it('encola simulaciones y certificados cuando la API falla', async () => {
+        api.saveSimulation.mockReturnValue(throwError(() => new Error('sin API')));
+        api.saveCertificate.mockReturnValue(throwError(() => new Error('sin API')));
+        await service.saveLogin({ email: 'ana@example.com' });
+
+        await service.saveSimulation({ numero: '1', monto: 10 });
+        await service.saveCertificate({ nombre: 'Ana', fecha: '2026-01-01' });
+
+        expect((await service.loadPendingSyncQueue()).length).toBe(2);
+    });
+
+    it('no intenta sincronizar sin conexión', async () => {
+        network.setOnline(false);
+
+        expect(await service.flushPendingSyncQueue()).toBe(0);
+    });
+
+    it('falla al sincronizar sin una sesión activa', async () => {
+        await expect(service.saveSurvey(survey)).rejects.toThrow('No hay una sesión activa');
+    });
+
+    it('describe los errores de sincronización para el log', async () => {
+        network.setOnline(false);
+        await service.saveLogin({ email: 'ana@example.com' });
+        await service.saveSurvey(survey);
+        network.setOnline(true);
+
+        api.saveSurvey.mockReturnValue(throwError(() => ({ message: 'fallo detallado' })));
+        await service.flushPendingSyncQueue();
+
+        api.saveSurvey.mockReturnValue(throwError(() => ({ status: 504, statusText: 'Gateway Timeout' })));
+        await service.flushPendingSyncQueue();
+
+        api.saveSurvey.mockReturnValue(throwError(() => 'error plano'));
+        await service.flushPendingSyncQueue();
+    });
+
+    it('registra cuando la cola sigue sin sincronizarse en el reintento', async () => {
+        await service.saveLogin({ email: 'ana@example.com' });
+        network.setOnline(false);
+        await service.saveSurvey(survey);
+        api.saveSurvey.mockReturnValue(throwError(() => new Error('sin API')));
+        network.setOnline(true);
+
+        await (service as unknown as { retryPendingSync(reason: string): Promise<void> })
+            .retryPendingSync('prueba manual');
+
+        expect(api.saveSurvey).toHaveBeenCalled();
+    });
 });

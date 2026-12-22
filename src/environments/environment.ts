@@ -1,10 +1,12 @@
 // This file can be replaced during build by using the `fileReplacements` array.
 // `ng build` replaces `environment.ts` with `environment.prod.ts`.
 // The list of file replacements can be found in `angular.json`.
+import { SUPABASE_ENV } from './supabase-env';
+
 export const environment = {
   production: false,
-  apiUrl: 'https://izbihbzxspyepwqaemyq.supabase.co/rest/v1',
-  apiKey: 'sb_publishable_McQlCAobqv8bZXkWBFrxIQ_3-kq-6dD',
+  apiUrl: SUPABASE_ENV.apiUrl,
+  apiKey: SUPABASE_ENV.apiKey,
   remoteSyncEnabled: true
 };
 

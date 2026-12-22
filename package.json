@@ -5,14 +5,14 @@
   "homepage": "https://ionicframework.com/",
   "scripts": {
     "ng": "ng",
-    "prestart": "node scripts/generate-build-info.mjs",
+    "prestart": "node scripts/generate-supabase-env.mjs && node scripts/generate-build-info.mjs",
     "start": "ng serve",
-    "prebuild": "node scripts/generate-build-info.mjs",
+    "prebuild": "node scripts/generate-supabase-env.mjs && node scripts/generate-build-info.mjs",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "pretest": "node scripts/generate-build-info.mjs",
+    "pretest": "node scripts/generate-supabase-env.mjs && node scripts/generate-build-info.mjs",
     "test": "ng run app:vitest --watch=false --coverage",
-    "prelint": "node scripts/generate-build-info.mjs",
+    "prelint": "node scripts/generate-supabase-env.mjs && node scripts/generate-build-info.mjs",
     "lint": "ng lint"
   },
   "private": true,

@@ -51,9 +51,9 @@ let capturingConsole = false;
 
 @Injectable({ providedIn: 'root' })
 export class LoggingService {
+  private fallbackIdCounter = 0;
   private readonly sessionId = this.getOrCreateSessionId();
   private listenersRegistered = false;
-  private fallbackIdCounter = 0;
   private maxEntries = MAX_LOG_ENTRIES;
   private archiveQueue: Promise<void> = Promise.resolve();
   private devEcho = this.loadDevEcho();

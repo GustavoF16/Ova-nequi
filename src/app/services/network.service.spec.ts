@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { NetworkService } from './network.service';
+import { environment } from '../../environments/environment';
 
 describe('NetworkService', () => {
     let fetchMock: ReturnType<typeof vi.fn>;
@@ -142,6 +143,127 @@ describe('NetworkService', () => {
             expect(fetchMock).toHaveBeenCalled();
         } finally {
             vi.useRealTimers();
+        }
+    });
+
+    it('no lanza la comprobación periódica con la ventana oculta', async () => {
+        vi.useFakeTimers();
+        try {
+            fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+            Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+            const service = createService();
+            const probeNow = vi.spyOn(service, 'probeNow');
+
+            await vi.advanceTimersByTimeAsync(20_000);
+
+            expect(probeNow).not.toHaveBeenCalledWith('comprobación periódica');
+        } finally {
+            delete (document as { hidden?: unknown }).hidden;
+            vi.useRealTimers();
+        }
+    });
+
+    it('usa una ruta de sondeo relativa cuando la URL de la API no es válida', () => {
+        const originalApiUrl = environment.apiUrl;
+        try {
+            (environment as { apiUrl: string }).apiUrl = 'no-es-una-url';
+            const service = createService();
+            const buildProbeUrl = (service as unknown as { buildProbeUrl: () => string }).buildProbeUrl;
+
+            expect(buildProbeUrl.call(service)).toBe('/');
+        } finally {
+            environment.apiUrl = originalApiUrl;
+        }
+    });
+
+    it('marca sin conexión sin salir a la red cuando navigator.onLine es false', async () => {
+        Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+
+        try {
+            const service = createService();
+
+            expect(await service.probeNow()).toBe(false);
+            expect(fetchMock).not.toHaveBeenCalled();
+            expect(service.isOnline).toBe(false);
+        } finally {
+            delete (window.navigator as { onLine?: unknown }).onLine;
+        }
+    });
+
+    it('se fía del estado de la interfaz cuando el navegador no expone fetch', async () => {
+        vi.stubGlobal('fetch', undefined);
+        const service = createService();
+
+        expect(await service.probeNow()).toBe(true);
+        expect(service.isOnline).toBe(true);
+    });
+
+    it('arranca con el estado nativo de red y reacciona a sus cambios', async () => {
+        let listener: ((status: { connected: boolean }) => void) | undefined;
+        const plugin = {
+            getStatus: vi.fn().mockResolvedValue({ connected: false, connectionType: 'none' }),
+            addListener: vi.fn().mockImplementation(async (_eventName: string, listenerFunc: unknown) => {
+                listener = listenerFunc as (status: { connected: boolean }) => void;
+                return { remove: vi.fn() };
+            })
+        };
+
+        let releaseProbe: (response: Response) => void = () => undefined;
+        fetchMock.mockImplementation(() => new Promise<Response>(resolve => {
+            releaseProbe = resolve;
+        }));
+
+        // El entorno de pruebas puede reportar navigator.onLine = false en
+        // cualquier momento; se fija a true para que el sondeo salga a la red.
+        Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
+
+        try {
+            const service = createService();
+            (service as unknown as { networkPlugin: typeof plugin }).networkPlugin = plugin;
+            service.init();
+
+            // El estado nativo dice que no hay red: queda sin conexión de inmediato.
+            await vi.waitFor(() => expect(service.isOnline).toBe(false));
+            expect(plugin.getStatus).toHaveBeenCalled();
+
+            listener?.({ connected: false });
+            expect(service.isOnline).toBe(false);
+
+            // Cuando el sondeo termina con éxito, vuelve a dar la conexión por buena.
+            await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+            releaseProbe(new Response(null, { status: 204 }));
+            await vi.waitFor(() => expect(service.isOnline).toBe(true));
+
+            // Un cambio nativo a "conectado" lanza una nueva comprobación real.
+            const callsBefore = fetchMock.mock.calls.length;
+            listener?.({ connected: true });
+            await vi.waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(callsBefore));
+            expect(service.isOnline).toBe(true);
+        } finally {
+            delete (window.navigator as { onLine?: unknown }).onLine;
+        }
+    });
+
+    it('sigue funcionando si el plugin nativo de red no está disponible', async () => {
+        const plugin = {
+            getStatus: vi.fn().mockRejectedValue(new Error('plugin no disponible')),
+            addListener: vi.fn()
+        };
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+
+        try {
+            const service = createService();
+            (service as unknown as { networkPlugin: typeof plugin }).networkPlugin = plugin;
+            service.init();
+
+            await vi.waitFor(() => expect(warn).toHaveBeenCalledWith(
+                'No se pudo inicializar el estado nativo de red.',
+                expect.any(Error)
+            ));
+            expect(service).toBeTruthy();
+        } finally {
+            warn.mockRestore();
         }
     });
 });

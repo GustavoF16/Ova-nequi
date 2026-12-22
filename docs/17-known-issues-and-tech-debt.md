@@ -32,6 +32,11 @@
 >   zone.js; 193 pruebas, cobertura de líneas 90.41 %). Queda pendiente la
 >   validación manual en web y APK antes de promoverla. Detalle en
 >   [`30-signals-zoneless-migration.md`](./30-signals-zoneless-migration.md).
+> - En la rama `feat/per-environment-supabase` (22 de diciembre) la suite
+>   subió a **222 pruebas** con **96.36 %** de cobertura de líneas y
+>   **95.46 %** de sentencias; se corrigieron además dos bugs detectados
+>   con pruebas (IDs `NaN` en `LoggingService` y escuchas de red que no se
+>   daban de baja en `NetworkService`).
 > Consultar [`26-current-state-baseline.md`](./26-current-state-baseline.md)
 > y [`24-ci-cd-strategy.md`](./24-ci-cd-strategy.md).
 
