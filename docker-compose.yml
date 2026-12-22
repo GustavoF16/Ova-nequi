@@ -1,10 +1,55 @@
+# Nota: los puertos por ambiente son 8080 (main), 8082 (Integration) y 8083
+# (Laboratory). Solo debe levantarse un profile a la vez (regla de un solo
+# ambiente por recursos de la máquina). Los contenedores de despliegue de
+# Jenkins se llaman ova-nequi-app, ova-nequi-integration y
+# ova-nequi-laboratory; los de Compose llevan el sufijo -compose- para no
+# chocar. Uso: docker compose --profile integration up -d.
+
 services:
   ova-nequi:
-    image: ova-nequi:latest
-    build: .
-    container_name: ova-nequi-app
+    profiles: ["main"]
+    image: ova-nequi:compose-main
+    build:
+      context: .
+      args:
+        OVA_ENVIRONMENT: main
+    container_name: ova-nequi-compose-main
     ports:
       - "8080:80"
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  ova-nequi-integration:
+    profiles: ["integration"]
+    image: ova-nequi:compose-integration
+    build:
+      context: .
+      args:
+        OVA_ENVIRONMENT: Integration
+    container_name: ova-nequi-compose-integration
+    ports:
+      - "8082:80"
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  ova-nequi-laboratory:
+    profiles: ["laboratory"]
+    image: ova-nequi:compose-laboratory
+    build:
+      context: .
+      args:
+        OVA_ENVIRONMENT: Laboratory
+    container_name: ova-nequi-compose-laboratory
+    ports:
+      - "8083:80"
     restart: unless-stopped
     logging:
       driver: json-file

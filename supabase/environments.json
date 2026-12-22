@@ -1,0 +1,17 @@
+{
+  "Integration": {
+    "url": "https://veuiarvqulhtufdedbay.supabase.co",
+    "anonKey": "sb_publishable_EN_1TFHVqjKK5WOVJFz-rA_V6ApeAB3",
+    "namespace": "integration"
+  },
+  "Laboratory": {
+    "url": "https://vcphtirpfcpsxxrftzbw.supabase.co",
+    "anonKey": "sb_publishable_noN_wScm3DtmkuWoYvo3SA_0TiS9J5R",
+    "namespace": "laboratory"
+  },
+  "main": {
+    "url": "https://izbihbzxspyepwqaemyq.supabase.co",
+    "anonKey": "sb_publishable_McQlCAobqv8bZXkWBFrxIQ_3-kq-6dD",
+    "namespace": "main"
+  }
+}

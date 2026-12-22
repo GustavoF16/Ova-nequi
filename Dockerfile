@@ -7,6 +7,11 @@ ARG GIT_BRANCH=desconocida
 ENV GIT_COMMIT=$GIT_COMMIT
 ENV GIT_BRANCH=$GIT_BRANCH
 
+# Ambiente de Supabase del build: Integration, Laboratory o main.
+# scripts/generate-supabase-env.mjs resuelve la base según supabase/environments.json.
+ARG OVA_ENVIRONMENT=main
+ENV OVA_ENVIRONMENT=$OVA_ENVIRONMENT
+
 WORKDIR /app
 
 COPY package*.json ./

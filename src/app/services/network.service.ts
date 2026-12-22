@@ -29,14 +29,18 @@ export class NetworkService {
     if (typeof window !== 'undefined' && window.addEventListener) {
       // El evento "online" solo avisa de que hay una interfaz de red: se
       // confirma con una petición real antes de dar la conexión por buena.
-      window.addEventListener('online', () => void this.probeNow('evento online'));
-      window.addEventListener('offline', () => this.updateConnection(false, 'evento offline'));
-      window.addEventListener('focus', () => void this.probeNow('ventana enfocada'));
-      document.addEventListener('visibilitychange', () => {
+      const onOnline = () => void this.probeNow('evento online');
+      const onOffline = () => this.updateConnection(false, 'evento offline');
+      const onFocus = () => void this.probeNow('ventana enfocada');
+      const onVisibilityChange = () => {
         if (document.visibilityState === 'visible') {
           void this.probeNow('ventana visible');
         }
-      });
+      };
+      window.addEventListener('online', onOnline);
+      window.addEventListener('offline', onOffline);
+      window.addEventListener('focus', onFocus);
+      document.addEventListener('visibilitychange', onVisibilityChange);
 
       const probeTimer = setInterval(() => {
         if (typeof document !== 'undefined' && document.hidden) {
@@ -44,7 +48,15 @@ export class NetworkService {
         }
         void this.probeNow('comprobación periódica');
       }, PROBE_INTERVAL_MS);
-      this.destroyRef.onDestroy(() => clearInterval(probeTimer));
+      // Se dan de baja todos los escuchas al destruir el injector: si no,
+      // cada instancia creada en una prueba sigue reaccionando a los eventos.
+      this.destroyRef.onDestroy(() => {
+        clearInterval(probeTimer);
+        window.removeEventListener('online', onOnline);
+        window.removeEventListener('offline', onOffline);
+        window.removeEventListener('focus', onFocus);
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      });
     }
   }
 
@@ -182,16 +194,19 @@ export class NetworkService {
     this.onlineSubject.next(status);
   }
 
+  /** Punto de extensión: en pruebas se sustituye por un plugin falso. */
+  private networkPlugin = Network;
+
   private async initializeNativeNetwork(): Promise<void> {
     try {
-      const status = await Network.getStatus();
+      const status = await this.networkPlugin.getStatus();
       if (!status.connected) {
         this.updateConnection(false, 'estado nativo');
       } else {
         void this.probeNow('estado nativo');
       }
 
-      await Network.addListener('networkStatusChange', networkStatus => {
+      await this.networkPlugin.addListener('networkStatusChange', networkStatus => {
         if (networkStatus.connected) {
           void this.probeNow('cambio nativo');
         } else {

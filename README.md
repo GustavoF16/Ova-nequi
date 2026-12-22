@@ -77,15 +77,18 @@ La plataforma también puede ser utilizada por:
 
 La aplicación conserva los datos localmente y también puede sincronizarlos con
 Supabase. El modo local/offline sigue funcionando aunque el servicio remoto no
-esté disponible. En la configuración vigente del proyecto, la sincronización
-remota está habilitada para el proyecto gratuito `ova-nequi`.
+esté disponible. Cada ambiente (`Integration`, `Laboratory`, `main`) puede usar
+su propio proyecto Supabase.
 
 Para activarla:
 
 1. Crea un proyecto gratuito en Supabase.
 2. Ejecuta [`supabase/schema.sql`](./supabase/schema.sql) en el SQL Editor.
-3. Usa `https://TU_PROYECTO.supabase.co/rest/v1` como `apiUrl` y copia la clave pública `anon` en los archivos de entorno.
-4. Cambia `remoteSyncEnabled` a `true` en ambos entornos.
+3. Registra el `Project URL` y la clave pública (`anon`/publishable) del proyecto
+   en [`supabase/environments.json`](./supabase/environments.json); el build
+   genera la configuración. También puedes sobreescribirla con
+   `SUPABASE_URL` y `SUPABASE_ANON_KEY`.
+4. Verifica que `remoteSyncEnabled` sea `true` en ambos entornos.
 5. Ejecuta las pruebas, sincroniza Capacitor y genera nuevamente la APK.
 
 La clave `service_role` nunca debe incluirse en la aplicación. La integración
@@ -148,7 +151,7 @@ duplicados por doble clic, reconexiones simultáneas o eventos repetidos de red.
 - Vitest
 - Playwright (Chrome)
 - Angular TestBed
-- 193 pruebas; cobertura de líneas 90.41 %
+- 226 pruebas; cobertura de líneas 96.39 % y de sentencias 95.49 %
 
 ---
 
@@ -411,7 +414,9 @@ docker compose up -d
 Acceso:
 
 ```text
-http://localhost:8080
+http://localhost:8080 (main)
+http://localhost:8082 (Integration)
+http://localhost:8083 (Laboratory)
 ```
 
 ---
@@ -496,7 +501,7 @@ pruebas con generación LCOV, análisis SonarQube (encendido y apagado
 automáticos con bloqueo compartido), build Angular y build Docker. Antes de
 desplegar espera que GitHub Actions (CI y APK) termine exitosamente para el
 mismo commit, actualiza Docker Compose y verifica la aplicación en el puerto
-8080. Solo un ambiente web permanece activo a la vez y la promoción entre
+8080 (main), 8082 (Integration) o 8083 (Laboratory) según el ambiente. Solo un ambiente web permanece activo a la vez y la promoción entre
 ramas es manual por Pull Request. El ciclo se validó de extremo a extremo en
 los tres ambientes. No se publica una imagen en un registry y el Quality Gate
 de SonarQube es informativo.

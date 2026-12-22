@@ -1,6 +1,8 @@
+import { SUPABASE_ENV } from './supabase-env';
+
 export const environment = {
   production: true,
-  apiUrl: 'https://izbihbzxspyepwqaemyq.supabase.co/rest/v1',
-  apiKey: 'sb_publishable_McQlCAobqv8bZXkWBFrxIQ_3-kq-6dD',
+  apiUrl: SUPABASE_ENV.apiUrl,
+  apiKey: SUPABASE_ENV.apiKey,
   remoteSyncEnabled: true
 };

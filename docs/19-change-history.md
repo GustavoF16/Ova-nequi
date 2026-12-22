@@ -4,6 +4,75 @@
 
 \# Historial de Cambios
 
+## Actualización 22 de diciembre de 2026 (3) — Almacenamiento y puertos por ambiente
+
+- Misma rama `feat/per-environment-supabase`, segundo cambio: además de
+  Supabase, se separan los datos locales y el puerto de cada ambiente.
+- `supabase/environments.json` incorpora `namespace`; el generador añade
+  `APP_ENV` a `src/environments/supabase-env.ts`.
+- SQLite pasa a `ova_nequi_db_<ambiente>`; SecureStorage, localStorage e
+  IndexedDB usan el prefijo `ova-nequi:<ambiente>:` (centralizado en
+  `src/app/services/storage-keys.ts`).
+- Puertos locales: 8080 (`main`), 8082 (`Integration`) y 8083
+  (`Laboratory`), definidos en `scripts/environment-ports.ps1`. Se conserva
+  la regla de un solo ambiente encendido a la vez. `docker-compose.yml`
+  declara los tres servicios con `profiles` y `ci.yml` resuelve ambiente y
+  puerto por rama.
+- `verify-local-deployment.ps1` acepta `-Branch` en lugar de un rango
+  abierto de puertos.
+- Documentación: [32 - Almacenamiento local y puertos por ambiente](./32-storage-and-ports-per-environment.md).
+- Validación: **226 pruebas** Angular (líneas 96.39 %, sentencias
+  95.49 %), **81 pruebas Pester**, lint limpio, build en los tres
+  ambientes y `docker compose config` correcto.
+- Consecuencia: el estado local ficticio actual se verá vacío una vez al
+  aplicar el prefijo; los datos anteriores no se borran.
+## Actualización 22 de diciembre de 2026 (2) — Cobertura de pruebas al 95 %
+
+- Objetivo: subir la cobertura de líneas de 90.41 % a 95 % (o lo más cercano
+  posible) sin tocar la lógica de la app salvo arreglos de bugs reales.
+- **Pruebas nuevas** (+29, de 193 a **222**):
+  - `logging.service.spec.ts`: rutas nativas (Filesystem), respaldos de
+    crypto, IndexedDB, Worker y listeners globales.
+  - `storage.service.spec.ts`: migración de almacenamiento seguro, JSON
+    corrupto, guardados concurrentes, encolado sim/cert, offline y reintentos.
+  - `network.service.spec.ts`: estado nativo de red (Capacitor), ventana
+    oculta, `navigator.onLine = false`, sin `fetch`, URL de API inválida y
+    plugin nativo no disponible.
+  - `app.component.spec.ts`: avisos de conexión perdida/restaurada,
+    trazado de navegación y ausencia de Service Worker.
+- **Arreglos de bugs reales encontrados por las pruebas**:
+  - `LoggingService`: `fallbackIdCounter` se declaraba después de
+    `sessionId` y los IDs de respaldo salían `NaN`.
+  - `NetworkService`: los escuchas de `window`/`document` nunca se daban
+    de baja al destruir el injector; ahora se registran en
+    `DestroyRef.onDestroy` (afectaba a múltiples instancias en pruebas).
+  - `NetworkService`: el acceso al plugin `Network` se centraliza en el
+    campo `networkPlugin` para poder sustituirlo en pruebas (el proxy de
+    Capacitor no permite `vi.spyOn` ni `vi.mock` de módulo de forma fiable).
+- **Resultado**: Statements **95.46 %** (1516/1588), Branches 87.77 %,
+  Functions 88.88 %, Líneas **96.36 %** (1407/1460); **222/222 pruebas**,
+  lint limpio y build en verde.
+- Nota: el registro fantasma de `auth.guard.ts` en el `lcov` (0/5) es un
+  artefacto de doble instrumentación y no afecta al cálculo real.
+
+## Actualización 22 de diciembre de 2026 — Base de datos Supabase por ambiente
+
+- Rama `feat/per-environment-supabase` creada desde `Integration` (`9f136d7`).
+- [`supabase/environments.json`](../supabase/environments.json) centraliza la
+  URL y la clave publishable de cada ambiente. `scripts/generate-supabase-env.mjs`
+  genera `src/environments/supabase-env.ts` (ignorado por Git) antes de
+  `build`, `test`, `lint` y `start`, según `OVA_ENVIRONMENT`.
+- `Dockerfile`, `Jenkinsfile` y `.github/workflows/android-apk.yml` inyectan el
+  ambiente de la rama para que la web desplegada y la APK usen su base.
+- `main` conserva la base de producción sin cambios. `Integration` usa
+  `ova-nequi-development` y `Laboratory` usa `OVA-Nequi-Laboratory`, cada uno
+  en su propia cuenta de Supabase; ambos quedaron validados con build e
+  inserción de prueba.
+- Documentación: [31 - Base de datos Supabase por ambiente](./31-per-environment-supabase.md);
+  [29](./29-temporary-shared-supabase-database.md) queda marcada como sustituida.
+- Validación: lint limpio, **193 pruebas**, build en verde (el bundle de `main`
+  sigue apuntando a producción).
+
 ## Actualización 21 de diciembre de 2026 (2) — `plist` 5.2.2: `npm audit` en 0
 
 - `npm audit` reportó 5 alertas altas (una sola regla repetida) por

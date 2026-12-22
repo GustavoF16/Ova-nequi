@@ -524,8 +524,10 @@ Contiene:
 ### Puertos
 
 ```text
-8080
-8081
+8080 (main)
+8082 (Integration)
+8083 (Laboratory)
+8081 (helper)
 ```
 
 ---

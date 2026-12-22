@@ -76,10 +76,12 @@ y el despliegue todavía no se han validado.
 2. Jenkins ejecuta validaciones y análisis Sonar en proyectos separados por rama: `OVA-Nequi-Integration`, `OVA-Nequi-Laboratory` y `OVA-Nequi` para `main`. El token debe tener permisos suficientes para analizar esos proyectos. El pipeline espera que la tarea de análisis termine correctamente; el resultado del Quality Gate permanece informativo.
 3. La imagen `ova-nequi:<rama>-<SHA>` se construye antes de detener el ambiente activo. Los workflows `ci.yml` y `android-apk.yml` deben aprobar para el mismo commit.
 4. El script de despliegue adquiere un bloqueo compartido y comprueba que el commit siga siendo la cabecera de la rama. Rechaza cambios si hay más de un ambiente de aplicación activo o un respaldo pendiente.
-5. Se detiene el ambiente de aplicación anterior y se inicia el destino en el puerto 8080. Si falla el inicio o `/login`, se intenta restaurar el contenedor anterior y se informa cualquier fallo de recuperación.
+5. Se detiene el ambiente de aplicación anterior y se inicia el destino en el puerto de su ambiente (8080 main, 8082 Integration, 8083 Laboratory). Si falla el inicio o `/login`, se intenta restaurar el contenedor anterior y se informa cualquier fallo de recuperación.
 6. La implementación y sus pruebas simuladas no equivalen a una ejecución real de Jenkins ni prueban las funcionalidades de la aplicación. Mantener el trabajo anterior desactivado hasta validar el flujo completo.
 
 La consulta requiere conectividad saliente del agente Jenkins a `api.github.com`. El despliegue es local, de un solo ambiente y puede interrumpir brevemente la instancia durante la recreación del contenedor.
+
+Los puertos locales son 8080 (`main`), 8082 (`Integration`) y 8083 (`Laboratory`), definidos en `scripts/environment-ports.ps1`. Se mantiene un único ambiente encendido a la vez. `docker-compose.yml` declara los tres servicios con `profiles` (`main`, `integration`, `laboratory`), cada uno con su puerto y su `OVA_ENVIRONMENT` de compilación. En GitHub Actions, `ci.yml` resuelve ambiente y puerto por rama para el build y el smoke test, de modo que cada rama valida su propia configuración.
 
 ## Ciclo automático de SonarQube y despliegue de los tres ambientes
 
@@ -184,14 +186,16 @@ producción (`ova-nequi-app`) quede detenido antes de dar el despliegue
 por válido. El script reemplaza el contenedor del ambiente y conserva las
 imágenes; solo elimina su propio contenedor de respaldo temporal.
 
-### Base de datos Supabase compartida
+### Base de datos Supabase por ambiente
 
-Durante la etapa académica, `Integration`, `Laboratory` y `main` utilizan
-el mismo proyecto Supabase. Es una limitación temporal: no se crean bases
-de datos nuevas, no se modifican esquemas ni credenciales, y las pruebas
-deben usar datos ficticios y evitar operaciones destructivas. Los
-detalles están en
-[29 - Limitación temporal: base de datos Supabase compartida](./29-temporary-shared-supabase-database.md).
+Cada ambiente (`Integration`, `Laboratory`, `main`) usa su propio proyecto
+Supabase. La configuración se genera en el build desde
+[`supabase/environments.json`](../supabase/environments.json), por lo que
+Jenkins inyecta la del ambiente en la imagen Docker y GitHub Actions en el APK
+de cada rama. Detalles y procedimiento en
+[31 - Base de datos Supabase por ambiente](./31-per-environment-supabase.md).
+La decisión anterior de compartir una sola base quedó registrada en
+[29 - Limitación temporal](./29-temporary-shared-supabase-database.md).
 
 ### Limitaciones pendientes
 

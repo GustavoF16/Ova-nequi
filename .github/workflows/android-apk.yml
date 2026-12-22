@@ -72,6 +72,9 @@ jobs:
         run: npm ci
 
       - name: Build Angular production bundle
+        env:
+          # En pushes es la rama destino; en PRs, la rama de origen.
+          OVA_ENVIRONMENT: ${{ github.head_ref || github.ref_name }}
         run: npm run build -- --configuration=production
 
       - name: Sync web assets into the Android project
