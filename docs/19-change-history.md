@@ -4,6 +4,21 @@
 
 \# Historial de Cambios
 
+## Actualización 21 de diciembre de 2026 (2) — `plist` 5.2.2: `npm audit` en 0
+
+- `npm audit` reportó 5 alertas altas (una sola regla repetida) por
+  `plist < 5.0.1`, transitiva desde `@capacitor/cli` (vía `native-run` y
+  `xcode`/`simple-plist`). Es una dependencia de las herramientas de
+  compilación, no del runtime de la app.
+- Se añadió un `override` de `plist` a **5.2.2** en `package.json`
+  (sección `overrides`, junto al de `tar`); `npm audit` queda en
+  **0 vulnerabilidades**.
+- Validación: `npx cap sync android` y `npx cap doctor` correctos, lint
+  limpio, 193 pruebas y build en verde.
+- Nota: `plist` 5 es ESM. El flujo Android (el único de este proyecto)
+  funciona; si algún día se habilita iOS, revisar `cap sync ios` en esa
+  etapa.
+
 ## Actualización 21 de diciembre de 2026 — Migración a signals + zoneless
 
 - Rama `chore/signals-zoneless` creada desde `Integration` (`430b79e`).
