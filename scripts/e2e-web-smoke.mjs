@@ -17,6 +17,8 @@ const expectedPrefix = process.env.E2E_STORAGE_PREFIX || 'ova-nequi:integration:
 const expectedSupabaseHost = process.env.E2E_SUPABASE_HOST || 'veuiarvqulhtufdedbay.supabase.co';
 const headless = process.env.E2E_HEADLESS === '1';
 const slowMo = Number(process.env.E2E_SLOWMO ?? (headless ? 0 : 350));
+// Cuántas entradas finales del log de la app se imprimen; 0 = todas.
+const logTail = Number(process.env.E2E_LOG_TAIL ?? 100);
 
 const stamp = Date.now();
 const testEmail = `e2e.${stamp}@example.com`;
@@ -340,8 +342,9 @@ console.log(`Evidencias: ${evidenceDir}`);
 for (const result of results) {
   console.log(`${result.ok ? 'OK  ' : 'FAIL'} ${result.name}${result.detail ? ` :: ${result.detail}` : ''}`);
 }
-console.log(`\nÚltimos logs de la aplicación (${Math.min(25, appLogEntries.length)} de ${appLogEntries.length}):`);
-for (const entry of appLogEntries.slice(-25)) {
+const tail = logTail > 0 ? appLogEntries.slice(-logTail) : appLogEntries;
+console.log(`\nLogs de la aplicación (${tail.length} de ${appLogEntries.length}; E2E_LOG_TAIL=0 para todos):`);
+for (const entry of tail) {
   console.log(`  [${entry.level}] ${entry.source}: ${entry.message}`);
 }
 console.log(`Supabase observado: ${[...supabaseHosts].join(', ') || 'ninguno'}`);

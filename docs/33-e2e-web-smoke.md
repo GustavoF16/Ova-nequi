@@ -32,6 +32,7 @@ Requisitos: la aplicación del ambiente desplegada y Chrome instalado.
 | `E2E_SUPABASE_HOST` | `veuiarvqulhtufdedbay.supabase.co` | Host remoto esperado |
 | `E2E_HEADLESS` | `0` | `1` para ejecución sin ventana (CI) |
 | `E2E_SLOWMO` | 350 (visible) / 0 (headless) | Pausa entre acciones, en ms |
+| `E2E_LOG_TAIL` | `100` | Entradas finales del log de la app que se imprimen; `0` = todas |
 
 Ejemplo para Laboratory:
 
@@ -65,8 +66,9 @@ npm run test:e2e
 - **Consola del navegador en vivo**: cada mensaje de la página se imprime
   como `[consola:<tipo>] ...` mientras se ejecuta.
 - **Logs internos de la aplicación** (los de `LoggingService`): al final se
-  imprimen los últimos 25 y se guardan completos en
-  `logs-aplicacion.json` dentro de la carpeta de evidencias.
+  imprimen las últimas `E2E_LOG_TAIL` entradas (100 por defecto; `0` imprime
+  todas) y se guardan completas en `logs-aplicacion.json` dentro de la carpeta
+  de evidencias.
 - En la APK el equivalente nativo de la consola es **logcat**:
   ```powershell
   adb logcat -v time | Select-String -Pattern 'chromium|Capacitor|console'
