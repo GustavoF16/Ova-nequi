@@ -6,6 +6,7 @@ import { StorageService, SurveyAnswers } from './storage.service';
 import { ApiService } from './api.service';
 import { DatabaseService } from './database.service';
 import { NetworkService } from './network.service';
+import { storageKey } from './storage-keys';
 
 class FakeNetworkService {
     private readonly onlineSubject = new BehaviorSubject<boolean>(true);
@@ -137,7 +138,7 @@ describe('StorageService', () => {
     it('genera una sesión con token criptográficamente aleatorio y expiración', async () => {
         await service.saveLogin({ email: 'ana@example.com' });
 
-        const stored = JSON.parse(localStorage.getItem('login') ?? '{}') as {
+        const stored = JSON.parse(localStorage.getItem(storageKey('login')) ?? '{}') as {
             token?: string;
             expires?: number;
         };
@@ -147,14 +148,14 @@ describe('StorageService', () => {
     });
 
     it('rechaza una sesión expirada', async () => {
-        localStorage.setItem('login', JSON.stringify({
+        localStorage.setItem(storageKey('login'), JSON.stringify({
             email: 'ana@example.com',
             token: 'expired',
             expires: Date.now() - 1
         }));
 
         expect(await service.loadLogin()).toBeNull();
-        expect(localStorage.getItem('login')).toBe('');
+        expect(localStorage.getItem(storageKey('login'))).toBe('');
     });
 
     it('guarda y lee los ajustes por usuario', async () => {
@@ -260,7 +261,7 @@ describe('StorageService', () => {
     });
 
     it('ignora una cola pendiente corrupta', async () => {
-        localStorage.setItem('pendingSyncQueue', 'no-es-json');
+        localStorage.setItem(storageKey('pendingSyncQueue'), 'no-es-json');
 
         expect(await service.loadPendingSyncQueue()).toEqual([]);
     });
@@ -270,7 +271,7 @@ describe('StorageService', () => {
 
         expect(await service.loadProgress()).toBeCloseTo(0.3, 5);
         expect(await service.loadOverallProgressForCurrentUser()).toBeCloseTo(0.3, 5);
-        expect(localStorage.getItem('progress')).toBe('0.3');
+        expect(localStorage.getItem(storageKey('progress'))).toBe('0.3');
     });
 
     it('lee y guarda el progreso del usuario de la sesión', async () => {
@@ -384,7 +385,7 @@ describe('StorageService', () => {
         database.getItem.mockResolvedValueOnce(legacyProfile);
 
         expect(await service.loadUserProfile('legado@example.com')).toEqual(JSON.parse(legacyProfile));
-        expect(database.removeItem).toHaveBeenCalledWith('user:legado@example.com');
+        expect(database.removeItem).toHaveBeenCalledWith(storageKey('user:legado@example.com'));
 
         await service.logout();
 
@@ -400,9 +401,9 @@ describe('StorageService', () => {
     });
 
     it('descarta historiales y sesiones con JSON corrupto', async () => {
-        localStorage.setItem('receive-payments-history', 'no-es-json');
-        localStorage.setItem('pay-services-history', 'no-es-json');
-        localStorage.setItem('login', 'no-es-json');
+        localStorage.setItem(storageKey('receive-payments-history'), 'no-es-json');
+        localStorage.setItem(storageKey('pay-services-history'), 'no-es-json');
+        localStorage.setItem(storageKey('login'), 'no-es-json');
 
         expect(await service.loadReceivePaymentsHistory()).toEqual([]);
         expect(await service.loadPayServicesHistory()).toEqual([]);

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Capacitor } from '@capacitor/core';
 import { LoggingService, GlobalErrorHandler } from './logging.service';
+import { DIAGNOSTIC_KEYS } from './storage-keys';
 
 const OriginalWorker = window.Worker;
 
@@ -74,7 +75,7 @@ describe('LoggingService', () => {
   it('guarda el eco activado para la próxima sesión', () => {
     service.setDevEcho(true);
 
-    expect(localStorage.getItem('ova-nequi-dev-echo')).toBe('1');
+    expect(localStorage.getItem(DIAGNOSTIC_KEYS.devEcho)).toBe('1');
     expect(new LoggingService().isDevEchoEnabled()).toBe(true);
     service.setDevEcho(false);
   });
@@ -166,7 +167,7 @@ describe('LoggingService', () => {
   });
 
   it('creates a stable session id backed by a secure source', () => {
-    const stored = localStorage.getItem('ova-nequi-diagnostic-session');
+    const stored = localStorage.getItem(DIAGNOSTIC_KEYS.session);
 
     expect(stored).toBeTruthy();
     expect(stored!.length).toBeGreaterThanOrEqual(16);
@@ -270,7 +271,7 @@ describe('LoggingService', () => {
   });
 
   it('devuelve una lista vacía si el almacenamiento tiene datos corruptos', () => {
-    localStorage.setItem('ova-nequi-diagnostic-logs', 'no-es-json');
+    localStorage.setItem(DIAGNOSTIC_KEYS.logs, 'no-es-json');
 
     expect(service.getEntries()).toEqual([]);
   });
@@ -319,12 +320,12 @@ describe('LoggingService', () => {
   });
 
   it('reutiliza el id de sesión entre instancias', () => {
-    const stored = localStorage.getItem('ova-nequi-diagnostic-session');
+    const stored = localStorage.getItem(DIAGNOSTIC_KEYS.session);
 
     const second = new LoggingService();
 
     expect(second).toBeTruthy();
-    expect(localStorage.getItem('ova-nequi-diagnostic-session')).toBe(stored);
+    expect(localStorage.getItem(DIAGNOSTIC_KEYS.session)).toBe(stored);
   });
 
   it('captura un Error pasado directamente a console', () => {
@@ -459,7 +460,7 @@ describe('LoggingService', () => {
     try {
       new LoggingService();
 
-      expect(localStorage.getItem('ova-nequi-diagnostic-session')).toMatch(/^\d+-\d+$/);
+      expect(localStorage.getItem(DIAGNOSTIC_KEYS.session)).toMatch(/^\d+-\d+$/);
     } finally {
       vi.unstubAllGlobals();
       localStorage.clear();
@@ -474,7 +475,7 @@ describe('LoggingService', () => {
     try {
       new LoggingService();
 
-      expect(localStorage.getItem('ova-nequi-diagnostic-session')).toMatch(/^[0-9a-f]{32}$/);
+      expect(localStorage.getItem(DIAGNOSTIC_KEYS.session)).toMatch(/^[0-9a-f]{32}$/);
     } finally {
       vi.unstubAllGlobals();
       localStorage.clear();

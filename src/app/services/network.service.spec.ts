@@ -207,41 +207,40 @@ describe('NetworkService', () => {
                 return { remove: vi.fn() };
             })
         };
+        // Sondeo pendiente a propósito: esta prueba valida el estado nativo,
+        // no la transición por respuesta de red (cubierta en otras pruebas).
+        fetchMock.mockImplementation(() => new Promise<Response>(() => undefined));
 
-        let releaseProbe: (response: Response) => void = () => undefined;
-        fetchMock.mockImplementation(() => new Promise<Response>(resolve => {
-            releaseProbe = resolve;
-        }));
+        const service = createService();
+        (service as unknown as { networkPlugin: typeof plugin }).networkPlugin = plugin;
+        const probeNow = vi.spyOn(service, 'probeNow');
+        service.init();
 
-        // El entorno de pruebas puede reportar navigator.onLine = false en
-        // cualquier momento; se fija a true para que el sondeo salga a la red.
-        Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
+        // El estado nativo dice que no hay red: queda sin conexión de inmediato.
+        await vi.waitFor(() => expect(service.isOnline).toBe(false));
+        expect(plugin.getStatus).toHaveBeenCalled();
 
-        try {
-            const service = createService();
-            (service as unknown as { networkPlugin: typeof plugin }).networkPlugin = plugin;
-            service.init();
+        // Un cambio nativo a "conectado" lanza una comprobación real.
+        listener?.({ connected: true });
+        expect(probeNow).toHaveBeenCalledWith('cambio nativo');
 
-            // El estado nativo dice que no hay red: queda sin conexión de inmediato.
-            await vi.waitFor(() => expect(service.isOnline).toBe(false));
-            expect(plugin.getStatus).toHaveBeenCalled();
+        listener?.({ connected: false });
+        expect(service.isOnline).toBe(false);
+    });
 
-            listener?.({ connected: false });
-            expect(service.isOnline).toBe(false);
+    it('confirma la conexión real cuando el estado nativo dice conectado', async () => {
+        const plugin = {
+            getStatus: vi.fn().mockResolvedValue({ connected: true, connectionType: 'wifi' }),
+            addListener: vi.fn().mockResolvedValue({ remove: vi.fn() })
+        };
+        fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
 
-            // Cuando el sondeo termina con éxito, vuelve a dar la conexión por buena.
-            await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
-            releaseProbe(new Response(null, { status: 204 }));
-            await vi.waitFor(() => expect(service.isOnline).toBe(true));
+        const service = createService();
+        (service as unknown as { networkPlugin: typeof plugin }).networkPlugin = plugin;
+        service.init();
 
-            // Un cambio nativo a "conectado" lanza una nueva comprobación real.
-            const callsBefore = fetchMock.mock.calls.length;
-            listener?.({ connected: true });
-            await vi.waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(callsBefore));
-            expect(service.isOnline).toBe(true);
-        } finally {
-            delete (window.navigator as { onLine?: unknown }).onLine;
-        }
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+        expect(service.isOnline).toBe(true);
     });
 
     it('sigue funcionando si el plugin nativo de red no está disponible', async () => {

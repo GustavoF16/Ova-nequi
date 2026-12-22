@@ -1,6 +1,7 @@
 import type { MockedObject } from "vitest";
 import { TestBed } from '@angular/core/testing';
 import { SQLiteConnection, SQLiteDBConnection } from '@capacitor-community/sqlite';
+import { APP_ENV } from '../../environments/supabase-env';
 import { DatabaseService } from './database.service';
 
 describe('DatabaseService', () => {
@@ -50,7 +51,7 @@ describe('DatabaseService', () => {
     });
 
     it('opens the app database and creates the required tables', () => {
-        expect(sqlite.createConnection).toHaveBeenCalledWith('ova_nequi_db', false, 'no-encryption', 1, false);
+        expect(sqlite.createConnection).toHaveBeenCalledWith(APP_ENV.databaseName, false, 'no-encryption', 1, false);
         expect(db.open).toHaveBeenCalled();
         expect(db.execute).toHaveBeenCalledTimes(2);
         expect(db.execute).toHaveBeenCalledWith(expect.stringMatching(/CREATE TABLE IF NOT EXISTS storage/));
@@ -66,7 +67,7 @@ describe('DatabaseService', () => {
 
         await service.initDB();
 
-        expect(sqlite.retrieveConnection).toHaveBeenCalledWith('ova_nequi_db', false);
+        expect(sqlite.retrieveConnection).toHaveBeenCalledWith(APP_ENV.databaseName, false);
         expect(sqlite.createConnection).toHaveBeenCalledTimes(1);
         expect(db.open).toHaveBeenCalledTimes(1);
     });
@@ -82,13 +83,13 @@ describe('DatabaseService', () => {
 
     it('recovers the existing connection when createConnection reports it already exists', async () => {
         (service as unknown as { db?: unknown }).db = undefined;
-        sqlite.createConnection.mockRejectedValueOnce(new Error('CreateConnection: Connection ova_nequi_db already exists'));
+        sqlite.createConnection.mockRejectedValueOnce(new Error('CreateConnection: Connection ova_nequi_db_main already exists'));
         db.isDBOpen.mockResolvedValue({ result: true });
 
         await service.initDB();
 
         // La conexión nativa se cierra (los datos del archivo se conservan) y se recrea.
-        expect(sqlite.closeConnection).toHaveBeenCalledWith('ova_nequi_db', false);
+        expect(sqlite.closeConnection).toHaveBeenCalledWith(APP_ENV.databaseName, false);
         expect(sqlite.createConnection).toHaveBeenCalledTimes(3);
     });
 

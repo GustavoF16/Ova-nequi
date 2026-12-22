@@ -2,6 +2,7 @@ import { ErrorHandler, Injectable, inject } from '@angular/core';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { BUILD_INFO } from '../../environments/build-info';
+import { DIAGNOSTIC_KEYS } from './storage-keys';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 export type LogExportFormat = 'json' | 'txt' | 'csv';
@@ -36,10 +37,10 @@ export interface AppLogEntry {
   route?: string;
 }
 
-const LOG_STORAGE_KEY = 'ova-nequi-diagnostic-logs';
-const DEV_ECHO_KEY = 'ova-nequi-dev-echo';
+const LOG_STORAGE_KEY = DIAGNOSTIC_KEYS.logs;
+const DEV_ECHO_KEY = DIAGNOSTIC_KEYS.devEcho;
 export const MAX_LOG_ENTRIES = 50000;
-const LOG_ARCHIVE_DB = 'ova-nequi-diagnostic-logs-archive';
+const LOG_ARCHIVE_DB = DIAGNOSTIC_KEYS.archiveDb;
 const LOG_ARCHIVE_STORE = 'entries';
 const LOG_ARCHIVE_VERSION = 1;
 const REDACTED_KEYS = /password|token|secret|apikey|authorization|salt/i;
@@ -652,7 +653,7 @@ export class LoggingService {
   }
 
   private getOrCreateSessionId(): string {
-    const key = 'ova-nequi-diagnostic-session';
+    const key = DIAGNOSTIC_KEYS.session;
     const existing = localStorage.getItem(key);
     if (existing) {
       return existing;
