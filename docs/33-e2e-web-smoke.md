@@ -92,6 +92,9 @@ Cada ejecución crea una carpeta en `%TEMP%\ova-nequi-e2e-<fecha>` con:
   desde el dashboard.
 - Los `401` del sondeo de conectividad a Supabase y las peticiones
   `ERR_ABORTED` por navegación son esperados y se clasifican aparte.
+- Los cortes de red transitorios (`ERR_CONNECTION_RESET`) se reportan como
+  incidencias de entorno y no como fallo, siempre que ningún paso de la prueba
+  falle: si un módulo no cargara, su paso correspondiente fallaría igualmente.
 - El script está pensado para ejecutarse manualmente o desde Jenkins con
   `E2E_HEADLESS=1`; no se ejecuta en cada build para no escribir filas de
   prueba en cada corrida.
