@@ -152,6 +152,7 @@ duplicados por doble clic, reconexiones simultáneas o eventos repetidos de red.
 - Playwright (Chrome)
 - Angular TestBed
 - 226 pruebas; cobertura de líneas 96.39 % y de sentencias 95.49 %
+- E2E del curso: `npm run test:e2e` (Chrome visible; requiere la app desplegada)
 
 ---
 

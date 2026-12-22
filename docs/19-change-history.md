@@ -4,6 +4,15 @@
 
 \# Historial de Cambios
 
+## Actualización 22 de diciembre de 2026 (5) — Prueba E2E del curso
+
+- Nueva prueba E2E con navegador visible (`scripts/e2e-web-smoke.mjs`,
+  `npm run test:e2e`): registra un usuario, recorre los cinco módulos
+  obligatorios, valida el progreso local, revisa los logs internos y genera
+  el certificado (escritura en Supabase + PDF).
+- Muestra en vivo la consola del navegador y los logs de la aplicación;
+  para la APK se documenta logcat y la exportación desde Configuración.
+- Documentación: [33 - Prueba E2E del curso con navegador visible](./33-e2e-web-smoke.md).
 ## Actualización 22 de diciembre de 2026 (4) — Cierre de hallazgos (Sonar y Compose)
 
 - Se añadió una aserción explícita a la prueba de sincronización de

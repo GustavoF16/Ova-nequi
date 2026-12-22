@@ -1,0 +1,368 @@
+// Prueba E2E completa del curso con navegador visible.
+// Uso: node scripts/e2e-web-smoke.mjs
+// Variables opcionales: E2E_BASE_URL, E2E_STORAGE_PREFIX, E2E_SUPABASE_HOST.
+//
+// Recorrido: carga, guards, registro, login, los cinco módulos obligatorios
+// (enviar dinero, recibir pagos, pagar servicios, simulación y encuesta),
+// verificación del progreso local, generación del certificado (escritura en
+// Supabase + PDF) y revisión de logs internos. Cada paso se ejecuta lento y se
+// registra; guarda capturas y un resumen JSON en la carpeta de evidencias.
+import { chromium } from 'playwright';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+
+const baseUrl = process.env.E2E_BASE_URL || 'http://localhost:8082';
+const expectedPrefix = process.env.E2E_STORAGE_PREFIX || 'ova-nequi:integration:';
+const expectedSupabaseHost = process.env.E2E_SUPABASE_HOST || 'veuiarvqulhtufdedbay.supabase.co';
+const headless = process.env.E2E_HEADLESS === '1';
+const slowMo = Number(process.env.E2E_SLOWMO ?? (headless ? 0 : 350));
+
+const stamp = Date.now();
+const testEmail = `e2e.${stamp}@example.com`;
+const testPassword = 'Clave1234';
+const testCedula = String(10000000 + (stamp % 89999999));
+
+const evidenceDir = join(tmpdir(), `ova-nequi-e2e-${new Date().toISOString().replace(/[:.]/g, '-')}`);
+mkdirSync(evidenceDir, { recursive: true });
+
+const results = [];
+const consoleErrors = [];
+const consoleWarnings = [];
+const pageErrors = [];
+const failedRequests = [];
+const httpErrors = [];
+const supabaseHosts = new Set();
+const apiWrites = [];
+let appLogEntries = [];
+
+const assert = (condition, message) => {
+  if (!condition) throw new Error(message);
+};
+
+const check = async (name, fn, pauseMs = 900) => {
+  console.log(`\n▶ PASO: ${name}`);
+  try {
+    const detail = await fn();
+    results.push({ name, ok: true, detail });
+    console.log(`  OK ${name}${detail ? ` :: ${detail}` : ''}`);
+  } catch (error) {
+    results.push({ name, ok: false, detail: error.message });
+    console.log(`  FAIL ${name} :: ${error.message}`);
+  }
+  await page.waitForTimeout(pauseMs);
+};
+
+const browser = await chromium.launch({ channel: 'chrome', headless, slowMo });
+const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
+const page = await context.newPage();
+page.setDefaultTimeout(20000);
+
+page.on('console', message => {
+  const type = message.type();
+  const text = message.text();
+  if (type === 'error') consoleErrors.push(text);
+  if (type === 'warning') consoleWarnings.push(text);
+  const preview = text.length > 180 ? `${text.slice(0, 180)}…` : text;
+  console.log(`  [consola:${type}] ${preview}`);
+});
+page.on('pageerror', error => pageErrors.push(error.message));
+page.on('requestfailed', request =>
+  failedRequests.push(`${request.method()} ${request.url()} :: ${request.failure()?.errorText}`)
+);
+page.on('response', response => {
+  const request = response.request();
+  if (request.method() === 'POST' && /\/rest\/v1\/(surveys|simulations|certificates)/.test(response.url())) {
+    const table = response.url().split('/').pop();
+    apiWrites.push({ table, status: response.status() });
+    console.log(`  >> POST /${table} respondió HTTP ${response.status()}`);
+  }
+  if (response.status() >= 400) {
+    httpErrors.push(`${response.status()} ${request.method()} ${response.url()}`);
+  }
+});
+page.on('request', request => {
+  try {
+    const host = new URL(request.url()).hostname;
+    if (host.endsWith('supabase.co')) supabaseHosts.add(host);
+  } catch {
+    // URL no parseable: no es relevante.
+  }
+});
+
+const pickRadio = async (scope, name, value) => {
+  const radio = scope.locator(`input[name="${name}"][value="${value}"]`);
+  try {
+    await radio.check();
+  } catch {
+    await radio.check({ force: true });
+  }
+};
+
+const readLocal = key => page.evaluate(k => localStorage.getItem(k), key);
+const writeCount = table => apiWrites.filter(item => item.table === table && item.status >= 200 && item.status < 300).length;
+
+console.log(`Ambiente en prueba: ${baseUrl}`);
+console.log(`Modo: ${headless ? 'headless' : 'navegador visible'} (slowMo ${slowMo} ms)`);
+console.log(`Usuario de prueba: ${testEmail}`);
+
+await check('Carga inicial y redirección al login', async () => {
+  await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+  await page.waitForURL('**/login', { timeout: 20000 });
+  await page.getByRole('heading', { name: 'Bienvenidos' }).waitFor();
+  return page.url();
+});
+await page.screenshot({ path: join(evidenceDir, '01-login.png') });
+
+await check('Claves locales con el namespace de Integration', async () => {
+  const keys = await page.evaluate(() => Object.keys(localStorage));
+  const appKeys = keys.filter(key => key.startsWith('ova-nequi'));
+  assert(appKeys.length > 0, 'no hay claves ova-nequi en localStorage');
+  const wrong = appKeys.filter(key => !key.startsWith(expectedPrefix));
+  assert(wrong.length === 0, `claves sin el prefijo ${expectedPrefix}: ${wrong.join(', ')}`);
+  return appKeys.join(', ');
+});
+
+await check('Supabase apunta solo a Integration', async () => {
+  await page.waitForTimeout(1500);
+  const hosts = [...supabaseHosts];
+  assert(hosts.includes(expectedSupabaseHost), `no se observó ${expectedSupabaseHost}; hosts: ${hosts.join(', ') || 'ninguno'}`);
+  const others = hosts.filter(host => host !== expectedSupabaseHost);
+  assert(others.length === 0, `hosts inesperados: ${others.join(', ')}`);
+  return hosts.join(', ');
+});
+
+await check('El guard protege /home sin sesión', async () => {
+  await page.goto(`${baseUrl}/home`, { waitUntil: 'domcontentloaded', timeout: 8000 }).catch(() => undefined);
+  await page.waitForURL('**/login', { timeout: 20000 });
+  return page.url();
+});
+
+await check('El guard protege /certificados sin sesión', async () => {
+  await page.goto(`${baseUrl}/certificados`, { waitUntil: 'domcontentloaded', timeout: 8000 }).catch(() => undefined);
+  await page.waitForURL('**/login', { timeout: 20000 });
+  return page.url();
+});
+
+await check('Registro de una cuenta de prueba', async () => {
+  await page.goto(`${baseUrl}/register`, { waitUntil: 'domcontentloaded' });
+  const register = page.locator('app-register');
+  await register.locator('#nombre').fill('Usuario');
+  await register.locator('#apellido').fill('E2E');
+  await register.locator('#cedula').fill(testCedula);
+  await register.locator('#email').fill(testEmail);
+  await register.locator('#password').fill(testPassword);
+  await register.locator('#confirmPassword').fill(testPassword);
+  await page.screenshot({ path: join(evidenceDir, '02-registro-formulario.png') });
+
+  await register.getByRole('button', { name: 'Crear cuenta' }).click();
+  const note = register.locator('.status-note');
+  await note.waitFor();
+  const text = (await note.textContent())?.trim() || '';
+  assert(text.includes('Cuenta creada'), `aviso inesperado: ${text}`);
+  await page.screenshot({ path: join(evidenceDir, '03-registro-exitoso.png') });
+  await page.waitForURL('**/login', { timeout: 15000 });
+  // Ionic mantiene la página de registro en el DOM hasta terminar la transición.
+  await page.locator('app-register').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => undefined);
+  return `${text} → ${page.url()}`;
+}, 1500);
+
+await check('Inicio de sesión con la cuenta creada', async () => {
+  // Ionic mantiene la página anterior en el DOM: se busca dentro de app-login.
+  const login = page.locator('app-login');
+  await login.locator('#email').fill(testEmail);
+  await login.locator('#password').fill(testPassword);
+  await login.getByRole('button', { name: 'Iniciar sesión' }).click();
+  await page.waitForURL('**/home', { timeout: 20000 });
+  await page.screenshot({ path: join(evidenceDir, '04-home.png') });
+  return page.url();
+}, 1500);
+
+await check('Claves del usuario en el namespace de Integration', async () => {
+  const keys = await page.evaluate(() => Object.keys(localStorage));
+  const appKeys = keys.filter(key => key.startsWith('ova-nequi'));
+  const wrong = appKeys.filter(key => !key.startsWith(expectedPrefix));
+  assert(wrong.length === 0, `claves sin el prefijo ${expectedPrefix}: ${wrong.join(', ')}`);
+  const hasLogin = appKeys.some(key => key.endsWith(':login'));
+  const hasUser = appKeys.some(key => key.includes(':user:'));
+  assert(hasLogin, 'no se guardó la sesión (login)');
+  assert(hasUser, 'no se guardó el perfil del usuario');
+  return appKeys.join(', ');
+});
+
+await check('Módulo enviar dinero: 3 respuestas correctas', async () => {
+  await page.goto(`${baseUrl}/enviar-dinero`, { waitUntil: 'domcontentloaded' });
+  const scope = page.locator('app-enviar-dinero');
+  const clickOption = async text => {
+    await scope.locator('label.option-card', { hasText: text }).click();
+  };
+  await clickOption('Revisar el número del destinatario antes de continuar');
+  await clickOption('Confirmar el monto antes de tocar enviar');
+  await clickOption('Guardar el comprobante y verificar el estado de la operación');
+  await scope.getByRole('button', { name: 'Calificar respuestas' }).click();
+  const message = scope.getByText(/Respuestas correctas|dominas/);
+  await message.waitFor();
+  await page.screenshot({ path: join(evidenceDir, '05-enviar-dinero.png') });
+  return (await message.textContent())?.trim() || '';
+});
+
+await check('Módulo recibir pagos: opción correcta validada', async () => {
+  await page.goto(`${baseUrl}/recibir-pagos`, { waitUntil: 'domcontentloaded' });
+  const scope = page.locator('app-recibir-pagos');
+  await scope.getByRole('button', { name: /Verificar nombre y referencia del remitente/ }).click();
+  await scope.getByRole('button', { name: 'Validar respuesta' }).click();
+  const correct = scope.locator('.feedback-message').filter({ hasText: 'Correcto' });
+  await correct.waitFor();
+  await page.screenshot({ path: join(evidenceDir, '06-recibir-pagos.png') });
+  return (await correct.textContent())?.trim() || '';
+});
+
+await check('Módulo pagar servicios: crucigrama y sopa de letras', async () => {
+  await page.goto(`${baseUrl}/pagar-servicios`, { waitUntil: 'domcontentloaded' });
+  const scope = page.locator('app-pagar-servicios');
+  const crosswordInputs = scope.locator('.crossword-native-input');
+  for (const [index, word] of ['FACTURA', 'CODIGO', 'SALDO', 'PAGO'].entries()) {
+    await crosswordInputs.nth(index).fill(word);
+  }
+  await scope.getByRole('button', { name: 'Validar crucigrama' }).click();
+  await scope.getByText('Puntaje del crucigrama: 100%').waitFor();
+
+  for (const word of ['SERVICIO', 'RECARGA', 'FACTURA', 'SALDO']) {
+    await scope.locator('button.word-chip', { hasText: word }).first().click();
+  }
+  await scope.getByRole('button', { name: 'Confirmar sopa de letras' }).click();
+  await scope.getByText(/Encontraste todas las palabras/).waitFor();
+  await page.screenshot({ path: join(evidenceDir, '07-pagar-servicios.png') });
+  return 'crucigrama 100 % y sopa de letras completa';
+});
+
+await check('Módulo simulación: envío guardado', async () => {
+  await page.goto(`${baseUrl}/simulaciones`, { waitUntil: 'domcontentloaded' });
+  const scope = page.locator('app-simulaciones');
+  await scope.locator('#numero').fill('3001234567');
+  await scope.locator('#monto').fill('50000');
+  await scope.getByRole('button', { name: 'Enviar simulación de dinero' }).click();
+  await scope.getByText('Dinero enviado correctamente').waitFor();
+  await page.screenshot({ path: join(evidenceDir, '08-simulacion.png') });
+  return 'simulación enviada';
+});
+
+await check('Módulo encuesta: respuestas enviadas', async () => {
+  await page.goto(`${baseUrl}/encuestas`, { waitUntil: 'domcontentloaded' });
+  const scope = page.locator('app-encuestas');
+  await scope.getByRole('heading', { name: 'Encuesta de uso de Nequi' }).waitFor();
+  await pickRadio(scope, 'pregunta1', 'si');
+  await pickRadio(scope, 'pregunta2', 'si');
+  await scope.getByRole('button', { name: 'Enviar encuesta' }).click();
+  const note = scope.locator('.status-note.survey-message');
+  await note.waitFor();
+  const text = (await note.textContent())?.trim() || '';
+  assert(text.includes('Encuesta enviada'), `aviso inesperado: ${text}`);
+  await page.screenshot({ path: join(evidenceDir, '09-encuesta-enviada.png') });
+  return text;
+});
+
+await check('Progreso local del curso al 100 % en los 5 módulos', async () => {
+  const progress = JSON.parse(await readLocal(`${expectedPrefix}progress:${testEmail}`) || '{}');
+  const required = ['sendMoney', 'receivePayments', 'payServices', 'simulation', 'survey'];
+  const detail = required.map(key => `${key}=${progress[key] ?? 0}`).join(', ');
+  const missing = required.filter(key => (progress[key] ?? 0) < 1);
+  assert(missing.length === 0, `módulos incompletos: ${missing.join(', ')} (${detail})`);
+  return detail;
+});
+
+await check('Certificado: escritura en Supabase', async () => {
+  await page.goto(`${baseUrl}/certificados`, { waitUntil: 'domcontentloaded' });
+  const scope = page.locator('app-certificados');
+  await scope.getByRole('button', { name: 'Guardar certificado' }).click();
+  await scope.getByText('Certificado generado correctamente').waitFor();
+  assert(writeCount('certificates') > 0, 'no se observó POST /certificates exitoso');
+  await page.screenshot({ path: join(evidenceDir, '10-certificado-guardado.png') });
+  return apiWrites.filter(item => item.table === 'certificates').map(item => `HTTP ${item.status}`).join(', ');
+});
+
+await check('Certificado: descarga del PDF', async () => {
+  const scope = page.locator('app-certificados');
+  const downloadPromise = page.waitForEvent('download');
+  await scope.getByRole('button', { name: 'Descargar certificado en PDF' }).click();
+  const download = await downloadPromise;
+  const pdfPath = join(evidenceDir, download.suggestedFilename());
+  await download.saveAs(pdfPath);
+  await scope.getByText('PDF descargado correctamente').waitFor();
+  await page.screenshot({ path: join(evidenceDir, '11-certificado-pdf.png') });
+  return `PDF guardado en ${pdfPath}`;
+});
+
+await check('Monitoreo de 22 s sin errores de página', async () => {
+  await page.waitForTimeout(22000);
+  assert(pageErrors.length === 0, `errores de página: ${pageErrors.join(' | ')}`);
+  return 'ciclo del sondeo periódico completado';
+});
+
+await check('Logs internos sin errores', async () => {
+  const raw = await readLocal(`${expectedPrefix}ova-nequi-diagnostic-logs`);
+  const entries = raw ? JSON.parse(raw) : [];
+  appLogEntries = entries;
+  const byLevel = entries.reduce((acc, entry) => {
+    acc[entry.level] = (acc[entry.level] || 0) + 1;
+    return acc;
+  }, {});
+  const errorEntries = entries.filter(entry => entry.level === 'error');
+  assert(errorEntries.length === 0, `errores en el log: ${errorEntries.map(entry => entry.message).join(' | ')}`);
+  return `entradas: ${entries.length} (${Object.entries(byLevel).map(([level, count]) => `${level}=${count}`).join(', ') || 'sin entradas'})`;
+});
+
+await page.screenshot({ path: join(evidenceDir, '12-final.png') });
+await context.close();
+await browser.close();
+
+const summary = {
+  baseUrl,
+  expectedPrefix,
+  testEmail,
+  evidenceDir,
+  results,
+  supabaseHosts: [...supabaseHosts],
+  apiWrites,
+  consoleErrors,
+  consoleWarnings,
+  pageErrors,
+  failedRequests,
+  httpErrors
+};
+writeFileSync(join(evidenceDir, 'resumen.json'), JSON.stringify(summary, null, 2));
+writeFileSync(join(evidenceDir, 'logs-aplicacion.json'), JSON.stringify(appLogEntries, null, 2));
+
+console.log('\n===== RESUMEN =====');
+console.log(`URL: ${baseUrl}`);
+console.log(`Usuario de prueba: ${testEmail}`);
+console.log(`Evidencias: ${evidenceDir}`);
+for (const result of results) {
+  console.log(`${result.ok ? 'OK  ' : 'FAIL'} ${result.name}${result.detail ? ` :: ${result.detail}` : ''}`);
+}
+console.log(`\nÚltimos logs de la aplicación (${Math.min(25, appLogEntries.length)} de ${appLogEntries.length}):`);
+for (const entry of appLogEntries.slice(-25)) {
+  console.log(`  [${entry.level}] ${entry.source}: ${entry.message}`);
+}
+console.log(`Supabase observado: ${[...supabaseHosts].join(', ') || 'ninguno'}`);
+console.log(`Escrituras API: ${apiWrites.map(item => `${item.table}=${item.status}`).join(', ') || 'ninguna'}`);
+console.log(`Errores de consola: ${consoleErrors.length}`);
+consoleErrors.forEach(entry => console.log(`  consola: ${entry}`));
+console.log(`Errores de página: ${pageErrors.length}`);
+pageErrors.forEach(entry => console.log(`  página: ${entry}`));
+console.log(`Peticiones fallidas: ${failedRequests.length}`);
+failedRequests.forEach(entry => console.log(`  fallida: ${entry}`));
+console.log(`Respuestas HTTP >= 400: ${httpErrors.length}`);
+httpErrors.forEach(entry => console.log(`  http: ${entry}`));
+
+const unexpectedHttp = httpErrors.filter(entry => !/^401 .*\/rest\/v1\/\?probe=/.test(entry));
+const unexpectedFailed = failedRequests.filter(entry => !entry.includes('net::ERR_ABORTED'));
+const unexpectedConsole = consoleErrors.filter(entry => !/Failed to load resource.*401/.test(entry));
+const failures =
+  results.filter(result => !result.ok).length +
+  pageErrors.length +
+  unexpectedFailed.length +
+  unexpectedHttp.length +
+  unexpectedConsole.length;
+console.log(failures === 0 ? '\nRESULTADO: OK' : `\nRESULTADO: FALLOS (${failures})`);
+process.exit(failures === 0 ? 0 : 1);
