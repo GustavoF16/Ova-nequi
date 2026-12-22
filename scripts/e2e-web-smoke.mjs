@@ -109,7 +109,9 @@ console.log(`Modo: ${headless ? 'headless' : 'navegador visible'} (slowMo ${slow
 console.log(`Usuario de prueba: ${testEmail}`);
 
 await check('Carga inicial y redirección al login', async () => {
-  await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+  // La primera carga puede tardar (arranque del navegador o despliegue reciente):
+  // se tolera un timeout de goto y se confirma la URL y la pantalla final.
+  await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => undefined);
   await page.waitForURL('**/login', { timeout: 20000 });
   await page.getByRole('heading', { name: 'Bienvenidos' }).waitFor();
   return page.url();
