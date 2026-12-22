@@ -468,6 +468,9 @@ describe('StorageService', () => {
 
         api.saveSurvey.mockReturnValue(throwError(() => 'error plano'));
         await service.flushPendingSyncQueue();
+
+        // Tras los tres fallos simulados, la encuesta sigue en la cola pendiente.
+        expect(await service.loadPendingSyncQueue()).toHaveLength(1);
     });
 
     it('registra cuando la cola sigue sin sincronizarse en el reintento', async () => {

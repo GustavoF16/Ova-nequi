@@ -81,7 +81,7 @@ y el despliegue todavía no se han validado.
 
 La consulta requiere conectividad saliente del agente Jenkins a `api.github.com`. El despliegue es local, de un solo ambiente y puede interrumpir brevemente la instancia durante la recreación del contenedor.
 
-Los puertos locales son 8080 (`main`), 8082 (`Integration`) y 8083 (`Laboratory`), definidos en `scripts/environment-ports.ps1`. Se mantiene un único ambiente encendido a la vez. `docker-compose.yml` declara los tres servicios con `profiles` (`main`, `integration`, `laboratory`), cada uno con su puerto y su `OVA_ENVIRONMENT` de compilación. En GitHub Actions, `ci.yml` resuelve ambiente y puerto por rama para el build y el smoke test, de modo que cada rama valida su propia configuración.
+Los puertos locales son 8080 (`main`), 8082 (`Integration`) y 8083 (`Laboratory`), definidos en `scripts/environment-ports.ps1`. Se mantiene un único ambiente encendido a la vez. `docker-compose.yml` declara los tres servicios con `profiles` (`main`, `integration`, `laboratory`), cada uno con su puerto y su `OVA_ENVIRONMENT` de compilación. En GitHub Actions, `ci.yml` resuelve ambiente y puerto por rama para el build y el smoke test, de modo que cada rama valida su propia configuración. La etapa de validación de Compose ejecuta `config` sobre el archivo base y `config --quiet` con cada profile (`main`, `integration`, `laboratory`), para validar también los tres servicios de la aplicación.
 
 ## Ciclo automático de SonarQube y despliegue de los tres ambientes
 
