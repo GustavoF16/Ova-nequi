@@ -1,6 +1,7 @@
 . (Join-Path $PSScriptRoot 'deploy-local-environment.ps1')
 
 $sha = '0123456789abcdef0123456789abcdef01234567'
+$repoRoot = Split-Path $PSScriptRoot -Parent
 
 Describe 'Exclusive local deployment' {
     BeforeEach {
@@ -10,6 +11,8 @@ Describe 'Exclusive local deployment' {
         }
         Mock Assert-CurrentCommit {}
         Mock Wait-LocalApplication {}
+        Mock Get-NetTCPConnection {}
+        Mock Start-Sleep {}
         Mock Invoke-DockerCommand {
             switch ($Arguments[0]) {
                 'image' { return 'sha256:test' }
@@ -30,6 +33,7 @@ Describe 'Exclusive local deployment' {
                     $script:fakeContainers.Remove($Arguments[1])
                 }
                 'run' {
+                    $script:lastRunArguments = $Arguments
                     $target = $Arguments[[array]::IndexOf($Arguments, '--name') + 1]
                     $label = $Arguments[[array]::IndexOf($Arguments, '--label') + 1]
                     $script:fakeContainers[$target] = @{
@@ -44,6 +48,36 @@ Describe 'Exclusive local deployment' {
                 default { throw "Unexpected Docker operation: $($Arguments -join ' ')" }
             }
         }
+    }
+
+    It 'publishes port 8082 for Integration' {
+        Invoke-LocalDeployment -BranchName Integration -Sha $sha
+
+        ($script:lastRunArguments -contains '8082:80') | Should Be $true
+    }
+
+    It 'publishes port 8083 for Laboratory' {
+        Invoke-LocalDeployment -BranchName Laboratory -Sha $sha
+
+        ($script:lastRunArguments -contains '8083:80') | Should Be $true
+    }
+
+    It 'publishes port 8080 for main' {
+        Invoke-LocalDeployment -BranchName main -Sha $sha
+
+        ($script:lastRunArguments -contains '8080:80') | Should Be $true
+    }
+
+    It 'counts a Compose environment for the single-environment rule' {
+        $script:fakeContainers['ova-nequi-compose-laboratory'] = @{
+            Id = ('e' * 64)
+            Image = 'ova-nequi:compose-laboratory'
+            Running = $true
+            Label = ''
+        }
+
+        { Invoke-LocalDeployment -BranchName Integration -Sha $sha } |
+            Should Throw 'More than one OVA application environment is running; deployment is blocked.'
     }
 
     It 'stops Integration and starts Laboratory without touching unrelated containers' {
@@ -121,6 +155,20 @@ Describe 'Exclusive local deployment' {
             Should Throw 'Backup container ova-nequi-app-deploy-backup already exists; inspect it before deploying.'
         $script:fakeContainers['ova-nequi-integration'].Running | Should Be $true
     }
+
+    # Al final del Describe: en Pester 3.4 el Mock de Get-NetTCPConnection de este
+    # caso sigue activo para el resto del Describe. Se usa el puerto de Laboratory
+    # porque ninguna prueba posterior despliega ese ambiente.
+    It 'refuses to deploy when the environment port is busy' {
+        Mock Get-NetTCPConnection { [pscustomobject]@{ OwningProcess = 4242 } } -ParameterFilter {
+            $LocalPort -eq 8083
+        }
+
+        { Invoke-LocalDeployment -BranchName Laboratory -Sha $sha } |
+            Should Throw 'Port 8083 for Laboratory is already in use by another process; stop it before deploying.'
+        $script:fakeContainers['ova-nequi-integration'].Running | Should Be $true
+        $script:fakeContainers.ContainsKey('ova-nequi-laboratory') | Should Be $false
+    }
 }
 
 # Pester 3.4 keeps mocks registered inside an It alive for the rest of the Describe, so the
@@ -133,6 +181,7 @@ Describe 'Production must stay stopped for non-main deployments' {
         }
         Mock Assert-CurrentCommit {}
         Mock Wait-LocalApplication {}
+        Mock Get-NetTCPConnection {}
         Mock Invoke-DockerCommand {
             switch ($Arguments[0]) {
                 'image' { return 'sha256:test' }
@@ -205,5 +254,22 @@ Describe 'Production must stay stopped for non-main deployments' {
         $script:fakeContainers['ova-nequi-app'].Running | Should Be $true
         $script:fakeContainers['ova-nequi-app'].Image | Should Be "ova-nequi:main-$sha"
         $script:fakeContainers['ova-nequi-integration'].Running | Should Be $false
+    }
+}
+
+Describe 'Environment port map' {
+    It 'assigns one distinct port per environment' {
+        $EnvironmentPorts['main'] | Should Be 8080
+        $EnvironmentPorts['Integration'] | Should Be 8082
+        $EnvironmentPorts['Laboratory'] | Should Be 8083
+        @($EnvironmentPorts.Values | Sort-Object -Unique).Count | Should Be 3
+    }
+
+    It 'keeps docker-compose.yml in sync with the port map' {
+        $compose = Get-Content (Join-Path $repoRoot 'docker-compose.yml') -Raw
+
+        foreach ($port in $EnvironmentPorts.Values) {
+            ([regex]::Matches($compose, [regex]::Escape("`"$port`:80`""))).Count | Should Be 1
+        }
     }
 }

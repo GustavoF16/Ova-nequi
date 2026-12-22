@@ -4,6 +4,28 @@
 
 \# Historial de Cambios
 
+## Actualización 22 de diciembre de 2026 (3) — Almacenamiento y puertos por ambiente
+
+- Misma rama `feat/per-environment-supabase`, segundo cambio: además de
+  Supabase, se separan los datos locales y el puerto de cada ambiente.
+- `supabase/environments.json` incorpora `namespace`; el generador añade
+  `APP_ENV` a `src/environments/supabase-env.ts`.
+- SQLite pasa a `ova_nequi_db_<ambiente>`; SecureStorage, localStorage e
+  IndexedDB usan el prefijo `ova-nequi:<ambiente>:` (centralizado en
+  `src/app/services/storage-keys.ts`).
+- Puertos locales: 8080 (`main`), 8082 (`Integration`) y 8083
+  (`Laboratory`), definidos en `scripts/environment-ports.ps1`. Se conserva
+  la regla de un solo ambiente encendido a la vez. `docker-compose.yml`
+  declara los tres servicios con `profiles` y `ci.yml` resuelve ambiente y
+  puerto por rama.
+- `verify-local-deployment.ps1` acepta `-Branch` en lugar de un rango
+  abierto de puertos.
+- Documentación: [32 - Almacenamiento local y puertos por ambiente](./32-storage-and-ports-per-environment.md).
+- Validación: **226 pruebas** Angular (líneas 96.39 %, sentencias
+  95.49 %), **81 pruebas Pester**, lint limpio, build en los tres
+  ambientes y `docker compose config` correcto.
+- Consecuencia: el estado local ficticio actual se verá vacío una vez al
+  aplicar el prefijo; los datos anteriores no se borran.
 ## Actualización 22 de diciembre de 2026 (2) — Cobertura de pruebas al 95 %
 
 - Objetivo: subir la cobertura de líneas de 90.41 % a 95 % (o lo más cercano

@@ -892,6 +892,19 @@ Mapeo de cada ambiente a su proyecto Supabase y cómo se inyecta la
 configuración en el build (Docker/Jenkins y APK/GitHub Actions) a partir de
 `supabase/environments.json`.
 
+### 32 - Almacenamiento local y puertos por ambiente
+
+```text
+
+docs/32-storage-and-ports-per-environment.md
+
+```
+
+Separa SQLite, SecureStorage, localStorage e IndexedDB por ambiente con el
+mismo `OVA_ENVIRONMENT`, y asigna un puerto local a cada contenedor (8080
+`main`, 8082 `Integration`, 8083 `Laboratory`) manteniendo un solo ambiente
+encendido a la vez.
+
 ### Evidencias SonarQube local
 
 ```text

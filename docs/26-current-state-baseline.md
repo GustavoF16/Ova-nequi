@@ -86,9 +86,11 @@ Quedan bloqueadas por peers del ecosistema, sin fecha: ESLint 10
 - Zoneless: `provideZonelessChangeDetection()` en `main.ts`; `zone.js`
   eliminado de `polyfills.ts`, de la configuración de pruebas y de las
   dependencias.
-- Validación local (22 de diciembre): **222 pruebas**, cobertura de líneas
-  **96.36 %** y de sentencias **95.46 %**, lint limpio y build correcto.
-  **Pendiente** la validación manual en web y APK.
+- Validación local (22 de diciembre): **226 pruebas**, cobertura de líneas
+  **96.39 %** y de sentencias **95.49 %**, lint limpio y build correcto. El
+  almacenamiento local y los puertos por ambiente están documentados en
+  [32](./32-storage-and-ports-per-environment.md). **Pendiente** la
+  validación manual en web y APK.
 - Registro paso a paso:
   [30 - Migración a signals + zoneless](./30-signals-zoneless-migration.md).
 

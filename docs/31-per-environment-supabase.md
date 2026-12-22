@@ -98,9 +98,9 @@ Quién define `OVA_ENVIRONMENT`:
   producción ni desarrollo) y la inserción de prueba respondió **HTTP 201**.
 - El generador se probó con `main`, con `Integration` y con sobreescritura por
   variables `SUPABASE_URL`/`SUPABASE_ANON_KEY`.
-- Lint limpio, **222 pruebas** y build en verde (cobertura de líneas
-  96.36 % tras ampliar las pruebas de `logging`, `storage`, `network` y
-  `app.component`).
+- Lint limpio, **226 pruebas** y build en verde (cobertura de líneas
+  96.39 % y sentencias 95.49 % tras ampliar las pruebas de `logging`,
+  `storage`, `network` y `app.component`).
 - Nota de diagnóstico: la raíz `/rest/v1/` responde 401 incluso con claves
   válidas; para validar una clave se usa una tabla inexistente (404 = clave
   válida, 401 = clave inválida).
@@ -111,3 +111,6 @@ Quién define `OVA_ENVIRONMENT`:
   ([29 - Limitación temporal](./29-temporary-shared-supabase-database.md)).
 - 22 de diciembre de 2026: se inicia la separación por ambiente con este
   documento y el mecanismo de inyección descrito arriba.
+- 22 de diciembre de 2026: el almacenamiento local (SQLite, SecureStorage,
+  localStorage e IndexedDB) y los puertos por ambiente se documentan en
+  [32 - Almacenamiento local y puertos por ambiente](./32-storage-and-ports-per-environment.md).

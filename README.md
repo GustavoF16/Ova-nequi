@@ -151,7 +151,7 @@ duplicados por doble clic, reconexiones simultáneas o eventos repetidos de red.
 - Vitest
 - Playwright (Chrome)
 - Angular TestBed
-- 222 pruebas; cobertura de líneas 96.36 % y de sentencias 95.46 %
+- 226 pruebas; cobertura de líneas 96.39 % y de sentencias 95.49 %
 
 ---
 
@@ -414,7 +414,9 @@ docker compose up -d
 Acceso:
 
 ```text
-http://localhost:8080
+http://localhost:8080 (main)
+http://localhost:8082 (Integration)
+http://localhost:8083 (Laboratory)
 ```
 
 ---
@@ -499,7 +501,7 @@ pruebas con generación LCOV, análisis SonarQube (encendido y apagado
 automáticos con bloqueo compartido), build Angular y build Docker. Antes de
 desplegar espera que GitHub Actions (CI y APK) termine exitosamente para el
 mismo commit, actualiza Docker Compose y verifica la aplicación en el puerto
-8080. Solo un ambiente web permanece activo a la vez y la promoción entre
+8080 (main), 8082 (Integration) o 8083 (Laboratory) según el ambiente. Solo un ambiente web permanece activo a la vez y la promoción entre
 ramas es manual por Pull Request. El ciclo se validó de extremo a extremo en
 los tres ambientes. No se publica una imagen en un registry y el Quality Gate
 de SonarQube es informativo.
