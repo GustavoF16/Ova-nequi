@@ -57,9 +57,10 @@ npm run test:e2e
 10. Módulo simulación.
 11. Módulo encuesta.
 12. Progreso local del curso al 100 % en los 5 módulos.
-13. Certificado: `POST /certificates` y descarga del PDF.
-14. Monitoreo de 22 s (un ciclo del sondeo de conectividad).
-15. Logs internos sin entradas de nivel `error`.
+13. Modo sin conexión: la encuesta se encola y se sincroniza al reconectar.
+14. Certificado: `POST /certificates` y descarga del PDF.
+15. Monitoreo de 22 s (un ciclo del sondeo de conectividad).
+16. Logs internos sin entradas de nivel `error`.
 
 ## Logs que muestra
 

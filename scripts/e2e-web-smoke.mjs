@@ -118,6 +118,14 @@ const pickRadio = async (scope, name, value) => {
 
 const readLocal = key => page.evaluate(k => localStorage.getItem(k), key);
 const writeCount = table => apiWrites.filter(item => item.table === table && item.status >= 200 && item.status < 300).length;
+const waitForCondition = async (description, fn, timeout = 30000, interval = 500) => {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    if (await fn()) return;
+    await page.waitForTimeout(interval);
+  }
+  throw new Error(`Timeout esperando: ${description}`);
+};
 
 console.log(`Ambiente en prueba: ${baseUrl}`);
 console.log(`Modo: ${headless ? 'headless' : 'navegador visible'} (slowMo ${slowMo} ms)`);
@@ -290,13 +298,44 @@ await check('Progreso local del curso al 100 % en los 5 módulos', async () => {
   return detail;
 });
 
+await check('Modo sin conexión: guarda en cola y sincroniza al reconectar', async () => {
+  await openPage(`${baseUrl}/encuestas`);
+  const scope = page.locator('app-encuestas');
+  await scope.getByRole('heading', { name: 'Encuesta de uso de Nequi' }).waitFor();
+
+  const postsBefore = apiWrites.filter(item => item.table === 'surveys').length;
+  await context.setOffline(true);
+  try {
+    await scope.getByText('No hay conexión').waitFor();
+    await pickRadio(scope, 'pregunta1', 'no');
+    await pickRadio(scope, 'pregunta2', 'no');
+    await scope.getByRole('button', { name: 'Enviar encuesta' }).click();
+    await scope.getByText('guardada localmente').waitFor();
+
+    const queue = JSON.parse(await readLocal(`${expectedPrefix}pendingSyncQueue`) || '[]');
+    assert(queue.length >= 1, 'la cola de pendientes quedó vacía');
+    assert(apiWrites.filter(item => item.table === 'surveys').length === postsBefore, 'se envió a Supabase estando sin conexión');
+  } finally {
+    await context.setOffline(false);
+  }
+
+  await waitForCondition('sincronización de la cola pendiente', async () => {
+    const queue = JSON.parse(await readLocal(`${expectedPrefix}pendingSyncQueue`) || '[]');
+    return queue.length === 0;
+  });
+  const synced = apiWrites.filter(item => item.table === 'surveys' && item.status >= 200 && item.status < 300).length;
+  assert(synced > postsBefore, 'no se sincronizó la encuesta al reconectar');
+  await page.screenshot({ path: join(evidenceDir, '10-offline-sincronizado.png') });
+  return 'guardada sin conexión y sincronizada al volver la red';
+});
+
 await check('Certificado: escritura en Supabase', async () => {
   await openPage(`${baseUrl}/certificados`, { waitUntil: 'domcontentloaded' });
   const scope = page.locator('app-certificados');
   await scope.getByRole('button', { name: 'Guardar certificado' }).click();
   await scope.getByText('Certificado generado correctamente').waitFor();
   assert(writeCount('certificates') > 0, 'no se observó POST /certificates exitoso');
-  await page.screenshot({ path: join(evidenceDir, '10-certificado-guardado.png') });
+  await page.screenshot({ path: join(evidenceDir, '11-certificado-guardado.png') });
   return apiWrites.filter(item => item.table === 'certificates').map(item => `HTTP ${item.status}`).join(', ');
 });
 
@@ -313,7 +352,7 @@ await check('Certificado: descarga del PDF', async () => {
   const pdfPath = join(evidenceDir, download.suggestedFilename());
   await download.saveAs(pdfPath);
   await scope.getByText('PDF descargado correctamente').waitFor();
-  await page.screenshot({ path: join(evidenceDir, '11-certificado-pdf.png') });
+  await page.screenshot({ path: join(evidenceDir, '12-certificado-pdf.png') });
   return `PDF guardado en ${pdfPath}`;
 });
 
@@ -336,7 +375,7 @@ await check('Logs internos sin errores', async () => {
   return `entradas: ${entries.length} (${Object.entries(byLevel).map(([level, count]) => `${level}=${count}`).join(', ') || 'sin entradas'})`;
 });
 
-await page.screenshot({ path: join(evidenceDir, '12-final.png') });
+await page.screenshot({ path: join(evidenceDir, '13-final.png') });
 await context.close();
 await browser.close();
 
@@ -380,16 +419,21 @@ failedRequests.forEach(entry => console.log(`  fallida: ${entry}`));
 console.log(`Respuestas HTTP >= 400: ${httpErrors.length}`);
 httpErrors.forEach(entry => console.log(`  http: ${entry}`));
 
-const unexpectedHttp = httpErrors.filter(entry => !/^401 .*\/rest\/v1\/\?probe=/.test(entry));
+const expectedHttp = entry => /^\d{3} .*\/rest\/v1\/\?probe=/.test(entry);
+const unexpectedHttp = httpErrors.filter(entry => !expectedHttp(entry));
 const transientNet = /net::ERR_CONNECTION_RESET|net::ERR_CONNECTION_REFUSED|net::ERR_EMPTY_RESPONSE/;
 const environmentNetIssues = failedRequests.filter(entry => transientNet.test(entry));
 const transientConsole = consoleErrors.filter(entry => /Failed to load resource: net::ERR_CONNECTION_RESET/.test(entry));
 const unexpectedFailed = failedRequests.filter(entry => !entry.includes('net::ERR_ABORTED') && !transientNet.test(entry));
+// El sondeo de conectividad usa la raíz de Supabase, que responde 401/504 según el gateway.
+const probeConsole = consoleErrors.filter(entry => /Failed to load resource: the server responded with a status of (401|504)/.test(entry));
 const unexpectedConsole = consoleErrors.filter(entry =>
-  !/Failed to load resource.*401/.test(entry) && !/Failed to load resource: net::ERR_CONNECTION_RESET/.test(entry)
+  !/Failed to load resource: the server responded with a status of (401|504)/.test(entry) &&
+  !/Failed to load resource: net::ERR_CONNECTION_RESET/.test(entry)
 );
 
 console.log(`\nIncidencias de red transitorias (no cuentan como fallo): ${environmentNetIssues.length + transientConsole.length}.`);
+console.log(`Mensajes de consola del sondeo de conectividad (esperados): ${probeConsole.length}.`);
 
 const failures =
   results.filter(result => !result.ok).length +
