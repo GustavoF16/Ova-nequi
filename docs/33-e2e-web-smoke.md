@@ -57,7 +57,7 @@ npm run test:e2e
 10. Módulo simulación.
 11. Módulo encuesta.
 12. Progreso local del curso al 100 % en los 5 módulos.
-13. Modo sin conexión: la encuesta se encola y se sincroniza al reconectar.
+13. Modo sin conexión: encuesta, simulación y certificado se encolan sin salir a Supabase y se sincronizan al reconectar.
 14. Certificado: `POST /certificates` y descarga del PDF.
 15. Monitoreo de 22 s (un ciclo del sondeo de conectividad).
 16. Logs internos sin entradas de nivel `error`.

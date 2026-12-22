@@ -140,11 +140,21 @@ console.log(`Modo: ${headless ? 'headless' : 'navegador visible'} (slowMo ${slow
 console.log(`Usuario de prueba: ${testEmail}`);
 
 await check('Carga inicial y redirección al login', async () => {
+  const waitForLogin = async () => {
+    await page.waitForURL('**/login', { timeout: 20000 });
+    await page.getByRole('heading', { name: 'Bienvenidos' }).waitFor({ timeout: 15000 });
+  };
+
   // La primera carga puede tardar (arranque del navegador o despliegue reciente):
-  // se tolera un timeout de goto y se confirma la URL y la pantalla final.
+  // se tolera un timeout de goto y, si el login no renderiza, se recarga una vez.
   await openPage(baseUrl, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => undefined);
-  await page.waitForURL('**/login', { timeout: 20000 });
-  await page.getByRole('heading', { name: 'Bienvenidos' }).waitFor();
+  try {
+    await waitForLogin();
+  } catch {
+    console.log('  [reintento] el login no renderizó a tiempo; recargando la página');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForLogin();
+  }
   return page.url();
 });
 await page.screenshot({ path: join(evidenceDir, '01-login.png') });
@@ -306,23 +316,51 @@ await check('Progreso local del curso al 100 % en los 5 módulos', async () => {
   return detail;
 });
 
-await check('Modo sin conexión: guarda en cola y sincroniza al reconectar', async () => {
+await check('Modo sin conexión: tres acciones en cola y sincronizadas al reconectar', async () => {
   await openPage(`${baseUrl}/encuestas`);
-  const scope = page.locator('app-encuestas');
-  await scope.getByRole('heading', { name: 'Encuesta de uso de Nequi' }).waitFor();
+  const encuestas = page.locator('app-encuestas');
+  await encuestas.getByRole('heading', { name: 'Encuesta de uso de Nequi' }).waitFor();
 
-  const postsBefore = apiWrites.filter(item => item.table === 'surveys').length;
+  const postsBefore = {
+    surveys: apiWrites.filter(item => item.table === 'surveys').length,
+    simulations: apiWrites.filter(item => item.table === 'simulations').length,
+    certificates: apiWrites.filter(item => item.table === 'certificates').length
+  };
+  const queueBefore = JSON.parse(await readLocal(`${expectedPrefix}pendingSyncQueue`) || '[]');
+  assert(queueBefore.length === 0, `la cola debía estar vacía antes: ${queueBefore.length}`);
+
   await context.setOffline(true);
   try {
-    await scope.getByText('No hay conexión').waitFor();
-    await pickRadio(scope, 'pregunta1', 'no');
-    await pickRadio(scope, 'pregunta2', 'no');
-    await scope.getByRole('button', { name: 'Enviar encuesta' }).click();
-    await scope.getByText('guardada localmente').waitFor();
+    // 1) Encuesta: se guarda localmente y se encola.
+    await encuestas.getByText('No hay conexión').waitFor();
+    await pickRadio(encuestas, 'pregunta1', 'no');
+    await pickRadio(encuestas, 'pregunta2', 'no');
+    await encuestas.getByRole('button', { name: 'Enviar encuesta' }).click();
+    await encuestas.getByText('guardada localmente').waitFor();
+
+    // 2) Simulación: se guarda localmente y se encola.
+    await openPage(`${baseUrl}/simulaciones`);
+    const simulaciones = page.locator('app-simulaciones');
+    await simulaciones.locator('#numero').fill('3001234567');
+    await simulaciones.locator('#monto').fill('25000');
+    await simulaciones.getByRole('button', { name: 'Enviar simulación de dinero' }).click();
+    await simulaciones.getByText('Dinero enviado correctamente').waitFor();
+
+    // 3) Certificado: se guarda localmente y se encola.
+    await openPage(`${baseUrl}/certificados`);
+    const certificados = page.locator('app-certificados');
+    await certificados.getByRole('button', { name: 'Guardar certificado' }).click();
+    await certificados.getByText('Certificado generado correctamente').waitFor();
 
     const queue = JSON.parse(await readLocal(`${expectedPrefix}pendingSyncQueue`) || '[]');
-    assert(queue.length >= 1, 'la cola de pendientes quedó vacía');
-    assert(apiWrites.filter(item => item.table === 'surveys').length === postsBefore, 'se envió a Supabase estando sin conexión');
+    const types = queue.map(item => item.type);
+    assert(queue.length >= 3, `la cola debería tener al menos 3 elementos: ${queue.length}`);
+    for (const type of ['survey', 'simulation', 'certificate']) {
+      assert(types.includes(type), `falta ${type} en la cola (${types.join(', ')})`);
+    }
+    assert(apiWrites.filter(item => item.table === 'surveys').length === postsBefore.surveys, 'se envió la encuesta a Supabase estando sin conexión');
+    assert(apiWrites.filter(item => item.table === 'simulations').length === postsBefore.simulations, 'se envió la simulación a Supabase estando sin conexión');
+    assert(apiWrites.filter(item => item.table === 'certificates').length === postsBefore.certificates, 'se envió el certificado a Supabase estando sin conexión');
   } finally {
     await context.setOffline(false);
   }
@@ -330,11 +368,13 @@ await check('Modo sin conexión: guarda en cola y sincroniza al reconectar', asy
   await waitForCondition('sincronización de la cola pendiente', async () => {
     const queue = JSON.parse(await readLocal(`${expectedPrefix}pendingSyncQueue`) || '[]');
     return queue.length === 0;
-  });
-  const synced = apiWrites.filter(item => item.table === 'surveys' && item.status >= 200 && item.status < 300).length;
-  assert(synced > postsBefore, 'no se sincronizó la encuesta al reconectar');
+  }, 60000);
+  for (const table of ['surveys', 'simulations', 'certificates']) {
+    const synced = apiWrites.filter(item => item.table === table && item.status >= 200 && item.status < 300).length;
+    assert(synced > postsBefore[table], `no se sincronizó ${table} al reconectar`);
+  }
   await page.screenshot({ path: join(evidenceDir, '10-offline-sincronizado.png') });
-  return 'guardada sin conexión y sincronizada al volver la red';
+  return 'encuesta, simulación y certificado guardados sin conexión y sincronizados al reconectar';
 });
 
 await check('Certificado: escritura en Supabase', async () => {
