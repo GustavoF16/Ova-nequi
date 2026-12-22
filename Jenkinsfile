@@ -187,6 +187,10 @@ pipeline {
         stage('Docker Compose Validation') {
             steps {
                 bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker-compose.exe" -p ova-nequi config'
+                // Cada ambiente vive detrás de un profile: se valida el archivo expandido de los tres.
+                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker-compose.exe" -p ova-nequi --profile main config --quiet'
+                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker-compose.exe" -p ova-nequi --profile integration config --quiet'
+                bat '"C:\\Users\\forer\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker-compose.exe" -p ova-nequi --profile laboratory config --quiet'
             }
         }
 

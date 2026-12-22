@@ -4,6 +4,14 @@
 
 \# Historial de Cambios
 
+## Actualización 22 de diciembre de 2026 (4) — Cierre de hallazgos (Sonar y Compose)
+
+- Se añadió una aserción explícita a la prueba de sincronización de
+  `storage.service.spec.ts` (regla Sonar S2699), cerrando la única
+  violación nueva del Quality Gate informativo de Integration.
+- La validación de Compose en Jenkins ejecuta también `config --quiet` con
+  cada profile (`main`, `integration`, `laboratory`) para validar los tres
+  servicios del archivo.
 ## Actualización 22 de diciembre de 2026 (3) — Almacenamiento y puertos por ambiente
 
 - Misma rama `feat/per-environment-supabase`, segundo cambio: además de
