@@ -905,6 +905,18 @@ mismo `OVA_ENVIRONMENT`, y asigna un puerto local a cada contenedor (8080
 `main`, 8082 `Integration`, 8083 `Laboratory`) manteniendo un solo ambiente
 encendido a la vez.
 
+### 33 - Prueba E2E del curso con navegador visible
+
+```text
+
+docs/33-e2e-web-smoke.md
+
+```
+
+Prueba de extremo a extremo contra la aplicación desplegada: recorre el curso
+completo en Chrome visible, valida el almacenamiento local por ambiente,
+muestra los logs de la aplicación y verifica las escrituras en Supabase.
+
 ### Evidencias SonarQube local
 
 ```text
