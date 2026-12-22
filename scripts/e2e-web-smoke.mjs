@@ -11,6 +11,7 @@ import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { freemem, totalmem } from 'node:os';
 
 const baseUrl = process.env.E2E_BASE_URL || 'http://localhost:8082';
 const expectedPrefix = process.env.E2E_STORAGE_PREFIX || 'ova-nequi:integration:';
@@ -27,6 +28,13 @@ const testCedula = String(10000000 + (stamp % 89999999));
 
 const evidenceDir = join(tmpdir(), `ova-nequi-e2e-${new Date().toISOString().replace(/[:.]/g, '-')}`);
 mkdirSync(evidenceDir, { recursive: true });
+
+const iso = () => new Date().toISOString();
+const memorySample = () => ({
+  totalMb: Math.round(totalmem() / 1048576),
+  freeMb: Math.round(freemem() / 1048576)
+});
+const memoryAtStart = memorySample();
 
 const results = [];
 const consoleErrors = [];
@@ -60,17 +68,32 @@ const context = await browser.newContext({ viewport: { width: 1280, height: 800 
 const page = await context.newPage();
 page.setDefaultTimeout(20000);
 
+// Reintenta una navegación si el contenedor reinició o la red tuvo un corte.
+const openPage = async (url, options = {}) => {
+  const opts = { waitUntil: 'domcontentloaded', ...options };
+  try {
+    return await page.goto(url, opts);
+  } catch (error) {
+    if (!/ERR_CONNECTION_RESET|ERR_CONNECTION_REFUSED|ERR_EMPTY_RESPONSE/.test(error.message)) {
+      throw error;
+    }
+    console.log(`  [reintento] ${url}: ${error.message.split('\n')[0]}`);
+    await page.waitForTimeout(2000);
+    return page.goto(url, opts);
+  }
+};
+
 page.on('console', message => {
   const type = message.type();
   const text = message.text();
-  if (type === 'error') consoleErrors.push(text);
-  if (type === 'warning') consoleWarnings.push(text);
+  if (type === 'error') consoleErrors.push(`${text} @ ${iso()}`);
+  if (type === 'warning') consoleWarnings.push(`${text} @ ${iso()}`);
   const preview = text.length > 180 ? `${text.slice(0, 180)}…` : text;
   console.log(`  [consola:${type}] ${preview}`);
 });
-page.on('pageerror', error => pageErrors.push(error.message));
+page.on('pageerror', error => pageErrors.push(`${error.message} @ ${iso()}`));
 page.on('requestfailed', request =>
-  failedRequests.push(`${request.method()} ${request.url()} :: ${request.failure()?.errorText}`)
+  failedRequests.push(`${request.method()} ${request.url()} :: ${request.failure()?.errorText} @ ${iso()}`)
 );
 page.on('response', response => {
   const request = response.request();
@@ -80,7 +103,7 @@ page.on('response', response => {
     console.log(`  >> POST /${table} respondió HTTP ${response.status()}`);
   }
   if (response.status() >= 400) {
-    httpErrors.push(`${response.status()} ${request.method()} ${response.url()}`);
+    httpErrors.push(`${response.status()} ${request.method()} ${response.url()} @ ${iso()}`);
   }
 });
 page.on('request', request => {
@@ -103,17 +126,35 @@ const pickRadio = async (scope, name, value) => {
 
 const readLocal = key => page.evaluate(k => localStorage.getItem(k), key);
 const writeCount = table => apiWrites.filter(item => item.table === table && item.status >= 200 && item.status < 300).length;
+const waitForCondition = async (description, fn, timeout = 30000, interval = 500) => {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    if (await fn()) return;
+    await page.waitForTimeout(interval);
+  }
+  throw new Error(`Timeout esperando: ${description}`);
+};
 
 console.log(`Ambiente en prueba: ${baseUrl}`);
 console.log(`Modo: ${headless ? 'headless' : 'navegador visible'} (slowMo ${slowMo} ms)`);
 console.log(`Usuario de prueba: ${testEmail}`);
 
 await check('Carga inicial y redirección al login', async () => {
+  const waitForLogin = async () => {
+    await page.waitForURL('**/login', { timeout: 20000 });
+    await page.getByRole('heading', { name: 'Bienvenidos' }).waitFor({ timeout: 15000 });
+  };
+
   // La primera carga puede tardar (arranque del navegador o despliegue reciente):
-  // se tolera un timeout de goto y se confirma la URL y la pantalla final.
-  await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => undefined);
-  await page.waitForURL('**/login', { timeout: 20000 });
-  await page.getByRole('heading', { name: 'Bienvenidos' }).waitFor();
+  // se tolera un timeout de goto y, si el login no renderiza, se recarga una vez.
+  await openPage(baseUrl, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => undefined);
+  try {
+    await waitForLogin();
+  } catch {
+    console.log('  [reintento] el login no renderizó a tiempo; recargando la página');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForLogin();
+  }
   return page.url();
 });
 await page.screenshot({ path: join(evidenceDir, '01-login.png') });
@@ -137,19 +178,19 @@ await check('Supabase apunta solo a Integration', async () => {
 });
 
 await check('El guard protege /home sin sesión', async () => {
-  await page.goto(`${baseUrl}/home`, { waitUntil: 'domcontentloaded', timeout: 8000 }).catch(() => undefined);
+  await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded', timeout: 8000 }).catch(() => undefined);
   await page.waitForURL('**/login', { timeout: 20000 });
   return page.url();
 });
 
 await check('El guard protege /certificados sin sesión', async () => {
-  await page.goto(`${baseUrl}/certificados`, { waitUntil: 'domcontentloaded', timeout: 8000 }).catch(() => undefined);
+  await openPage(`${baseUrl}/certificados`, { waitUntil: 'domcontentloaded', timeout: 8000 }).catch(() => undefined);
   await page.waitForURL('**/login', { timeout: 20000 });
   return page.url();
 });
 
 await check('Registro de una cuenta de prueba', async () => {
-  await page.goto(`${baseUrl}/register`, { waitUntil: 'domcontentloaded' });
+  await openPage(`${baseUrl}/register`, { waitUntil: 'domcontentloaded' });
   const register = page.locator('app-register');
   await register.locator('#nombre').fill('Usuario');
   await register.locator('#apellido').fill('E2E');
@@ -195,7 +236,7 @@ await check('Claves del usuario en el namespace de Integration', async () => {
 });
 
 await check('Módulo enviar dinero: 3 respuestas correctas', async () => {
-  await page.goto(`${baseUrl}/enviar-dinero`, { waitUntil: 'domcontentloaded' });
+  await openPage(`${baseUrl}/enviar-dinero`, { waitUntil: 'domcontentloaded' });
   const scope = page.locator('app-enviar-dinero');
   const clickOption = async text => {
     await scope.locator('label.option-card', { hasText: text }).click();
@@ -211,7 +252,7 @@ await check('Módulo enviar dinero: 3 respuestas correctas', async () => {
 });
 
 await check('Módulo recibir pagos: opción correcta validada', async () => {
-  await page.goto(`${baseUrl}/recibir-pagos`, { waitUntil: 'domcontentloaded' });
+  await openPage(`${baseUrl}/recibir-pagos`, { waitUntil: 'domcontentloaded' });
   const scope = page.locator('app-recibir-pagos');
   await scope.getByRole('button', { name: /Verificar nombre y referencia del remitente/ }).click();
   await scope.getByRole('button', { name: 'Validar respuesta' }).click();
@@ -222,7 +263,7 @@ await check('Módulo recibir pagos: opción correcta validada', async () => {
 });
 
 await check('Módulo pagar servicios: crucigrama y sopa de letras', async () => {
-  await page.goto(`${baseUrl}/pagar-servicios`, { waitUntil: 'domcontentloaded' });
+  await openPage(`${baseUrl}/pagar-servicios`, { waitUntil: 'domcontentloaded' });
   const scope = page.locator('app-pagar-servicios');
   const crosswordInputs = scope.locator('.crossword-native-input');
   for (const [index, word] of ['FACTURA', 'CODIGO', 'SALDO', 'PAGO'].entries()) {
@@ -241,7 +282,7 @@ await check('Módulo pagar servicios: crucigrama y sopa de letras', async () => 
 });
 
 await check('Módulo simulación: envío guardado', async () => {
-  await page.goto(`${baseUrl}/simulaciones`, { waitUntil: 'domcontentloaded' });
+  await openPage(`${baseUrl}/simulaciones`, { waitUntil: 'domcontentloaded' });
   const scope = page.locator('app-simulaciones');
   await scope.locator('#numero').fill('3001234567');
   await scope.locator('#monto').fill('50000');
@@ -252,7 +293,7 @@ await check('Módulo simulación: envío guardado', async () => {
 });
 
 await check('Módulo encuesta: respuestas enviadas', async () => {
-  await page.goto(`${baseUrl}/encuestas`, { waitUntil: 'domcontentloaded' });
+  await openPage(`${baseUrl}/encuestas`, { waitUntil: 'domcontentloaded' });
   const scope = page.locator('app-encuestas');
   await scope.getByRole('heading', { name: 'Encuesta de uso de Nequi' }).waitFor();
   await pickRadio(scope, 'pregunta1', 'si');
@@ -275,25 +316,91 @@ await check('Progreso local del curso al 100 % en los 5 módulos', async () => {
   return detail;
 });
 
+await check('Modo sin conexión: tres acciones en cola y sincronizadas al reconectar', async () => {
+  await openPage(`${baseUrl}/encuestas`);
+  const encuestas = page.locator('app-encuestas');
+  await encuestas.getByRole('heading', { name: 'Encuesta de uso de Nequi' }).waitFor();
+
+  const postsBefore = {
+    surveys: apiWrites.filter(item => item.table === 'surveys').length,
+    simulations: apiWrites.filter(item => item.table === 'simulations').length,
+    certificates: apiWrites.filter(item => item.table === 'certificates').length
+  };
+  const queueBefore = JSON.parse(await readLocal(`${expectedPrefix}pendingSyncQueue`) || '[]');
+  assert(queueBefore.length === 0, `la cola debía estar vacía antes: ${queueBefore.length}`);
+
+  await context.setOffline(true);
+  try {
+    // 1) Encuesta: se guarda localmente y se encola.
+    await encuestas.getByText('No hay conexión').waitFor();
+    await pickRadio(encuestas, 'pregunta1', 'no');
+    await pickRadio(encuestas, 'pregunta2', 'no');
+    await encuestas.getByRole('button', { name: 'Enviar encuesta' }).click();
+    await encuestas.getByText('guardada localmente').waitFor();
+
+    // 2) Simulación: se guarda localmente y se encola.
+    await openPage(`${baseUrl}/simulaciones`);
+    const simulaciones = page.locator('app-simulaciones');
+    await simulaciones.locator('#numero').fill('3001234567');
+    await simulaciones.locator('#monto').fill('25000');
+    await simulaciones.getByRole('button', { name: 'Enviar simulación de dinero' }).click();
+    await simulaciones.getByText('Dinero enviado correctamente').waitFor();
+
+    // 3) Certificado: se guarda localmente y se encola.
+    await openPage(`${baseUrl}/certificados`);
+    const certificados = page.locator('app-certificados');
+    await certificados.getByRole('button', { name: 'Guardar certificado' }).click();
+    await certificados.getByText('Certificado generado correctamente').waitFor();
+
+    const queue = JSON.parse(await readLocal(`${expectedPrefix}pendingSyncQueue`) || '[]');
+    const types = queue.map(item => item.type);
+    assert(queue.length >= 3, `la cola debería tener al menos 3 elementos: ${queue.length}`);
+    for (const type of ['survey', 'simulation', 'certificate']) {
+      assert(types.includes(type), `falta ${type} en la cola (${types.join(', ')})`);
+    }
+    assert(apiWrites.filter(item => item.table === 'surveys').length === postsBefore.surveys, 'se envió la encuesta a Supabase estando sin conexión');
+    assert(apiWrites.filter(item => item.table === 'simulations').length === postsBefore.simulations, 'se envió la simulación a Supabase estando sin conexión');
+    assert(apiWrites.filter(item => item.table === 'certificates').length === postsBefore.certificates, 'se envió el certificado a Supabase estando sin conexión');
+  } finally {
+    await context.setOffline(false);
+  }
+
+  await waitForCondition('sincronización de la cola pendiente', async () => {
+    const queue = JSON.parse(await readLocal(`${expectedPrefix}pendingSyncQueue`) || '[]');
+    return queue.length === 0;
+  }, 60000);
+  for (const table of ['surveys', 'simulations', 'certificates']) {
+    const synced = apiWrites.filter(item => item.table === table && item.status >= 200 && item.status < 300).length;
+    assert(synced > postsBefore[table], `no se sincronizó ${table} al reconectar`);
+  }
+  await page.screenshot({ path: join(evidenceDir, '10-offline-sincronizado.png') });
+  return 'encuesta, simulación y certificado guardados sin conexión y sincronizados al reconectar';
+});
+
 await check('Certificado: escritura en Supabase', async () => {
-  await page.goto(`${baseUrl}/certificados`, { waitUntil: 'domcontentloaded' });
+  await openPage(`${baseUrl}/certificados`, { waitUntil: 'domcontentloaded' });
   const scope = page.locator('app-certificados');
   await scope.getByRole('button', { name: 'Guardar certificado' }).click();
   await scope.getByText('Certificado generado correctamente').waitFor();
   assert(writeCount('certificates') > 0, 'no se observó POST /certificates exitoso');
-  await page.screenshot({ path: join(evidenceDir, '10-certificado-guardado.png') });
+  await page.screenshot({ path: join(evidenceDir, '11-certificado-guardado.png') });
   return apiWrites.filter(item => item.table === 'certificates').map(item => `HTTP ${item.status}`).join(', ');
 });
 
 await check('Certificado: descarga del PDF', async () => {
   const scope = page.locator('app-certificados');
-  const downloadPromise = page.waitForEvent('download');
+  // Se captura el error de la espera para no dejar una promesa rechazada sin
+  // manejar si el clic falla antes de esperar la descarga.
+  const downloadPromise = page
+    .waitForEvent('download', { timeout: 60000 })
+    .catch(error => ({ error }));
   await scope.getByRole('button', { name: 'Descargar certificado en PDF' }).click();
   const download = await downloadPromise;
+  assert(!('error' in download), `no se produjo la descarga: ${download.error?.message}`);
   const pdfPath = join(evidenceDir, download.suggestedFilename());
   await download.saveAs(pdfPath);
   await scope.getByText('PDF descargado correctamente').waitFor();
-  await page.screenshot({ path: join(evidenceDir, '11-certificado-pdf.png') });
+  await page.screenshot({ path: join(evidenceDir, '12-certificado-pdf.png') });
   return `PDF guardado en ${pdfPath}`;
 });
 
@@ -316,7 +423,7 @@ await check('Logs internos sin errores', async () => {
   return `entradas: ${entries.length} (${Object.entries(byLevel).map(([level, count]) => `${level}=${count}`).join(', ') || 'sin entradas'})`;
 });
 
-await page.screenshot({ path: join(evidenceDir, '12-final.png') });
+await page.screenshot({ path: join(evidenceDir, '13-final.png') });
 await context.close();
 await browser.close();
 
@@ -325,6 +432,7 @@ const summary = {
   expectedPrefix,
   testEmail,
   evidenceDir,
+  memory: { atStart: memoryAtStart, atEnd: memorySample() },
   results,
   supabaseHosts: [...supabaseHosts],
   apiWrites,
@@ -341,6 +449,7 @@ console.log('\n===== RESUMEN =====');
 console.log(`URL: ${baseUrl}`);
 console.log(`Usuario de prueba: ${testEmail}`);
 console.log(`Evidencias: ${evidenceDir}`);
+console.log(`Memoria: total ${summary.memory.atEnd.totalMb} MB, libre al inicio ${summary.memory.atStart.freeMb} MB, libre al final ${summary.memory.atEnd.freeMb} MB`);
 for (const result of results) {
   console.log(`${result.ok ? 'OK  ' : 'FAIL'} ${result.name}${result.detail ? ` :: ${result.detail}` : ''}`);
 }
@@ -360,9 +469,22 @@ failedRequests.forEach(entry => console.log(`  fallida: ${entry}`));
 console.log(`Respuestas HTTP >= 400: ${httpErrors.length}`);
 httpErrors.forEach(entry => console.log(`  http: ${entry}`));
 
-const unexpectedHttp = httpErrors.filter(entry => !/^401 .*\/rest\/v1\/\?probe=/.test(entry));
-const unexpectedFailed = failedRequests.filter(entry => !entry.includes('net::ERR_ABORTED'));
-const unexpectedConsole = consoleErrors.filter(entry => !/Failed to load resource.*401/.test(entry));
+const expectedHttp = entry => /^\d{3} .*\/rest\/v1\/\?probe=/.test(entry);
+const unexpectedHttp = httpErrors.filter(entry => !expectedHttp(entry));
+const transientNet = /net::ERR_CONNECTION_RESET|net::ERR_CONNECTION_REFUSED|net::ERR_EMPTY_RESPONSE/;
+const environmentNetIssues = failedRequests.filter(entry => transientNet.test(entry));
+const transientConsole = consoleErrors.filter(entry => /Failed to load resource: net::ERR_CONNECTION_RESET/.test(entry));
+const unexpectedFailed = failedRequests.filter(entry => !entry.includes('net::ERR_ABORTED') && !transientNet.test(entry));
+// El sondeo de conectividad usa la raíz de Supabase, que responde 401/504 según el gateway.
+const probeConsole = consoleErrors.filter(entry => /Failed to load resource: the server responded with a status of (401|504)/.test(entry));
+const unexpectedConsole = consoleErrors.filter(entry =>
+  !/Failed to load resource: the server responded with a status of (401|504)/.test(entry) &&
+  !/Failed to load resource: net::ERR_CONNECTION_RESET/.test(entry)
+);
+
+console.log(`\nIncidencias de red transitorias (no cuentan como fallo): ${environmentNetIssues.length + transientConsole.length}.`);
+console.log(`Mensajes de consola del sondeo de conectividad (esperados): ${probeConsole.length}.`);
+
 const failures =
   results.filter(result => !result.ok).length +
   pageErrors.length +

@@ -57,9 +57,10 @@ npm run test:e2e
 10. Módulo simulación.
 11. Módulo encuesta.
 12. Progreso local del curso al 100 % en los 5 módulos.
-13. Certificado: `POST /certificates` y descarga del PDF.
-14. Monitoreo de 22 s (un ciclo del sondeo de conectividad).
-15. Logs internos sin entradas de nivel `error`.
+13. Modo sin conexión: encuesta, simulación y certificado se encolan sin salir a Supabase y se sincronizan al reconectar.
+14. Certificado: `POST /certificates` y descarga del PDF.
+15. Monitoreo de 22 s (un ciclo del sondeo de conectividad).
+16. Logs internos sin entradas de nivel `error`.
 
 ## Logs que muestra
 
@@ -85,6 +86,20 @@ Cada ejecución crea una carpeta en `%TEMP%\ova-nequi-e2e-<fecha>` con:
 - `logs-aplicacion.json` (todos los logs internos);
 - `certificado-nequi.pdf`.
 
+## Diagnóstico de incidencias de red
+
+Cada error de consola, petición fallida y respuesta HTTP `>= 400` se guarda con
+su marca de tiempo ISO, y `resumen.json` incluye la memoria libre al inicio y
+al final de la corrida. Con eso se puede correlacionar una caída con:
+
+- la RAM de la máquina (Chrome + Docker + buildkit corren a la vez);
+- el access log de nginx del contenedor (`docker logs ova-nequi-<ambiente>`);
+- logcat en la APK (`adb logcat`).
+
+Si nginx sirve las peticiones con 200 y el navegador reporta
+`ERR_CONNECTION_RESET`, el corte está en la capa de conexión local (Docker
+Desktop/WSL2 o reutilización de keep-alive), no en la aplicación.
+
 ## Notas
 
 - Cada corrida crea un usuario de prueba local y una fila ficticia en
@@ -92,6 +107,9 @@ Cada ejecución crea una carpeta en `%TEMP%\ova-nequi-e2e-<fecha>` con:
   desde el dashboard.
 - Los `401` del sondeo de conectividad a Supabase y las peticiones
   `ERR_ABORTED` por navegación son esperados y se clasifican aparte.
+- Los cortes de red transitorios (`ERR_CONNECTION_RESET`) se reportan como
+  incidencias de entorno y no como fallo, siempre que ningún paso de la prueba
+  falle: si un módulo no cargara, su paso correspondiente fallaría igualmente.
 - El script está pensado para ejecutarse manualmente o desde Jenkins con
   `E2E_HEADLESS=1`; no se ejecuta en cada build para no escribir filas de
   prueba en cada corrida.
