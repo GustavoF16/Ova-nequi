@@ -4,6 +4,15 @@
 
 \# Historial de Cambios
 
+## Actualización 23 de diciembre de 2026 (7) — URLs por ambiente
+
+- Cada ambiente tiene su URL amigable: `http://main.localhost:8080`,
+  `http://integration.localhost:8082` y `http://laboratory.localhost:8083`
+  (Chrome resuelve `*.localhost` a 127.0.0.1).
+- `scripts/environment-ports.ps1` las centraliza; `verify-local-deployment.ps1`
+  las muestra y el E2E usa `http://integration.localhost:8082` por defecto.
+- PowerShell/.NET en Windows no resuelve `*.localhost`: los scripts comprueban
+  con `127.0.0.1:<puerto>`.
 ## Actualización 23 de diciembre de 2026 (6) — applicationId por ambiente
 
 - Flavors de Android (`production`, `integration`, `laboratory`) con

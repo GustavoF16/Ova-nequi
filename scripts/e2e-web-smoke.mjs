@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { freemem, totalmem } from 'node:os';
 
-const baseUrl = process.env.E2E_BASE_URL || 'http://localhost:8082';
+const baseUrl = process.env.E2E_BASE_URL || 'http://integration.localhost:8082';
 const expectedPrefix = process.env.E2E_STORAGE_PREFIX || 'ova-nequi:integration:';
 const expectedSupabaseHost = process.env.E2E_SUPABASE_HOST || 'veuiarvqulhtufdedbay.supabase.co';
 // El ambiente en prueba se deriva del prefijo del almacenamiento

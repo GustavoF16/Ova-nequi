@@ -26,6 +26,11 @@ Ambos los consume el build mediante `OVA_ENVIRONMENT` (la rama en Jenkins o
 | `Integration` | `ova-nequi-development` | `ova-nequi:integration:` | `ova_nequi_db_integration` | 8082 |
 | `Laboratory` | `OVA-Nequi-Laboratory` | `ova-nequi:laboratory:` | `ova_nequi_db_laboratory` | 8083 |
 
+En el navegador (Chrome) cada ambiente tiene además su URL:
+`http://main.localhost:8080`, `http://integration.localhost:8082` y
+`http://laboratory.localhost:8083` (`*.localhost` resuelve a 127.0.0.1;
+PowerShell/.NET en Windows no lo resuelve).
+
 El helper nginx usa el 8081.
 
 ## Cómo se aplica en el código

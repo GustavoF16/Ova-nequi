@@ -10,7 +10,7 @@ navegador, además de validar que no haya errores en la aplicación web.
 A diferencia de las pruebas unitarias (`npm test`, Vitest), esta prueba:
 
 - se ejecuta contra la aplicación **desplegada** (por defecto
-  `http://localhost:8082`, Integration);
+  `http://integration.localhost:8082`, Integration);
 - abre **Chrome visible** con cámara lenta configurable;
 - escribe datos ficticios reales en Supabase (encuestas, simulaciones y
   certificados), porque completa los módulos.
@@ -31,7 +31,7 @@ que la misma prueba sirva en los tres ambientes sin textos fijos.
 
 | Variable | Default | Para qué |
 | --- | --- | --- |
-| `E2E_BASE_URL` | `http://localhost:8082` | URL del ambiente |
+| `E2E_BASE_URL` | `http://integration.localhost:8082` | URL del ambiente |
 | `E2E_STORAGE_PREFIX` | `ova-nequi:integration:` | Prefijo local esperado |
 | `E2E_SUPABASE_HOST` | `veuiarvqulhtufdedbay.supabase.co` | Host remoto esperado |
 | `E2E_HEADLESS` | `0` | `1` para ejecución sin ventana (CI) |
@@ -41,7 +41,7 @@ que la misma prueba sirva en los tres ambientes sin textos fijos.
 Ejemplo para Laboratory:
 
 ```powershell
-$env:E2E_BASE_URL='http://localhost:8083'
+$env:E2E_BASE_URL='http://laboratory.localhost:8083'
 $env:E2E_STORAGE_PREFIX='ova-nequi:laboratory:'
 $env:E2E_SUPABASE_HOST='vcphtirpfcpsxxrftzbw.supabase.co'
 npm run test:e2e
