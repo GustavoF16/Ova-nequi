@@ -61,12 +61,14 @@ Ejemplo: con `Integration`, la sesión se guarda en
 
 ## Doble aislamiento en web
 
-Cada ambiente escucha en un puerto distinto, así que en el navegador son
-orígenes distintos (`localhost:8080`, `:8082`, `:8083`): localStorage e
-IndexedDB ya están separados físicamente. El prefijo añade una segunda capa
+Cada ambiente tiene su host y puerto (`main.localhost:8080`,
+`integration.localhost:8082`, `laboratory.localhost:8083`), así que en el
+navegador son orígenes distintos: localStorage e IndexedDB ya están separados
+físicamente. El prefijo añade una segunda capa
 (útil si algún día comparten origen) y hace las claves autoexplicativas en el
-diagnóstico. En la APK, donde el `applicationId` y el origen de la WebView son
-comunes, el prefijo y el nombre de la base son la separación efectiva.
+diagnóstico. En la APK, el `applicationId` por ambiente
+([34](./34-android-application-id.md)) ya aísla los datos a nivel de sistema
+operativo; el prefijo y el nombre de la base se mantienen como capa adicional.
 
 ## Puertos y Compose
 
