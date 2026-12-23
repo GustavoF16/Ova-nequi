@@ -424,12 +424,20 @@ http://localhost:8083 (Laboratory)
 
 # Android
 
+Para compilar la APK de un ambiente (cada flavor es una app distinta en el dispositivo):
+
 ```bash
 ng build --configuration production
-npx cap copy android
-npx cap sync
-npx cap open android
+npx cap sync android
+cd android
+./gradlew.bat assembleProductionDebug     # main   -> ova-nequi:...ovanequi
+./gradlew.bat assembleIntegrationDebug    # Integration -> ...ovanequi.integration
+./gradlew.bat assembleLaboratoryDebug     # Laboratory  -> ...ovanequi.laboratory
 ```
+
+La APK queda en `android/app/build/outputs/apk/<flavor>/debug/app-<flavor>-debug.apk`.
+En Windows también se puede abrir el proyecto con `npx cap open android`. Detalle en
+[`docs/34-android-application-id.md`](docs/34-android-application-id.md).
 
 ---
 

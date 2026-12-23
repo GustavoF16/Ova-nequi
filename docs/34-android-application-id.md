@@ -16,6 +16,11 @@ Supabase ([31](./31-per-environment-supabase.md)) y del almacenamiento local
 | `integration` | `Integration` | `io.github.gustavof16.ovanequi.integration` | `1.0-integration` |
 | `laboratory` | `Laboratory` | `io.github.gustavof16.ovanequi.laboratory` | `1.0-laboratory` |
 
+Nombre visible en el dispositivo: `ova-nequi` (producción), **OVA Nequi Dev**
+(Integration) y **OVA Nequi Lab** (Laboratory), definidos en
+`android/app/src/<flavor>/res/values/strings.xml` para distinguir las tres apps
+cuando están instaladas a la vez.
+
 El `applicationId` no tiene costo: es un identificador técnico. La convención es
 el dominio invertido de algo que se controla; `io.github` refleja la cuenta de
 GitHub del autor y no implica pertenencia a ninguna institución.
@@ -80,9 +85,9 @@ cd android
 - `.\gradlew.bat :app:tasks --all`: existen las tres variantes (`BUILD SUCCESSFUL`).
 - Compilación de las tres APK debug: `BUILD SUCCESSFUL in 1m 15s` (261 tareas).
 - `aapt dump badging` de cada APK:
-  - `io.github.gustavof16.ovanequi`
-  - `io.github.gustavof16.ovanequi.integration`
-  - `io.github.gustavof16.ovanequi.laboratory`
+  - `io.github.gustavof16.ovanequi` (label `ova-nequi`)
+  - `io.github.gustavof16.ovanequi.integration` (label `OVA Nequi Dev`)
+  - `io.github.gustavof16.ovanequi.laboratory` (label `OVA Nequi Lab`)
 
 ## Consecuencias
 
