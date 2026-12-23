@@ -917,6 +917,18 @@ Prueba de extremo a extremo contra la aplicación desplegada: recorre el curso
 completo en Chrome visible, valida el almacenamiento local por ambiente,
 muestra los logs de la aplicación y verifica las escrituras en Supabase.
 
+### 34 - applicationId por ambiente (flavors de Android)
+
+```text
+
+docs/34-android-application-id.md
+
+```
+
+Define un applicationId distinto por ambiente para que las APK coexistan en el
+dispositivo con datos aislados, y documenta el flavor que compila el workflow de
+APK según la rama.
+
 ### Evidencias SonarQube local
 
 ```text

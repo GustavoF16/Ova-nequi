@@ -8,14 +8,73 @@
 // Supabase + PDF) y revisión de logs internos. Cada paso se ejecuta lento y se
 // registra; guarda capturas y un resumen JSON en la carpeta de evidencias.
 import { chromium } from 'playwright';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { freemem, totalmem } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
-const baseUrl = process.env.E2E_BASE_URL || 'http://localhost:8082';
-const expectedPrefix = process.env.E2E_STORAGE_PREFIX || 'ova-nequi:integration:';
-const expectedSupabaseHost = process.env.E2E_SUPABASE_HOST || 'veuiarvqulhtufdedbay.supabase.co';
+// Configuración por ambiente desde el repo (fuente única): Supabase en
+// supabase/environments.json y puertos en scripts/environment-ports.ps1.
+const repoRoot = fileURLToPath(new URL('..', import.meta.url));
+const environmentsConfig = JSON.parse(readFileSync(join(repoRoot, 'supabase', 'environments.json'), 'utf8'));
+const portsConfig = {};
+for (const match of readFileSync(join(repoRoot, 'scripts', 'environment-ports.ps1'), 'utf8')
+  .matchAll(/(main|Integration|Laboratory)\s*=\s*(\d+)/g)) {
+  portsConfig[match[1]] = Number(match[2]);
+}
+
+const normalizeEnvironment = value => {
+  const raw = String(value || '').trim().toLowerCase();
+  if (raw === 'integration') return 'Integration';
+  if (raw === 'laboratory') return 'Laboratory';
+  return 'main';
+};
+
+const probeEnvironment = async port => {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1500);
+    const response = await fetch(`http://127.0.0.1:${port}/login`, { signal: controller.signal });
+    clearTimeout(timer);
+    return response.ok;
+  } catch {
+    return false;
+  }
+};
+
+// El ambiente se puede forzar (E2E_ENVIRONMENT), deducir de E2E_BASE_URL o
+// detectar automáticamente: solo hay un ambiente encendido a la vez.
+let environmentKey = process.env.E2E_ENVIRONMENT
+  ? normalizeEnvironment(process.env.E2E_ENVIRONMENT)
+  : undefined;
+if (!environmentKey && process.env.E2E_BASE_URL) {
+  const port = Number(new URL(process.env.E2E_BASE_URL).port || 80);
+  environmentKey = Object.keys(portsConfig).find(name => portsConfig[name] === port);
+}
+if (!environmentKey) {
+  for (const [name, port] of Object.entries(portsConfig)) {
+    if (await probeEnvironment(port)) {
+      environmentKey = name;
+      break;
+    }
+  }
+}
+if (!environmentKey || !environmentsConfig[environmentKey]) {
+  throw new Error('No hay ningún ambiente respondiendo en 8080/8082/8083. Enciende uno o define E2E_ENVIRONMENT/E2E_BASE_URL.');
+}
+
+const environmentEntry = environmentsConfig[environmentKey];
+const baseUrl = process.env.E2E_BASE_URL || `http://${environmentKey.toLowerCase()}.localhost:${portsConfig[environmentKey]}`;
+const expectedPrefix = process.env.E2E_STORAGE_PREFIX || `ova-nequi:${environmentEntry.namespace}:`;
+const expectedSupabaseHost = process.env.E2E_SUPABASE_HOST || new URL(environmentEntry.url).hostname;
+// El nombre que se muestra en los títulos es el namespace (integration, laboratory, main).
+const environmentName = expectedPrefix.split(':')[1] || environmentEntry.namespace;
+
+if (process.env.E2E_RESOLVE_ONLY === '1') {
+  console.log(JSON.stringify({ environment: environmentKey, baseUrl, expectedPrefix, expectedSupabaseHost }, null, 2));
+  process.exit(0);
+}
 const headless = process.env.E2E_HEADLESS === '1';
 const slowMo = Number(process.env.E2E_SLOWMO ?? (headless ? 0 : 350));
 // Cuántas entradas finales del log de la app se imprimen; 0 = todas.
@@ -135,7 +194,7 @@ const waitForCondition = async (description, fn, timeout = 30000, interval = 500
   throw new Error(`Timeout esperando: ${description}`);
 };
 
-console.log(`Ambiente en prueba: ${baseUrl}`);
+console.log(`Ambiente en prueba: ${environmentName} (${baseUrl})`);
 console.log(`Modo: ${headless ? 'headless' : 'navegador visible'} (slowMo ${slowMo} ms)`);
 console.log(`Usuario de prueba: ${testEmail}`);
 
@@ -159,7 +218,7 @@ await check('Carga inicial y redirección al login', async () => {
 });
 await page.screenshot({ path: join(evidenceDir, '01-login.png') });
 
-await check('Claves locales con el namespace de Integration', async () => {
+await check(`Claves locales con el namespace de ${environmentName}`, async () => {
   const keys = await page.evaluate(() => Object.keys(localStorage));
   const appKeys = keys.filter(key => key.startsWith('ova-nequi'));
   assert(appKeys.length > 0, 'no hay claves ova-nequi en localStorage');
@@ -168,7 +227,7 @@ await check('Claves locales con el namespace de Integration', async () => {
   return appKeys.join(', ');
 });
 
-await check('Supabase apunta solo a Integration', async () => {
+await check(`Supabase apunta solo a ${environmentName}`, async () => {
   await page.waitForTimeout(1500);
   const hosts = [...supabaseHosts];
   assert(hosts.includes(expectedSupabaseHost), `no se observó ${expectedSupabaseHost}; hosts: ${hosts.join(', ') || 'ninguno'}`);
@@ -223,7 +282,7 @@ await check('Inicio de sesión con la cuenta creada', async () => {
   return page.url();
 }, 1500);
 
-await check('Claves del usuario en el namespace de Integration', async () => {
+await check(`Claves del usuario en el namespace de ${environmentName}`, async () => {
   const keys = await page.evaluate(() => Object.keys(localStorage));
   const appKeys = keys.filter(key => key.startsWith('ova-nequi'));
   const wrong = appKeys.filter(key => !key.startsWith(expectedPrefix));

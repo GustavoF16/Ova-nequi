@@ -272,4 +272,13 @@ Describe 'Environment port map' {
             ([regex]::Matches($compose, [regex]::Escape("`"$port`:80`""))).Count | Should Be 1
         }
     }
+
+    It 'keeps one friendly URL per environment matching its port' {
+        foreach ($branch in $EnvironmentPorts.Keys) {
+            $url = [uri]$EnvironmentUrls[$branch]
+
+            $url.Port | Should Be $EnvironmentPorts[$branch]
+            $url.Host | Should Be "$($branch.ToLowerInvariant()).localhost"
+        }
+    }
 }
