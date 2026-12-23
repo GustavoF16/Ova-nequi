@@ -103,5 +103,6 @@ proyecto está en desarrollo y los datos son ficticios.
 ## Pendiente / futuras fases
 
 - `applicationId` por ambiente (flavors de Android) para que las APK coexistan
-  sin desinstalar: rama posterior.
+  sin desinstalar: implementado en
+  [34 - applicationId por ambiente](./34-android-application-id.md).
 - Validación manual en web y APK antes de promover.

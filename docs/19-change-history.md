@@ -4,6 +4,16 @@
 
 \# Historial de Cambios
 
+## Actualización 23 de diciembre de 2026 (6) — applicationId por ambiente
+
+- Flavors de Android (`production`, `integration`, `laboratory`) con
+  `applicationId` propio (`io.github.gustavof16.ovanequi[.integration|.laboratory]`)
+  para que las tres APK coexistan en el dispositivo con datos aislados.
+- El workflow de APK elige el flavor según la rama y sube el artefacto con su
+  nombre.
+- Documentación: [34 - applicationId por ambiente](./34-android-application-id.md).
+- Validado: las tres APK debug compiladas y `aapt` confirma el applicationId de
+  cada una.
 ## Actualización 22 de diciembre de 2026 (5) — Prueba E2E del curso
 
 - Nueva prueba E2E con navegador visible (`scripts/e2e-web-smoke.mjs`,
