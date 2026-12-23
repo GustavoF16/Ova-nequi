@@ -394,9 +394,9 @@ docker compose up -d
 
 ```text
 
-http://localhost:8080 (main)
-http://localhost:8082 (Integration)
-http://localhost:8083 (Laboratory)
+http://main.localhost:8080 (main)
+http://integration.localhost:8082 (Integration)
+http://laboratory.localhost:8083 (Laboratory)
 
 ```
 

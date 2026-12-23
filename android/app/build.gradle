@@ -15,7 +15,9 @@ android {
 
   defaultConfig {
 
-    applicationId "io.ionic.starter"
+    // Identidad de la app en el dispositivo/tienda. El namespace del código
+    // sigue siendo io.ionic.starter: no es lo mismo que el applicationId.
+    applicationId "io.github.gustavof16.ovanequi"
 
     minSdkVersion rootProject.ext.minSdkVersion
 
@@ -24,6 +26,41 @@ android {
     versionName "1.0"
 
     testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+
+  }
+
+  // Un applicationId por ambiente: cada APK es una app distinta en el
+  // dispositivo, con sus propios datos (SQLite, almacenamiento seguro,
+  // localStorage) y sin compartir instalación con las otras.
+  flavorDimensions += "environment"
+
+  productFlavors {
+
+    production {
+
+      dimension = "environment"
+
+    }
+
+    integration {
+
+      dimension = "environment"
+
+      applicationIdSuffix ".integration"
+
+      versionNameSuffix "-integration"
+
+    }
+
+    laboratory {
+
+      dimension = "environment"
+
+      applicationIdSuffix ".laboratory"
+
+      versionNameSuffix "-laboratory"
+
+    }
 
   }
 

@@ -14,6 +14,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'environment-ports.ps1')
 
 $port = $EnvironmentPorts[$Branch]
+$friendlyUrl = $EnvironmentUrls[$Branch]
 $uri = "http://127.0.0.1:$port/login"
 $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
 $lastError = 'The application has not responded yet.'
@@ -23,7 +24,7 @@ do {
         $response = Invoke-WebRequest -Uri $uri -UseBasicParsing -TimeoutSec 5
 
         if ($response.StatusCode -ge 200 -and $response.StatusCode -lt 300) {
-            Write-Host "Deployment smoke test passed: $Branch ($uri) returned HTTP $($response.StatusCode)."
+            Write-Host "Deployment smoke test passed: $Branch ($friendlyUrl) returned HTTP $($response.StatusCode)."
             exit 0
         }
 
@@ -41,5 +42,5 @@ do {
     Start-Sleep -Seconds $PollSeconds
 } while ((Get-Date) -lt $deadline)
 
-Write-Error "Deployment smoke test failed for $Branch (${uri}): $lastError"
+Write-Error "Deployment smoke test failed for $Branch (${friendlyUrl}, comprobado en ${uri}): $lastError"
 exit 1

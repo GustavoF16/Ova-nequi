@@ -26,6 +26,11 @@ Ambos los consume el build mediante `OVA_ENVIRONMENT` (la rama en Jenkins o
 | `Integration` | `ova-nequi-development` | `ova-nequi:integration:` | `ova_nequi_db_integration` | 8082 |
 | `Laboratory` | `OVA-Nequi-Laboratory` | `ova-nequi:laboratory:` | `ova_nequi_db_laboratory` | 8083 |
 
+En el navegador (Chrome) cada ambiente tiene además su URL:
+`http://main.localhost:8080`, `http://integration.localhost:8082` y
+`http://laboratory.localhost:8083` (`*.localhost` resuelve a 127.0.0.1;
+PowerShell/.NET en Windows no lo resuelve).
+
 El helper nginx usa el 8081.
 
 ## Cómo se aplica en el código
@@ -56,12 +61,14 @@ Ejemplo: con `Integration`, la sesión se guarda en
 
 ## Doble aislamiento en web
 
-Cada ambiente escucha en un puerto distinto, así que en el navegador son
-orígenes distintos (`localhost:8080`, `:8082`, `:8083`): localStorage e
-IndexedDB ya están separados físicamente. El prefijo añade una segunda capa
+Cada ambiente tiene su host y puerto (`main.localhost:8080`,
+`integration.localhost:8082`, `laboratory.localhost:8083`), así que en el
+navegador son orígenes distintos: localStorage e IndexedDB ya están separados
+físicamente. El prefijo añade una segunda capa
 (útil si algún día comparten origen) y hace las claves autoexplicativas en el
-diagnóstico. En la APK, donde el `applicationId` y el origen de la WebView son
-comunes, el prefijo y el nombre de la base son la separación efectiva.
+diagnóstico. En la APK, el `applicationId` por ambiente
+([34](./34-android-application-id.md)) ya aísla los datos a nivel de sistema
+operativo; el prefijo y el nombre de la base se mantienen como capa adicional.
 
 ## Puertos y Compose
 
@@ -103,5 +110,6 @@ proyecto está en desarrollo y los datos son ficticios.
 ## Pendiente / futuras fases
 
 - `applicationId` por ambiente (flavors de Android) para que las APK coexistan
-  sin desinstalar: rama posterior.
+  sin desinstalar: implementado en
+  [34 - applicationId por ambiente](./34-android-application-id.md).
 - Validación manual en web y APK antes de promover.
