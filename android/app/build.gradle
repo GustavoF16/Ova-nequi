@@ -7,6 +7,11 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// Versión inyectable por CI (GitHub Actions pasa el número de ejecución).
+// Sin valores se mantiene 1 / "1.0" para builds locales.
+def ovaVersionCode = (System.getenv('OVA_VERSION_CODE') ?: project.findProperty('versionCode') ?: '1').toString().toInteger()
+def ovaVersionName = (System.getenv('OVA_VERSION_NAME') ?: project.findProperty('versionName') ?: '1.0').toString()
+
 android {
 
   namespace = "io.ionic.starter"
@@ -21,9 +26,9 @@ android {
 
     minSdkVersion rootProject.ext.minSdkVersion
 
-    versionCode 1
+    versionCode ovaVersionCode
 
-    versionName "1.0"
+    versionName ovaVersionName
 
     testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 

@@ -89,6 +89,18 @@ cd android
   - `io.github.gustavof16.ovanequi.integration` (label `OVA Nequi Dev`)
   - `io.github.gustavof16.ovanequi.laboratory` (label `OVA Nequi Lab`)
 
+## Versión de la app
+
+`versionCode` y `versionName` son inyectables: por las variables `OVA_VERSION_CODE`
+y `OVA_VERSION_NAME`, o por `-PversionCode` / `-PversionName`. Sin valores se
+mantiene `1` / `1.0` en los builds locales. El workflow de APK pasa el número de
+ejecución de GitHub Actions (`versionCode=<run>`, `versionName=1.0.<run>`), así
+que cada APK subida tiene una versión creciente; en Integration y Laboratory el
+sufijo del flavor añade `-integration` / `-laboratory` al `versionName`.
+
+Cada `applicationId` tiene su propia secuencia de versiones cuando se publique:
+esto deja el mecanismo listo sin cambiar el comportamiento actual.
+
 ## Consecuencias
 
 - La APK antigua instalada con `io.ionic.starter` es otra app: se puede desinstalar

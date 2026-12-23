@@ -4,6 +4,13 @@
 
 \# Historial de Cambios
 
+## Actualización 23 de diciembre de 2026 (8) — Versión de APK inyectable
+
+- `versionCode`/`versionName` de Android se pueden inyectar por variables
+  (`OVA_VERSION_CODE`/`OVA_VERSION_NAME`) o por `-P`; por defecto quedan `1`/`1.0`.
+- El workflow de APK usa el número de ejecución de GitHub Actions, así que cada
+  APK subida tiene una versión creciente por flavor.
+- Documentación: [34 - applicationId por ambiente](./34-android-application-id.md).
 ## Actualización 23 de diciembre de 2026 (7) — URLs por ambiente
 
 - Cada ambiente tiene su URL amigable: `http://main.localhost:8080`,
