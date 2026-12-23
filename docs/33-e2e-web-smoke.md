@@ -9,8 +9,10 @@ navegador, además de validar que no haya errores en la aplicación web.
 
 A diferencia de las pruebas unitarias (`npm test`, Vitest), esta prueba:
 
-- se ejecuta contra la aplicación **desplegada** (por defecto
-  `http://integration.localhost:8082`, Integration);
+- se ejecuta contra la aplicación **desplegada** y detecta sola el ambiente
+  encendido (solo hay uno a la vez): lee `supabase/environments.json` y
+  `scripts/environment-ports.ps1`, comprueba los puertos 8080/8082/8083 y usa el
+  que responde;
 - abre **Chrome visible** con cámara lenta configurable;
 - escribe datos ficticios reales en Supabase (encuestas, simulaciones y
   certificados), porque completa los módulos.
@@ -25,27 +27,31 @@ node scripts/e2e-web-smoke.mjs
 
 Requisitos: la aplicación del ambiente desplegada y Chrome instalado.
 
-Los títulos de los pasos y el resumen muestran el **ambiente en prueba**, derivado
-de `E2E_STORAGE_PREFIX` (por ejemplo `ova-nequi:laboratory:` → "laboratory"), para
+No hace falta recordar variables al promover: si Integration está desplegado
+prueba Integration, si está Laboratory prueba Laboratory, y si está main prueba
+producción, con su URL (`http://<ambiente>.localhost:<puerto>`), su prefijo local
+(`ova-nequi:<ambiente>:`) y su Supabase. Para saber qué usaría sin ejecutar:
+
+```powershell
+$env:E2E_RESOLVE_ONLY='1'; node scripts/e2e-web-smoke.mjs
+```
+
+Los títulos de los pasos y el resumen muestran el **ambiente en prueba**, para
 que la misma prueba sirva en los tres ambientes sin textos fijos.
 
 | Variable | Default | Para qué |
 | --- | --- | --- |
-| `E2E_BASE_URL` | `http://integration.localhost:8082` | URL del ambiente |
-| `E2E_STORAGE_PREFIX` | `ova-nequi:integration:` | Prefijo local esperado |
-| `E2E_SUPABASE_HOST` | `veuiarvqulhtufdedbay.supabase.co` | Host remoto esperado |
+| `E2E_ENVIRONMENT` | detectado | Fuerza el ambiente (`main`, `Integration` o `Laboratory`) |
+| `E2E_BASE_URL` | `http://<ambiente>.localhost:<puerto>` | URL del ambiente |
+| `E2E_STORAGE_PREFIX` | `ova-nequi:<ambiente>:` | Prefijo local esperado |
+| `E2E_SUPABASE_HOST` | host de `environments.json` | Host remoto esperado |
 | `E2E_HEADLESS` | `0` | `1` para ejecución sin ventana (CI) |
 | `E2E_SLOWMO` | 350 (visible) / 0 (headless) | Pausa entre acciones, en ms |
 | `E2E_LOG_TAIL` | `100` | Entradas finales del log de la app que se imprimen; `0` = todas |
+| `E2E_RESOLVE_ONLY` | `0` | `1` imprime la configuración resuelta y no ejecuta |
 
-Ejemplo para Laboratory:
-
-```powershell
-$env:E2E_BASE_URL='http://laboratory.localhost:8083'
-$env:E2E_STORAGE_PREFIX='ova-nequi:laboratory:'
-$env:E2E_SUPABASE_HOST='vcphtirpfcpsxxrftzbw.supabase.co'
-npm run test:e2e
-```
+Las variables de URL/prefijo/host son opcionales: solo para forzar un valor
+concreto (por ejemplo, probar un puerto distinto).
 
 ## Qué valida
 
