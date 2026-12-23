@@ -1,4 +1,4 @@
-package io.ionic.starter;
+package io.github.gustavof16.ovanequi;
 
 import android.app.Activity;
 import android.content.Intent;

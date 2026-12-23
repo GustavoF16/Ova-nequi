@@ -4,6 +4,15 @@
 
 \# Historial de Cambios
 
+## Actualización 23 de diciembre de 2026 (9) — namespace, appId y deep link alineados
+
+- El `namespace` de Android, el `appId` de Capacitor y el `custom_url_scheme`
+  pasan de `io.ionic.starter` a `io.github.gustavof16.ovanequi`;
+  `MainActivity` y `CertificateDocumentPlugin` se movieron al paquete nuevo.
+- La etiqueta de la APK de producción pasa a "OVA Nequi".
+- Validado: las tres APK compilan y `aapt` confirma el `applicationId` por
+  flavor, las etiquetas y `launchable-activity io.github.gustavof16.ovanequi.MainActivity`.
+- Documentación: [34 - applicationId por ambiente](./34-android-application-id.md).
 ## Actualización 23 de diciembre de 2026 (8) — Versión de APK inyectable
 
 - `versionCode`/`versionName` de Android se pueden inyectar por variables

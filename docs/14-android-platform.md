@@ -176,7 +176,7 @@ capacitor.config.ts
 
 ```typescript
 
-appId: 'io.ionic.starter'
+appId: 'io.github.gustavof16.ovanequi'
 
 appName: 'ova-nequi'
 
@@ -200,7 +200,7 @@ Actualmente el proyecto mantiene:
 
 ```text
 
-io.ionic.starter
+io.github.gustavof16.ovanequi
 
 ```
 
@@ -775,7 +775,7 @@ Actual:
 
 ```text
 
-io.ionic.starter
+io.github.gustavof16.ovanequi
 
 ```
 

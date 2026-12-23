@@ -29,13 +29,15 @@ GitHub del autor y no implica pertenencia a ninguna institución.
 
 | Concepto | Valor actual | Para qué sirve |
 | --- | --- | --- |
-| `namespace` (Gradle) | `io.ionic.starter` | Paquete del código (clase `R`, manifest). No cambia. |
+| `namespace` (Gradle) | `io.github.gustavof16.ovanequi` | Paquete del código (clase `R`, manifest, `MainActivity`). |
 | `applicationId` | `io.github.gustavof16.ovanequi[.ambiente]` | Identidad de la app instalada. |
-| `appId` (Capacitor) | `io.ionic.starter` | Generación/sincronización del proyecto nativo. |
+| `appId` (Capacitor) | `io.github.gustavof16.ovanequi` | Generación/sincronización del proyecto nativo. |
 
-Cambiar el `namespace` obligaría a mover el código de `MainActivity` y sus imports;
-no aporta nada al objetivo y por eso queda igual. El `applicationId` es lo que
-Android usa para distinguir las apps.
+Los tres están alineados en la misma base. El `namespace` es el paquete del
+código (por eso `MainActivity` y `CertificateDocumentPlugin` viven en
+`android/app/src/main/java/io/github/gustavof16/ovanequi/`), mientras que el
+`applicationId` añade el sufijo de cada flavor. El esquema de deep link
+(`custom_url_scheme`) usa la misma base.
 
 ## Implementación
 
@@ -85,9 +87,10 @@ cd android
 - `.\gradlew.bat :app:tasks --all`: existen las tres variantes (`BUILD SUCCESSFUL`).
 - Compilación de las tres APK debug: `BUILD SUCCESSFUL in 1m 15s` (261 tareas).
 - `aapt dump badging` de cada APK:
-  - `io.github.gustavof16.ovanequi` (label `ova-nequi`)
+  - `io.github.gustavof16.ovanequi` (label `OVA Nequi`)
   - `io.github.gustavof16.ovanequi.integration` (label `OVA Nequi Dev`)
   - `io.github.gustavof16.ovanequi.laboratory` (label `OVA Nequi Lab`)
+- `launchable-activity`: `io.github.gustavof16.ovanequi.MainActivity` en los tres flavors.
 
 ## Versión de la app
 

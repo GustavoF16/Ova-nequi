@@ -14,14 +14,14 @@ def ovaVersionName = (System.getenv('OVA_VERSION_NAME') ?: project.findProperty(
 
 android {
 
-  namespace = "io.ionic.starter"
+  namespace = "io.github.gustavof16.ovanequi"
 
   compileSdk = rootProject.ext.compileSdkVersion
 
   defaultConfig {
 
-    // Identidad de la app en el dispositivo/tienda. El namespace del código
-    // sigue siendo io.ionic.starter: no es lo mismo que el applicationId.
+    // Identidad de la app en el dispositivo/tienda. La base es la misma del
+    // namespace del codigo; cada flavor anade su sufijo.
     applicationId "io.github.gustavof16.ovanequi"
 
     minSdkVersion rootProject.ext.minSdkVersion
