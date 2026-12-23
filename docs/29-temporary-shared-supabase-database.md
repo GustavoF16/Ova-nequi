@@ -1,5 +1,10 @@
 # 29 - Limitación temporal: base de datos Supabase compartida
 
+> **Estado: sustituida el 22 de diciembre de 2026.** Los ambientes ya se
+> separan por base de datos; ver
+> [31 - Base de datos Supabase por ambiente](./31-per-environment-supabase.md).
+> Este documento se conserva como registro histórico de la decisión anterior.
+
 ## Decisión vigente — 14 de diciembre de 2026
 
 Durante la etapa académica, los tres ambientes de OVA Nequi utilizan

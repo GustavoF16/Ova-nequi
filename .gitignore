@@ -78,3 +78,5 @@ __screenshots__/
 
 # Informacion de build generada por scripts/generate-build-info.mjs
 src/environments/build-info.ts
+# Configuracion de Supabase generada por scripts/generate-supabase-env.mjs
+src/environments/supabase-env.ts

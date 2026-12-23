@@ -1,5 +1,8 @@
 [CmdletBinding()]
 param(
+    [ValidateSet('Integration', 'Laboratory', 'main')]
+    [string]$Branch = 'main',
+
     [ValidateRange(1, 10)]
     [int]$PollSeconds = 2,
 
@@ -8,7 +11,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$uri = 'http://127.0.0.1:8080/login'
+. (Join-Path $PSScriptRoot 'environment-ports.ps1')
+
+$port = $EnvironmentPorts[$Branch]
+$uri = "http://127.0.0.1:$port/login"
 $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
 $lastError = 'The application has not responded yet.'
 
@@ -17,7 +23,7 @@ do {
         $response = Invoke-WebRequest -Uri $uri -UseBasicParsing -TimeoutSec 5
 
         if ($response.StatusCode -ge 200 -and $response.StatusCode -lt 300) {
-            Write-Host "Deployment smoke test passed: $uri returned HTTP $($response.StatusCode)."
+            Write-Host "Deployment smoke test passed: $Branch ($uri) returned HTTP $($response.StatusCode)."
             exit 0
         }
 
@@ -35,5 +41,5 @@ do {
     Start-Sleep -Seconds $PollSeconds
 } while ((Get-Date) -lt $deadline)
 
-Write-Error "Deployment smoke test failed for ${uri}: $lastError"
+Write-Error "Deployment smoke test failed for $Branch (${uri}): $lastError"
 exit 1

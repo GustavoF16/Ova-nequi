@@ -5,6 +5,7 @@ import {
   SQLiteConnection,
   SQLiteDBConnection
 } from '@capacitor-community/sqlite';
+import { APP_ENV } from '../../environments/supabase-env';
 
 @Injectable({
   providedIn: 'root'
@@ -17,22 +18,25 @@ export class DatabaseService {
 
   private db!: SQLiteDBConnection;
 
+  /** Base propia de cada ambiente: Integration y Laboratory no comparten datos con main. */
+  private readonly databaseName = APP_ENV.databaseName;
+
   constructor() {}
 
   async initDB() {
 
     // Reutilizar la conexión si ya existe: la WebView puede recargarse sin que
     // muera el proceso (por ejemplo al actualizar la APK) y un segundo
-    // createConnection falla con "Connection ova_nequi_db already exists".
+    // createConnection falla con "Connection <base> already exists".
     if (!this.db) {
-      const alreadyExists = (await this.sqlite.isConnection('ova_nequi_db', false)).result;
+      const alreadyExists = (await this.sqlite.isConnection(this.databaseName, false)).result;
 
       if (alreadyExists) {
-        this.db = await this.sqlite.retrieveConnection('ova_nequi_db', false);
+        this.db = await this.sqlite.retrieveConnection(this.databaseName, false);
       } else {
         try {
           this.db = await this.sqlite.createConnection(
-            'ova_nequi_db',
+            this.databaseName,
             false,
             'no-encryption',
             1,
@@ -44,9 +48,9 @@ export class DatabaseService {
           // conexión vive solo en el lado nativo. Se cierra la nativa (el
           // archivo y sus datos se conservan) y se vuelve a crear.
           try {
-            await this.sqlite.closeConnection('ova_nequi_db', false);
+            await this.sqlite.closeConnection(this.databaseName, false);
             this.db = await this.sqlite.createConnection(
-              'ova_nequi_db',
+              this.databaseName,
               false,
               'no-encryption',
               1,

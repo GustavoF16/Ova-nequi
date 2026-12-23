@@ -9,6 +9,43 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+. (Join-Path $PSScriptRoot 'environment-ports.ps1')
+
+# Nombre de contenedor -> rama/ambiente. Incluye los contenedores que crea
+# docker-compose.yml (profiles) para que la regla de un solo ambiente los cuente.
+$containerBranches = [ordered]@{
+    'ova-nequi-app' = 'main'
+    'ova-nequi-integration' = 'Integration'
+    'ova-nequi-laboratory' = 'Laboratory'
+    'ova-nequi-compose-main' = 'main'
+    'ova-nequi-compose-integration' = 'Integration'
+    'ova-nequi-compose-laboratory' = 'Laboratory'
+}
+
+function Get-ContainerPort {
+    param([string]$ContainerName)
+
+    if (-not $containerBranches.Contains($ContainerName)) {
+        throw "Unknown application container: $ContainerName."
+    }
+    return $EnvironmentPorts[$containerBranches[$ContainerName]]
+}
+
+function Assert-PortAvailable {
+    param([int]$Port, [string]$BranchName)
+
+    # Windows puede tardar un momento en liberar el puerto tras parar el
+    # contenedor anterior; se reintenta antes de rendirse.
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        $listeners = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
+        if ($listeners.Count -eq 0) {
+            return
+        }
+        Start-Sleep -Seconds 1
+    }
+    throw "Port $Port for $BranchName is already in use by another process; stop it before deploying."
+}
+
 function Invoke-DockerCommand {
     param([string[]]$Arguments)
 
@@ -22,7 +59,7 @@ function Invoke-DockerCommand {
 function Get-LocalContainers {
     $names = @(Invoke-DockerCommand @('ps', '-a', '--format', '{{.Names}}'))
     $result = @{}
-    foreach ($name in @('ova-nequi-integration', 'ova-nequi-laboratory', 'ova-nequi-app')) {
+    foreach ($name in $containerBranches.Keys) {
         if ($names -ccontains $name) {
             $details = @(Invoke-DockerCommand @('inspect', '--format', '{{.Id}}|{{.Config.Image}}|{{.State.Running}}', $name))
             if ($details.Count -ne 1 -or $details[0] -notmatch '^([0-9a-f]{64})\|(ova-nequi:[^|]+)\|(true|false)$') {
@@ -55,7 +92,10 @@ function Assert-CurrentCommit {
 }
 
 function Wait-LocalApplication {
-    param([string]$ContainerName)
+    param(
+        [string]$ContainerName,
+        [int]$Port
+    )
 
     $deadline = (Get-Date).AddMinutes(1)
     do {
@@ -64,7 +104,7 @@ function Wait-LocalApplication {
             throw "Container $ContainerName is not running."
         }
         try {
-            $response = Invoke-WebRequest -Uri 'http://127.0.0.1:8080/login' -UseBasicParsing -TimeoutSec 5
+            $response = Invoke-WebRequest -Uri "http://127.0.0.1:$Port/login" -UseBasicParsing -TimeoutSec 5
             if ($response.StatusCode -ge 200 -and $response.StatusCode -lt 300) {
                 return
             }
@@ -141,12 +181,14 @@ function Invoke-LocalDeployment {
             $null = Invoke-DockerCommand @('rename', $target, $backup)
             $backupMade = $true
         }
+        $port = $EnvironmentPorts[$BranchName]
+        Assert-PortAvailable -Port $port -BranchName $BranchName
         $null = Invoke-DockerCommand @(
             'run', '--detach', '--name', $target,
-            '--publish', '8080:80', '--restart', 'unless-stopped',
+            '--publish', "$($port):80", '--restart', 'unless-stopped',
             '--label', "ova-nequi.deploy-attempt=$attempt", $image
         )
-        Wait-LocalApplication -ContainerName $target
+        Wait-LocalApplication -ContainerName $target -Port $port
 
         # Verificación explícita posterior al despliegue: fuera de main, producción
         # (ova-nequi-app) debe quedar detenida. Se valida ANTES de eliminar el backup
@@ -218,7 +260,7 @@ function Invoke-LocalDeployment {
                         throw "Container $previous does not match the previously running container."
                     }
                     $null = Invoke-DockerCommand @('start', $previous)
-                    Wait-LocalApplication -ContainerName $previous
+                    Wait-LocalApplication -ContainerName $previous -Port (Get-ContainerPort $previous)
                 }
                 catch { $rollbackErrors += "Restarting $previous`: $($_.Exception.Message)" }
             }
