@@ -16,6 +16,9 @@ import { freemem, totalmem } from 'node:os';
 const baseUrl = process.env.E2E_BASE_URL || 'http://localhost:8082';
 const expectedPrefix = process.env.E2E_STORAGE_PREFIX || 'ova-nequi:integration:';
 const expectedSupabaseHost = process.env.E2E_SUPABASE_HOST || 'veuiarvqulhtufdedbay.supabase.co';
+// El ambiente en prueba se deriva del prefijo del almacenamiento
+// (ova-nequi:<ambiente>:) para que los títulos no queden fijos a Integration.
+const environmentName = expectedPrefix.split(':')[1] || 'main';
 const headless = process.env.E2E_HEADLESS === '1';
 const slowMo = Number(process.env.E2E_SLOWMO ?? (headless ? 0 : 350));
 // Cuántas entradas finales del log de la app se imprimen; 0 = todas.
@@ -135,7 +138,7 @@ const waitForCondition = async (description, fn, timeout = 30000, interval = 500
   throw new Error(`Timeout esperando: ${description}`);
 };
 
-console.log(`Ambiente en prueba: ${baseUrl}`);
+console.log(`Ambiente en prueba: ${environmentName} (${baseUrl})`);
 console.log(`Modo: ${headless ? 'headless' : 'navegador visible'} (slowMo ${slowMo} ms)`);
 console.log(`Usuario de prueba: ${testEmail}`);
 
@@ -159,7 +162,7 @@ await check('Carga inicial y redirección al login', async () => {
 });
 await page.screenshot({ path: join(evidenceDir, '01-login.png') });
 
-await check('Claves locales con el namespace de Integration', async () => {
+await check(`Claves locales con el namespace de ${environmentName}`, async () => {
   const keys = await page.evaluate(() => Object.keys(localStorage));
   const appKeys = keys.filter(key => key.startsWith('ova-nequi'));
   assert(appKeys.length > 0, 'no hay claves ova-nequi en localStorage');
@@ -168,7 +171,7 @@ await check('Claves locales con el namespace de Integration', async () => {
   return appKeys.join(', ');
 });
 
-await check('Supabase apunta solo a Integration', async () => {
+await check(`Supabase apunta solo a ${environmentName}`, async () => {
   await page.waitForTimeout(1500);
   const hosts = [...supabaseHosts];
   assert(hosts.includes(expectedSupabaseHost), `no se observó ${expectedSupabaseHost}; hosts: ${hosts.join(', ') || 'ninguno'}`);
@@ -223,7 +226,7 @@ await check('Inicio de sesión con la cuenta creada', async () => {
   return page.url();
 }, 1500);
 
-await check('Claves del usuario en el namespace de Integration', async () => {
+await check(`Claves del usuario en el namespace de ${environmentName}`, async () => {
   const keys = await page.evaluate(() => Object.keys(localStorage));
   const appKeys = keys.filter(key => key.startsWith('ova-nequi'));
   const wrong = appKeys.filter(key => !key.startsWith(expectedPrefix));

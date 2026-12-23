@@ -25,6 +25,10 @@ node scripts/e2e-web-smoke.mjs
 
 Requisitos: la aplicación del ambiente desplegada y Chrome instalado.
 
+Los títulos de los pasos y el resumen muestran el **ambiente en prueba**, derivado
+de `E2E_STORAGE_PREFIX` (por ejemplo `ova-nequi:laboratory:` → "laboratory"), para
+que la misma prueba sirva en los tres ambientes sin textos fijos.
+
 | Variable | Default | Para qué |
 | --- | --- | --- |
 | `E2E_BASE_URL` | `http://localhost:8082` | URL del ambiente |
