@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">ova-nequi</string>
-    <string name="title_activity_main">ova-nequi</string>
-    <string name="package_name">io.ionic.starter</string>
-    <string name="custom_url_scheme">io.ionic.starter</string>
+    <string name="app_name">OVA Nequi</string>
+    <string name="title_activity_main">OVA Nequi</string>
+    <string name="package_name">io.github.gustavof16.ovanequi</string>
+    <string name="custom_url_scheme">io.github.gustavof16.ovanequi</string>
 </resources>

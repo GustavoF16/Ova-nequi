@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'io.ionic.starter',
-  appName: 'ova-nequi',
+  appId: 'io.github.gustavof16.ovanequi',
+  appName: 'OVA Nequi',
   webDir: 'www'
 };
 

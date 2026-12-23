@@ -1,4 +1,4 @@
-package com.getcapacitor.myapp;
+package io.github.gustavof16.ovanequi;
 
 import static org.junit.Assert.*;
 

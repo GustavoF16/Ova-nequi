@@ -4,6 +4,31 @@
 
 \# Historial de Cambios
 
+## Actualización 23 de diciembre de 2026 (10) — Limpieza de deuda menor
+
+- `capacitor.config.ts`: `appName` pasa a "OVA Nequi".
+- `package.json`: se declara `engines.node >= 24`.
+- `angular.json`: se retira el `polyfills.ts` vacío, con lo que desaparece el
+  aviso del builder de pruebas de Angular.
+- `home.page.scss`: los `box-shadow` multilínea se reformatean para evitar los
+  avisos de resaltado de Sonar.
+- Validado: build sin el WARNING de polyfills y 226/226 pruebas.
+## Actualización 23 de diciembre de 2026 (9) — namespace, appId y deep link alineados
+
+- El `namespace` de Android, el `appId` de Capacitor y el `custom_url_scheme`
+  pasan de `io.ionic.starter` a `io.github.gustavof16.ovanequi`;
+  `MainActivity` y `CertificateDocumentPlugin` se movieron al paquete nuevo.
+- La etiqueta de la APK de producción pasa a "OVA Nequi".
+- Validado: las tres APK compilan y `aapt` confirma el `applicationId` por
+  flavor, las etiquetas y `launchable-activity io.github.gustavof16.ovanequi.MainActivity`.
+- Documentación: [34 - applicationId por ambiente](./34-android-application-id.md).
+## Actualización 23 de diciembre de 2026 (8) — Versión de APK inyectable
+
+- `versionCode`/`versionName` de Android se pueden inyectar por variables
+  (`OVA_VERSION_CODE`/`OVA_VERSION_NAME`) o por `-P`; por defecto quedan `1`/`1.0`.
+- El workflow de APK usa el número de ejecución de GitHub Actions, así que cada
+  APK subida tiene una versión creciente por flavor.
+- Documentación: [34 - applicationId por ambiente](./34-android-application-id.md).
 ## Actualización 23 de diciembre de 2026 (7) — URLs por ambiente
 
 - Cada ambiente tiene su URL amigable: `http://main.localhost:8080`,
