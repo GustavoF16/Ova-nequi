@@ -4,6 +4,15 @@
 
 \# Historial de Cambios
 
+## Actualización 23 de diciembre de 2026 (10) — Limpieza de deuda menor
+
+- `capacitor.config.ts`: `appName` pasa a "OVA Nequi".
+- `package.json`: se declara `engines.node >= 24`.
+- `angular.json`: se retira el `polyfills.ts` vacío, con lo que desaparece el
+  aviso del builder de pruebas de Angular.
+- `home.page.scss`: los `box-shadow` multilínea se reformatean para evitar los
+  avisos de resaltado de Sonar.
+- Validado: build sin el WARNING de polyfills y 226/226 pruebas.
 ## Actualización 23 de diciembre de 2026 (9) — namespace, appId y deep link alineados
 
 - El `namespace` de Android, el `appId` de Capacitor y el `custom_url_scheme`

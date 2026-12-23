@@ -14,8 +14,8 @@
 > PWA completa (04) y firma release. Incidencias abiertas conocidas de
 > este ciclo:
 > - Aviso cosmético del builder de pruebas de Angular 22 sobre
->   `polyfills.ts`/`zone-flags.ts` (el archivo sí entra en el bundle).
-> - WARN de resaltado SCSS de `home.page.scss` en Sonar (no impide el
+>   `polyfills.ts`/`zone-flags.ts` (resuelto el 23/12/2026) (el archivo sí entra en el bundle).
+> - WARN de resaltado SCSS (resuelto el 23/12/2026) de `home.page.scss` en Sonar (no impide el
 >   análisis) y aviso de browserslist fuera del soporte de Angular.
 > - Dependencias bloqueadas por peers del ecosistema: ESLint 10, Vitest 5,
 >   TypeScript 7 y zone.js 0.16; se actualizarán cuando el ecosistema lo
