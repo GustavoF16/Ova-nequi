@@ -6,6 +6,7 @@ import { DatabaseService } from './database.service';
 import { NetworkService } from './network.service';
 import { ApiService } from './api.service';
 import { LoggingService } from './logging.service';
+import { storageKey } from './storage-keys';
 
 /** Cada cuánto se reintenta enviar la cola si sigue habiendo pendientes. */
 const PENDING_SYNC_RETRY_MS = 60_000;
@@ -563,7 +564,7 @@ export class StorageService {
   async logout() {
     await this.init();
     if (this.isNative) {
-      await this.secureRemove('login');
+      await this.secureRemove(storageKey('login'));
       return;
     }
 
@@ -833,49 +834,51 @@ export class StorageService {
 
   private async saveValue(key: string, value: string) {
     await this.init();
+    const namespacedKey = storageKey(key);
     this.loggingService.trace('storage', 'Guardando valor', {
-      clave: key,
+      clave: namespacedKey,
       bytes: value.length,
       destino: this.isNative ? (this.shouldUseSecureStorage(key) ? 'almacenamiento-seguro' : 'sqlite') : 'localStorage'
     });
 
     if (this.isNative) {
       if (this.shouldUseSecureStorage(key)) {
-        await this.secureSet(key, value);
+        await this.secureSet(namespacedKey, value);
         return;
       }
 
-      await this.databaseService.setItem(key, value);
+      await this.databaseService.setItem(namespacedKey, value);
       return;
     }
 
-    this.setWebItem(key, value);
+    this.setWebItem(namespacedKey, value);
   }
 
   private async loadValue(key: string): Promise<string | null> {
     await this.init();
+    const namespacedKey = storageKey(key);
 
     let value: string | null;
     if (this.isNative) {
       if (this.shouldUseSecureStorage(key)) {
-        value = await this.secureGet(key);
+        value = await this.secureGet(namespacedKey);
         if (value === null) {
-          const legacyValue = await this.databaseService.getItem(key);
+          const legacyValue = await this.databaseService.getItem(namespacedKey);
           if (legacyValue !== null) {
-            await this.secureSet(key, legacyValue);
-            await this.databaseService.removeItem(key);
+            await this.secureSet(namespacedKey, legacyValue);
+            await this.databaseService.removeItem(namespacedKey);
             value = legacyValue;
           }
         }
       } else {
-        value = await this.databaseService.getItem(key);
+        value = await this.databaseService.getItem(namespacedKey);
       }
     } else {
-      value = this.getWebItem(key);
+      value = this.getWebItem(namespacedKey);
     }
 
     this.loggingService.trace('storage', 'Leyendo valor', {
-      clave: key,
+      clave: namespacedKey,
       encontrado: value !== null,
       bytes: value ? value.length : 0,
       origen: this.isNative

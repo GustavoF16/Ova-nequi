@@ -478,7 +478,9 @@ Puerto interno:
 Puerto externo:
 
 ```text
-8080
+8080 (main)
+8082 (Integration)
+8083 (Laboratory)
 ```
 
 ---

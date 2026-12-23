@@ -1,8 +1,18 @@
 import { TestBed } from '@angular/core/testing';
+import { Capacitor } from '@capacitor/core';
 import { LoggingService, GlobalErrorHandler } from './logging.service';
+import { DIAGNOSTIC_KEYS } from './storage-keys';
+
+const OriginalWorker = window.Worker;
 
 describe('LoggingService', () => {
   let service: LoggingService;
+
+  afterEach(() => {
+    // hookWorker() reenvuelve window.Worker en cada instancia; sin restaurar,
+    // las pruebas siguientes acumulan decenas de envoltorios.
+    window.Worker = OriginalWorker;
+  });
 
   beforeEach(() => {
     localStorage.clear();
@@ -65,7 +75,7 @@ describe('LoggingService', () => {
   it('guarda el eco activado para la próxima sesión', () => {
     service.setDevEcho(true);
 
-    expect(localStorage.getItem('ova-nequi-dev-echo')).toBe('1');
+    expect(localStorage.getItem(DIAGNOSTIC_KEYS.devEcho)).toBe('1');
     expect(new LoggingService().isDevEchoEnabled()).toBe(true);
     service.setDevEcho(false);
   });
@@ -157,7 +167,7 @@ describe('LoggingService', () => {
   });
 
   it('creates a stable session id backed by a secure source', () => {
-    const stored = localStorage.getItem('ova-nequi-diagnostic-session');
+    const stored = localStorage.getItem(DIAGNOSTIC_KEYS.session);
 
     expect(stored).toBeTruthy();
     expect(stored!.length).toBeGreaterThanOrEqual(16);
@@ -261,7 +271,7 @@ describe('LoggingService', () => {
   });
 
   it('devuelve una lista vacía si el almacenamiento tiene datos corruptos', () => {
-    localStorage.setItem('ova-nequi-diagnostic-logs', 'no-es-json');
+    localStorage.setItem(DIAGNOSTIC_KEYS.logs, 'no-es-json');
 
     expect(service.getEntries()).toEqual([]);
   });
@@ -310,12 +320,12 @@ describe('LoggingService', () => {
   });
 
   it('reutiliza el id de sesión entre instancias', () => {
-    const stored = localStorage.getItem('ova-nequi-diagnostic-session');
+    const stored = localStorage.getItem(DIAGNOSTIC_KEYS.session);
 
     const second = new LoggingService();
 
     expect(second).toBeTruthy();
-    expect(localStorage.getItem('ova-nequi-diagnostic-session')).toBe(stored);
+    expect(localStorage.getItem(DIAGNOSTIC_KEYS.session)).toBe(stored);
   });
 
   it('captura un Error pasado directamente a console', () => {
@@ -430,6 +440,149 @@ describe('LoggingService', () => {
       expect(JSON.parse(exported).metadata.application).toBe('OVA Nequi');
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+
+  it('exporta en nativo usando el sistema de archivos', async () => {
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+
+    const result = await service.export('txt');
+
+    expect(result.fileName.endsWith('.txt')).toBe(true);
+    expect(result.destination).toBeTruthy();
+    expect(result.destination).not.toBe('descarga del navegador');
+  });
+
+  it('usa un contador de respaldo cuando no hay Web Crypto', () => {
+    localStorage.clear();
+    vi.stubGlobal('crypto', undefined);
+
+    try {
+      new LoggingService();
+
+      expect(localStorage.getItem(DIAGNOSTIC_KEYS.session)).toMatch(/^\d+-\d+$/);
+    } finally {
+      vi.unstubAllGlobals();
+      localStorage.clear();
+    }
+  });
+
+  it('genera el id con getRandomValues si randomUUID no existe', () => {
+    localStorage.clear();
+    const original = crypto.getRandomValues.bind(crypto);
+    vi.stubGlobal('crypto', { getRandomValues: (bytes: Uint8Array<ArrayBuffer>) => original(bytes) });
+
+    try {
+      new LoggingService();
+
+      expect(localStorage.getItem(DIAGNOSTIC_KEYS.session)).toMatch(/^[0-9a-f]{32}$/);
+    } finally {
+      vi.unstubAllGlobals();
+      localStorage.clear();
+    }
+  });
+
+  it('devuelve false si localStorage no deja leer el eco de depuración', () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('denegado');
+    });
+
+    const enabled = (service as unknown as { loadDevEcho(): boolean }).loadDevEcho();
+
+    getItem.mockRestore();
+    expect(enabled).toBe(false);
+  });
+
+  it('no archiva una lista vacía y tolera fallos del archivo', async () => {
+    const priv = service as unknown as {
+      archiveEntries(entries: unknown[]): void;
+      archiveQueue: Promise<void>;
+      appendToArchive(entries: unknown[]): Promise<void>;
+    };
+
+    priv.archiveEntries([]);
+    priv.appendToArchive = vi.fn().mockRejectedValue(new Error('fallo'));
+    priv.archiveEntries([{ id: '1' }]);
+    await priv.archiveQueue;
+
+    expect(priv.appendToArchive).toHaveBeenCalled();
+  });
+
+  it('omite el archivo si IndexedDB no está disponible', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+
+    try {
+      await (service as unknown as { appendToArchive(entries: unknown[]): Promise<void> })
+        .appendToArchive([{ id: 'x' }]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('poda el archivo de IndexedDB cuando supera el máximo', async () => {
+    const priv = service as unknown as {
+      maxEntries: number;
+      clearArchive(): Promise<void>;
+      appendToArchive(entries: unknown[]): Promise<void>;
+      loadArchivedEntries(): Promise<unknown[]>;
+    };
+    await priv.clearArchive();
+    priv.maxEntries = 1;
+
+    await priv.appendToArchive([{ message: 'a' }, { message: 'b' }, { message: 'c' }]);
+
+    expect((await priv.loadArchivedEntries()).length).toBeLessThanOrEqual(1);
+  });
+
+  it('devuelve lista vacía si falla la lectura del archivo', async () => {
+    const priv = service as unknown as {
+      openArchive(): Promise<unknown>;
+      loadArchivedEntries(): Promise<unknown[]>;
+    };
+    priv.openArchive = vi.fn().mockResolvedValue({
+      transaction: () => {
+        throw new Error('roto');
+      },
+      close: vi.fn()
+    });
+
+    expect(await priv.loadArchivedEntries()).toEqual([]);
+  });
+
+  it('resuelve null si indexedDB.open lanza una excepción', async () => {
+    vi.stubGlobal('indexedDB', {
+      open: () => {
+        throw new Error('roto');
+      }
+    });
+
+    try {
+      expect(await (service as unknown as { openArchive(): Promise<unknown> }).openArchive()).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('no reengancha los listeners globales dos veces', () => {
+    (service as unknown as { registerGlobalListeners(): void }).registerGlobalListeners();
+
+    expect((service as unknown as { listenersRegistered: boolean }).listenersRegistered).toBe(true);
+  });
+
+  it('registra errores y mensajes inválidos de un Web Worker', () => {
+    const url = URL.createObjectURL(new Blob(['self.onmessage = () => {};'], { type: 'text/javascript' }));
+
+    try {
+      const worker = new Worker(url);
+      worker.dispatchEvent(new ErrorEvent('error', { message: 'boom', filename: 'w.js', lineno: 2 }));
+      worker.dispatchEvent(new Event('messageerror'));
+      worker.terminate();
+
+      const entries = service.getEntries().map(item => item.message);
+      expect(entries).toContain('Error en un Web Worker');
+      expect(entries).toContain('Mensaje inválido de un Web Worker');
+    } finally {
+      URL.revokeObjectURL(url);
     }
   });
 });

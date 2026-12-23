@@ -990,7 +990,7 @@ ng build --configuration production
 
 \- \[ ] Contenedor inicia.
 
-\- \[ ] Puerto 8080 disponible.
+\- \[ ] Puerto del ambiente disponible (8080 main, 8082 Integration, 8083 Laboratory; solo uno en uso a la vez).
 
 
 

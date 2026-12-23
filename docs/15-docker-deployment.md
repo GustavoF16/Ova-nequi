@@ -468,7 +468,9 @@ container\_name:
 
 \*```text
 
-8080 → 80
+8080 → 80 (main)
+8082 → 80 (Integration)
+8083 → 80 (Laboratory)
 
 ```
 
@@ -484,7 +486,9 @@ container\_name:
 
 ```text
 
-http://localhost:8080
+http://localhost:8080 (main)
+http://localhost:8082 (Integration)
+http://localhost:8083 (Laboratory)
 
 \*``
 
@@ -774,7 +778,7 @@ do\*ker build -t ova-nequi .
 
 ```bash
 
-docker\*run -p 8080:80 ova-nequi
+docker\*run -p 8080:80 ova-nequi   # main; 8082:80 Integration y 8083:80 Laboratory
 
 ```
 
@@ -941,7 +945,7 @@ La pipeline ejecuta lint, pruebas, cobertura, análisis SonarQube, build
 Angular y build Docker. Jenkins sondea el repositorio y, para `main`, espera
 el resultado exitoso de GitHub Actions para el mismo commit. El despliegue usa
 el proyecto Compose `ova-nequi` para recrear el contenedor administrado por la
-instancia local y verifica `/login` en el puerto 8080. La recreación corregida
+instancia local y verifica `/login` en el puerto de la rama desplegada (8080 main, 8082 Integration, 8083 Laboratory). La recreación corregida
 debe confirmarse en el agente Jenkins. No se publica la imagen en un registry.
 
 

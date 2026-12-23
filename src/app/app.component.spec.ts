@@ -1,13 +1,17 @@
 import type { Mock, MockedObject } from "vitest";
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { AlertController } from '@ionic/angular';
 import { SwUpdate } from '@angular/service-worker';
-import { Subject, of } from 'rxjs';
+import { BehaviorSubject, Subject, of } from 'rxjs';
 import { AppComponent } from './app.component';
 import { NetworkService } from './services/network.service';
 import { StorageService } from './services/storage.service';
 import { LoggingService } from './services/logging.service';
+
+@Component({ standalone: true, template: '' })
+class DummyPage {}
 
 describe('AppComponent', () => {
     let component: AppComponent;
@@ -21,6 +25,7 @@ describe('AppComponent', () => {
         onDidDismiss: Mock;
     };
     let dismissalRole: string;
+    let onlineSubject: BehaviorSubject<boolean>;
     let swUpdate: {
         versionUpdates: Subject<{ type: string }>;
         unrecoverable: Subject<{ reason: string }>;
@@ -29,6 +34,7 @@ describe('AppComponent', () => {
 
     beforeEach(async () => {
         dismissalRole = 'cancel';
+        onlineSubject = new BehaviorSubject<boolean>(true);
         swUpdate = {
             versionUpdates: new Subject<{ type: string }>(),
             unrecoverable: new Subject<{ reason: string }>(),
@@ -50,9 +56,11 @@ describe('AppComponent', () => {
         await TestBed.configureTestingModule({
             imports: [AppComponent],
             providers: [
-                provideRouter([]),
+                provideRouter([
+                    { path: 'dummy', component: DummyPage }
+                ]),
                 { provide: AlertController, useValue: alertController },
-                { provide: NetworkService, useValue: { online$: of(true), isOnline: true, init: vi.fn() } },
+                { provide: NetworkService, useValue: { online$: onlineSubject.asObservable(), isOnline: true, init: vi.fn() } },
                 { provide: StorageService, useValue: storageService },
                 { provide: SwUpdate, useValue: swUpdate }
             ]
@@ -142,5 +150,45 @@ describe('AppComponent', () => {
         await new Promise(resolve => setTimeout(resolve));
 
         expect(alertController.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('avisa cuando se pierde y cuando se recupera la conexión', () => {
+        onlineSubject.next(false);
+        expect(component.toastMessage()).toBe('No hay conexión. Algunas funciones pueden estar limitadas.');
+        expect(component.showToast()).toBe(true);
+
+        onlineSubject.next(true);
+        expect(component.toastMessage()).toBe('Conexión restaurada');
+        expect(component.showToast()).toBe(true);
+    });
+
+    it('registra cada navegación completada en el trazador', async () => {
+        const logging = TestBed.inject(LoggingService);
+        const trace = vi.spyOn(logging, 'trace').mockImplementation(() => undefined);
+
+        await router.navigateByUrl('/dummy');
+
+        expect(trace).toHaveBeenCalledWith('router', 'Navegación completada', { url: '/dummy' });
+    });
+});
+
+describe('AppComponent sin service worker', () => {
+    beforeEach(async () => {
+        await TestBed.configureTestingModule({
+            imports: [AppComponent],
+            providers: [
+                provideRouter([]),
+                { provide: AlertController, useValue: { create: vi.fn() } },
+                { provide: NetworkService, useValue: { online$: of(true), isOnline: true, init: vi.fn() } },
+                { provide: StorageService, useValue: { logout: vi.fn() } }
+            ]
+        }).compileComponents();
+
+        const fixture = TestBed.createComponent(AppComponent);
+        fixture.detectChanges();
+    });
+
+    it('ignora las actualizaciones cuando la app no tiene service worker', () => {
+        expect(() => TestBed.createComponent(AppComponent)).not.toThrow();
     });
 });
