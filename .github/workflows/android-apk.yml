@@ -80,15 +80,31 @@ jobs:
       - name: Sync web assets into the Android project
         run: npx cap sync android
 
+      - name: Resolve environment flavor
+        id: flavor
+        shell: bash
+        run: |
+          branch="${{ github.head_ref || github.ref_name }}"
+          case "$branch" in
+            Integration) flavor=integration; task=assembleIntegrationDebug ;;
+            Laboratory) flavor=laboratory; task=assembleLaboratoryDebug ;;
+            *) flavor=production; task=assembleProductionDebug ;;
+          esac
+          echo "name=$flavor" >> "$GITHUB_OUTPUT"
+          echo "task=$task" >> "$GITHUB_OUTPUT"
+          echo "Ambiente $branch → flavor $flavor ($task)"
+
       - name: Assemble debug APK
         working-directory: android
         run: |
           export OVA_DEBUG_KEYSTORE="$HOME/.android/debug.keystore"
-          bash ./gradlew assembleDebug --no-daemon
+          bash ./gradlew ${{ steps.flavor.outputs.task }} --no-daemon
 
       - name: Verify APK signing certificate
         run: |
           set -o pipefail
+          apk="${{ steps.flavor.outputs.name }}"
+          apk_path="android/app/build/outputs/apk/$apk/debug/app-$apk-debug.apk"
           apksigner=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
           if [ -z "$apksigner" ]; then
             echo "::error::Android apksigner was not found."
@@ -96,7 +112,7 @@ jobs:
           fi
           expected=$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" \
             -storepass android -alias androiddebugkey | sha256sum | cut -d ' ' -f 1)
-          certificate_report=$("$apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk)
+          certificate_report=$("$apksigner" verify --print-certs "$apk_path")
           actual=$(printf '%s\n' "$certificate_report" | awk '/certificate SHA-256 digest:/ {print $NF; exit}')
           if [ -z "$actual" ] || [ "$actual" != "$expected" ]; then
             echo "Expected certificate SHA-256: $expected"
@@ -109,8 +125,8 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v6
         with:
-          name: ${{ steps.signing.outputs.artifact_prefix }}-${{ github.sha }}
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: ${{ steps.signing.outputs.artifact_prefix }}-${{ steps.flavor.outputs.name }}-${{ github.sha }}
+          path: android/app/build/outputs/apk/${{ steps.flavor.outputs.name }}/debug/app-${{ steps.flavor.outputs.name }}-debug.apk
           if-no-files-found: error
           retention-days: 30
 

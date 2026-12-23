@@ -990,7 +990,7 @@ ng build --configuration production
 
 \- \[ ] Contenedor inicia.
 
-\- \[ ] Puerto del ambiente disponible (8080 main, 8082 Integration, 8083 Laboratory; solo uno en uso a la vez).
+\- \[ ] Puerto del ambiente disponible (8080 main, 8082 Integration, 8083 Laboratory; solo uno en uso a la vez) y su URL responde en Chrome (http://<ambiente>.localhost:<puerto>).
 
 
 

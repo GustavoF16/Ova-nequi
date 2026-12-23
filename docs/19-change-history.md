@@ -4,6 +4,25 @@
 
 \# Historial de Cambios
 
+## Actualización 23 de diciembre de 2026 (7) — URLs por ambiente
+
+- Cada ambiente tiene su URL amigable: `http://main.localhost:8080`,
+  `http://integration.localhost:8082` y `http://laboratory.localhost:8083`
+  (Chrome resuelve `*.localhost` a 127.0.0.1).
+- `scripts/environment-ports.ps1` las centraliza; `verify-local-deployment.ps1`
+  las muestra y el E2E usa `http://integration.localhost:8082` por defecto.
+- PowerShell/.NET en Windows no resuelve `*.localhost`: los scripts comprueban
+  con `127.0.0.1:<puerto>`.
+## Actualización 23 de diciembre de 2026 (6) — applicationId por ambiente
+
+- Flavors de Android (`production`, `integration`, `laboratory`) con
+  `applicationId` propio (`io.github.gustavof16.ovanequi[.integration|.laboratory]`)
+  para que las tres APK coexistan en el dispositivo con datos aislados.
+- El workflow de APK elige el flavor según la rama y sube el artefacto con su
+  nombre.
+- Documentación: [34 - applicationId por ambiente](./34-android-application-id.md).
+- Validado: las tres APK debug compiladas y `aapt` confirma el applicationId de
+  cada una.
 ## Actualización 22 de diciembre de 2026 (5) — Prueba E2E del curso
 
 - Nueva prueba E2E con navegador visible (`scripts/e2e-web-smoke.mjs`,
