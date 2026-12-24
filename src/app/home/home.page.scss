@@ -70,16 +70,12 @@
   color: #111827 !important;
   border: 1px solid #e2e8f0;
   transition: all 0.25s ease;
-  box-shadow:
-    0 4px 12px rgba(0, 0, 0, 0.08),
-    0 2px 4px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08), 0 2px 4px rgba(0, 0, 0, 0.04);
 }
 
 .feature-card:hover {
   transform: translateY(-4px);
-  box-shadow:
-    0 12px 25px rgba(0, 0, 0, 0.12),
-    0 4px 8px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 12px 25px rgba(0, 0, 0, 0.12), 0 4px 8px rgba(0, 0, 0, 0.06);
 }
 
 .feature-card ion-card-content {

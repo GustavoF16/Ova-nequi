@@ -98,7 +98,10 @@ jobs:
         working-directory: android
         run: |
           export OVA_DEBUG_KEYSTORE="$HOME/.android/debug.keystore"
-          bash ./gradlew ${{ steps.flavor.outputs.task }} --no-daemon
+          bash ./gradlew ${{ steps.flavor.outputs.task }} \
+            -PversionCode=${{ github.run_number }} \
+            -PversionName=1.0.${{ github.run_number }} \
+            --no-daemon
 
       - name: Verify APK signing certificate
         run: |
