@@ -352,37 +352,41 @@ await check('Registro: validaciones de campos', async () => {
   await submit();
   const empty = await expectMessage('Ingresa nombre, apellido y cédula');
 
-  // 2) Correo inválido
+  // 2) Solo nombre, apellido y cédula: faltan correo y contraseña
   await register.locator('#nombre').fill('Usuario');
   await register.locator('#apellido').fill('E2E');
   await register.locator('#cedula').fill(testCedula);
+  await submit();
+  const noCredentials = await expectMessage('Ingresa correo y contraseña');
+
+  // 3) Correo inválido
   await register.locator('#email').fill('correo-invalido');
   await register.locator('#password').fill(testPassword);
   await register.locator('#confirmPassword').fill(testPassword);
   await submit();
   const badEmail = await expectMessage('Ingresa un correo electrónico válido');
 
-  // 3) Cédula inválida
+  // 4) Cédula inválida
   await register.locator('#cedula').fill('123');
   await register.locator('#email').fill(`e2e.${stamp}.validaciones@example.com`);
   await submit();
   const badCedula = await expectMessage('La cédula debe tener entre 6 y 10 dígitos');
 
-  // 4) Contraseña débil
+  // 5) Contraseña débil
   await register.locator('#cedula').fill(testCedula);
   await register.locator('#password').fill('abc');
   await register.locator('#confirmPassword').fill('abc');
   await submit();
   const weakPassword = await expectMessage('Usa mínimo 8 caracteres, una mayúscula, una minúscula y un número');
 
-  // 5) Contraseñas distintas
+  // 6) Contraseñas distintas
   await register.locator('#password').fill(testPassword);
   await register.locator('#confirmPassword').fill('OtraClave1234');
   await submit();
   const mismatch = await expectMessage('Las contraseñas no coinciden');
 
   await page.screenshot({ path: join(evidenceDir, '02b-registro-validaciones.png') });
-  return [empty, badEmail, badCedula, weakPassword, mismatch].join(' | ');
+  return [empty, noCredentials, badEmail, badCedula, weakPassword, mismatch].join(' | ');
 });
 
 await check('Registro de una cuenta de prueba', async () => {
@@ -425,24 +429,39 @@ await check('Registro: un correo ya existente no crea otra cuenta', async () => 
   return text;
 });
 
-await check('Inicio de sesión: usuario inexistente y contraseña incorrecta', async () => {
+await check('Inicio de sesión: validaciones, usuario inexistente y contraseña incorrecta', async () => {
   await openPage(`${baseUrl}/login`, { waitUntil: 'domcontentloaded' });
   const login = page.locator('app-login');
   const note = login.locator('.status-note');
+  const submit = () => login.getByRole('button', { name: 'Iniciar sesión' }).click();
 
+  // Campos vacíos
+  await submit();
+  await note.filter({ hasText: 'Ingresa correo y contraseña' }).waitFor();
+  const empty = ((await note.textContent())?.trim() || '').replace('⚠️ ', '');
+
+  // Correo con formato inválido
+  await login.locator('#email').fill('correo-invalido');
+  await login.locator('#password').fill(testPassword);
+  await submit();
+  await note.filter({ hasText: 'Ingresa un correo electrónico válido' }).waitFor();
+  const badEmail = ((await note.textContent())?.trim() || '').replace('⚠️ ', '');
+
+  // Usuario inexistente
   await login.locator('#email').fill(`no-existe.${stamp}@example.com`);
   await login.locator('#password').fill(testPassword);
-  await login.getByRole('button', { name: 'Iniciar sesión' }).click();
+  await submit();
   await note.filter({ hasText: 'Usuario no encontrado' }).waitFor();
   const unknown = ((await note.textContent())?.trim() || '').replace('⚠️ ', '');
 
+  // Contraseña incorrecta
   await login.locator('#email').fill(testEmail);
   await login.locator('#password').fill('Clave9999');
-  await login.getByRole('button', { name: 'Iniciar sesión' }).click();
+  await submit();
   await note.filter({ hasText: 'Contraseña incorrecta' }).waitFor();
   const wrongPassword = ((await note.textContent())?.trim() || '').replace('⚠️ ', '');
   assert(page.url().endsWith('/login'), `no debería haber navegado: ${page.url()}`);
-  return `${unknown} | ${wrongPassword}`;
+  return `${empty} | ${badEmail} | ${unknown} | ${wrongPassword}`;
 });
 
 await check('Inicio de sesión con la cuenta creada', async () => {
@@ -468,18 +487,36 @@ await check(`Claves del usuario en el namespace de ${environmentName}`, async ()
   return appKeys.join(', ');
 });
 
-await check('Menú principal: seis secciones y navegación a Módulos', async () => {
+await check('La sesión persiste tras recargar la página', async () => {
   await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded' });
-  const home = page.locator('app-home');
-  const sections = ['Módulos', 'Simulaciones', 'Encuestas', 'Configuración', 'Progreso', 'Certificados'];
-  for (const section of sections) {
-    await home.locator('ion-card.feature-card h3', { hasText: section }).first().waitFor();
-  }
-  const titles = (await home.locator('ion-card.feature-card h3').allTextContents()).map(text => text.trim());
-  assert(titles.length === sections.length, `se esperaban ${sections.length} tarjetas: ${titles.join(', ')}`);
+  await page.waitForURL('**/home', { timeout: 15000 });
+  await page.locator('app-home').getByRole('heading', { name: 'Plataforma de Aprendizaje Nequi' }).waitFor();
+  const login = await readJsonLocal(`${expectedPrefix}login`);
+  assert(login?.email === testEmail, `la sesión guardada no corresponde: ${JSON.stringify(login)}`);
+  return `recarga en /home con la sesión de ${login.email}`;
+});
 
-  await home.locator('ion-card.feature-card', { hasText: 'Módulos' }).first().click();
-  await page.waitForURL('**/modulos', { timeout: 15000 });
+await check('Menú principal: las seis tarjetas navegan a su sección', async () => {
+  // El orden deja Módulos al final para continuar con su prueba de video/subtítulos.
+  const sections = [
+    { title: 'Simulaciones', path: '/simulaciones' },
+    { title: 'Encuestas', path: '/encuestas' },
+    { title: 'Configuración', path: '/configuracion' },
+    { title: 'Progreso', path: '/progreso' },
+    { title: 'Certificados', path: '/certificados' },
+    { title: 'Módulos', path: '/modulos' }
+  ];
+  let titles = [];
+  for (const section of sections) {
+    await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded' });
+    const home = page.locator('app-home');
+    await home.getByRole('heading', { name: 'Plataforma de Aprendizaje Nequi' }).waitFor();
+    titles = (await home.locator('ion-card.feature-card h3').allTextContents()).map(text => text.trim());
+    assert(titles.length === 6, `se esperaban 6 tarjetas: ${titles.join(', ')}`);
+    await home.locator('ion-card.feature-card', { hasText: section.title }).first().click();
+    await page.waitForURL(`**${section.path}`, { timeout: 15000 });
+  }
+
   const modulos = page.locator('app-modulos');
   await modulos.getByRole('heading', { name: 'Módulos educativos de Nequi' }).waitFor();
   for (const label of [
@@ -490,7 +527,7 @@ await check('Menú principal: seis secciones y navegación a Módulos', async ()
     await modulos.locator(`[aria-label="${label}"]`).waitFor();
   }
   await page.screenshot({ path: join(evidenceDir, '04b-modulos.png') });
-  return `${titles.join(', ')} → ${page.url()}`;
+  return `6 tarjetas (${titles.join(', ')}) navegan a su sección; última: ${page.url()}`;
 });
 
 await check('Módulos educativos: video, subtítulos VTT y rechazo de archivo no VTT', async () => {
@@ -658,6 +695,13 @@ await check('Módulo simulación: validaciones, envío y persistencia', async ()
   await page.waitForTimeout(800);
   assert(postAttempts('simulations') === before.simulations, 'no debería intentar POST con monto 0');
 
+  // Monto negativo: también inválido
+  await scope.locator('#monto').fill('-5');
+  await submit.click();
+  await note.filter({ hasText: 'Complete todos los campos' }).waitFor();
+  await page.waitForTimeout(800);
+  assert(postAttempts('simulations') === before.simulations, 'no debería intentar POST con monto negativo');
+
   // Datos válidos: guarda y sincroniza
   await scope.locator('#monto').fill('50000');
   await submit.click();
@@ -671,7 +715,7 @@ await check('Módulo simulación: validaciones, envío y persistencia', async ()
     (await reloaded.locator('#numero').inputValue()) === '3001234567' &&
     (await reloaded.locator('#monto').inputValue()) === '50000', 15000);
   await page.screenshot({ path: join(evidenceDir, '08-simulacion.png') });
-  return `formulario vacío y monto 0 rechazados; simulations: ${before.simulations} → ${writeCount('simulations')}; datos precargados al volver`;
+  return `formulario vacío, monto 0 y monto negativo rechazados; simulations: ${before.simulations} → ${writeCount('simulations')}; datos precargados al volver`;
 });
 
 await check('Módulo encuesta: validaciones, envío y persistencia', async () => {
@@ -902,9 +946,12 @@ await check('Certificado: descarga del PDF', async () => {
   assert(!('error' in download), `no se produjo la descarga: ${download.error?.message}`);
   const pdfPath = join(evidenceDir, download.suggestedFilename());
   await download.saveAs(pdfPath);
+  const pdfBytes = readFileSync(pdfPath);
+  assert(pdfBytes.length > 1000, `el PDF descargado es demasiado pequeño: ${pdfBytes.length} bytes`);
+  assert(pdfBytes.subarray(0, 5).toString('latin1') === '%PDF-', 'el archivo descargado no es un PDF válido');
   await scope.getByText('PDF descargado correctamente').waitFor();
   await page.screenshot({ path: join(evidenceDir, '12-certificado-pdf.png') });
-  return `PDF guardado en ${pdfPath}`;
+  return `PDF guardado en ${pdfPath} (${pdfBytes.length} bytes, cabecera %PDF-)`;
 });
 
 await check('Progreso del curso: 100 % y los 7 bloques completados', async () => {
@@ -974,21 +1021,44 @@ await check('Configuración: modo oscuro, tamaño de texto y exportación de log
       !classes.includes('dark');
   }, 10000);
 
-  // Exportación de logs en JSON: se descarga un archivo íntegro con entradas.
-  // El nombre accesible del botón es su aria-label; la espera se captura para
-  // no dejar una promesa rechazada sin manejar si el clic falla.
-  const downloadPromise = page.waitForEvent('download', { timeout: 30000 }).catch(error => ({ error }));
-  await scope.getByRole('button', { name: 'Exportar registros de diagnóstico en JSON' }).click();
-  const download = await downloadPromise;
-  assert(!('error' in download), `no se produjo la descarga de logs: ${download.error?.message}`);
-  const exportedPath = join(evidenceDir, download.suggestedFilename());
-  await download.saveAs(exportedPath);
-  const exported = JSON.parse(readFileSync(exportedPath, 'utf8'));
+  // Exportación de logs en JSON, TXT y CSV: cada botón descarga un archivo
+  // íntegro con el formato pedido. El nombre accesible es el aria-label del
+  // botón; la espera se captura para no dejar una promesa rechazada sin manejar
+  // si el clic falla.
+  const exportLogs = async (format, accessibleName, marker) => {
+    const waiting = page.waitForEvent('download', { timeout: 30000 }).catch(error => ({ error }));
+    await scope.getByRole('button', { name: accessibleName }).click();
+    const file = await waiting;
+    assert(!('error' in file), `no se produjo la descarga de logs ${format}: ${file.error?.message}`);
+    const filePath = join(evidenceDir, file.suggestedFilename());
+    await file.saveAs(filePath);
+    const content = readFileSync(filePath, 'utf8');
+    assert(content.includes(marker), `la exportación ${format} no contiene el marcador esperado: ${marker}`);
+    await scope.getByText(`Registros exportados (${format})`).waitFor();
+    return content;
+  };
+
+  const jsonContent = await exportLogs('JSON', 'Exportar registros de diagnóstico en JSON', '"entries"');
+  const exported = JSON.parse(jsonContent);
   assert(Array.isArray(exported.entries) && exported.entries.length > 0, 'la exportación JSON debe incluir entradas');
   assert(exported.metadata?.platform === 'web', `plataforma inesperada en la exportación: ${JSON.stringify(exported.metadata?.platform)}`);
-  await scope.getByText('Registros exportados (JSON)').waitFor();
+  const txtContent = await exportLogs('TXT', 'Exportar registros de diagnóstico en TXT', 'OVA Nequi - registros de diagnostico');
+  const csvContent = await exportLogs('CSV', 'Exportar registros de diagnóstico en CSV', 'timestamp,level,source,route,message,details');
+  const csvRows = csvContent.split('\r\n').filter(Boolean).length;
+  assert(csvRows > 1, `la exportación CSV debería tener filas: ${csvRows}`);
+
+  // Eco de depuración: activar y desactivar (clave local del ambiente)
+  const echoKey = `${expectedPrefix}ova-nequi-dev-echo`;
+  const echoToggle = scope.locator('ion-toggle[aria-label="Activar eco de depuración en consola"]');
+  await echoToggle.click();
+  await scope.getByText('Eco de depuración activado').waitFor();
+  assert(await readLocal(echoKey) === '1', 'el eco de depuración debería quedar en 1');
+  await echoToggle.click();
+  await scope.getByText('Eco de depuración desactivado').waitFor();
+  assert(await readLocal(echoKey) === '0', 'el eco de depuración debería quedar en 0');
+
   await page.screenshot({ path: join(evidenceDir, '12e-configuracion.png') });
-  return `modo oscuro on/off, text-large → text-small → text-medium persistidos y ${exported.entries.length} entradas exportadas`;
+  return `modo oscuro on/off, text-large → text-small → text-medium persistidos; exportados JSON (${exported.entries.length} entradas), TXT (${txtContent.length} caracteres) y CSV (${csvRows} filas); eco de depuración on/off`;
 });
 
 await check('Reintento de un ID ya sincronizado: se omite sin duplicar', async () => {
@@ -1041,6 +1111,16 @@ await check('Usuario nuevo: progreso aislado (0 %) y certificado bloqueado', asy
   const downloadsBefore = downloadsCount;
   await openPage(`${baseUrl}/certificados`, { waitUntil: 'domcontentloaded' });
   const certificados = page.locator('app-certificados');
+
+  // La vista previa refleja lo que se escribe en nombre y fecha
+  await waitForCondition('nombre del perfil cargado en el certificado', async () =>
+    (await certificados.locator('#nombre').inputValue()) === 'Usuario E2E', 10000);
+  await certificados.locator('#nombre').fill('Nombre Editado E2E');
+  await certificados.locator('h3').filter({ hasText: 'Nombre Editado E2E' }).waitFor();
+  await certificados.locator('#fecha').fill('01/01/2027');
+  await certificados.getByText('Emitido el 01/01/2027').waitFor();
+
+  // Certificado bloqueado hasta completar el curso: sin POST y sin descarga
   await certificados.getByRole('button', { name: 'Guardar certificado' }).click();
   await certificados.getByText('Debes completar todos los módulos, la simulación y la encuesta antes de generar el certificado.').waitFor();
   await certificados.getByRole('button', { name: 'Descargar certificado en PDF' }).click();
@@ -1050,7 +1130,7 @@ await check('Usuario nuevo: progreso aislado (0 %) y certificado bloqueado', asy
   assert(postAttempts('certificates') === beforeAttempts.certificates, 'no debería intentar POST de certificado si el curso no está completo');
   assert(downloadsCount === downloadsBefore, 'no debería descargar PDF si el curso no está completo');
   await page.screenshot({ path: join(evidenceDir, '12c-usuario-nuevo-certificado-bloqueado.png') });
-  return `progreso ${percent} y 0 bloques completados; certificado bloqueado (sin POST ni descarga)`;
+  return `progreso ${percent} y 0 bloques completados; vista previa edita nombre/fecha; certificado bloqueado (sin POST ni descarga)`;
 }, 1500);
 
 await check('Otro usuario con el mismo contenido sí se envía (huella por usuario)', async () => {
@@ -1082,6 +1162,53 @@ await check('Monitoreo de 22 s sin errores de página', async () => {
   return 'ciclo del sondeo periódico completado';
 });
 
+await check('Logs internos sin errores', async () => {
+  const raw = await readLocal(`${expectedPrefix}ova-nequi-diagnostic-logs`);
+  const entries = raw ? JSON.parse(raw) : [];
+  appLogEntries = entries;
+  const byLevel = entries.reduce((acc, entry) => {
+    acc[entry.level] = (acc[entry.level] || 0) + 1;
+    return acc;
+  }, {});
+  const errorEntries = entries.filter(entry => entry.level === 'error');
+  assert(errorEntries.length === 0, `errores en el log: ${errorEntries.map(entry => entry.message).join(' | ')}`);
+  return `entradas: ${entries.length} (${Object.entries(byLevel).map(([level, count]) => `${level}=${count}`).join(', ') || 'sin entradas'})`;
+});
+
+// Se congela la evidencia completa antes de probar "Limpiar registros", que
+// vacía los logs del navegador.
+const syncedOpsAtEnd = await readSyncedOps();
+const skippedSyncAtEnd = (await skippedSyncLogs()).map(entry => ({
+  id: entry.details?.id,
+  tipo: entry.details?.tipo,
+  usuario: entry.details?.usuario,
+  timestamp: entry.timestamp
+}));
+
+await check('Configuración: limpiar registros de diagnóstico', async () => {
+  await openPage(`${baseUrl}/configuracion`, { waitUntil: 'domcontentloaded' });
+  const scope = page.locator('app-configuracion');
+  await scope.getByRole('heading', { name: 'Opciones de accesibilidad' }).waitFor();
+  const beforeEntries = await readAppLogs();
+  assert(beforeEntries.length > 0, 'debería haber registros antes de limpiar');
+
+  await scope.getByRole('button', { name: 'Eliminar registros de diagnóstico' }).click();
+  await scope.getByText('Registros de diagnóstico eliminados').waitFor();
+  await page.waitForTimeout(300);
+  const afterEntries = await readAppLogs();
+  const oldIds = new Set(beforeEntries.map(entry => entry.id));
+  assert(afterEntries.every(entry => !oldIds.has(entry.id)), 'los registros anteriores deberían haberse eliminado');
+
+  // La app vuelve a registrar actividad después de limpiar, sin errores
+  await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(500);
+  const fresh = await readAppLogs();
+  assert(fresh.length > 0, 'la app debería volver a registrar actividad tras limpiar');
+  const errors = fresh.filter(entry => entry.level === 'error');
+  assert(errors.length === 0, `errores en los registros nuevos: ${errors.map(entry => entry.message).join(' | ')}`);
+  return `limpiados ${beforeEntries.length} registros; ${fresh.length} nuevos sin errores`;
+});
+
 await check('Cerrar sesión: cancelar mantiene la sesión y confirmar redirige al login', async () => {
   const loginKey = `${expectedPrefix}login`;
 
@@ -1105,31 +1232,25 @@ await check('Cerrar sesión: cancelar mantiene la sesión y confirmar redirige a
   // El guard vuelve a proteger las rutas privadas
   await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded', timeout: 8000 }).catch(() => undefined);
   await page.waitForURL('**/login', { timeout: 15000 });
-  await page.screenshot({ path: join(evidenceDir, '13-final.png') });
   return 'cancelar conservó la sesión; confirmar dejó login vacío, mostró "Sesión cerrada" y redirigió a /login';
 });
 
-await check('Logs internos sin errores', async () => {
-  const raw = await readLocal(`${expectedPrefix}ova-nequi-diagnostic-logs`);
-  const entries = raw ? JSON.parse(raw) : [];
-  appLogEntries = entries;
-  const byLevel = entries.reduce((acc, entry) => {
-    acc[entry.level] = (acc[entry.level] || 0) + 1;
-    return acc;
-  }, {});
-  const errorEntries = entries.filter(entry => entry.level === 'error');
-  assert(errorEntries.length === 0, `errores en el log: ${errorEntries.map(entry => entry.message).join(' | ')}`);
-  return `entradas: ${entries.length} (${Object.entries(byLevel).map(([level, count]) => `${level}=${count}`).join(', ') || 'sin entradas'})`;
+await check('Sesión expirada (24 h): se cierra y se pide login', async () => {
+  await loginFromUi(testEmailB);
+  const loginKey = `${expectedPrefix}login`;
+  await page.evaluate(key => {
+    const data = JSON.parse(localStorage.getItem(key) || '{}');
+    data.expires = Date.now() - 1000;
+    localStorage.setItem(key, JSON.stringify(data));
+  }, loginKey);
+  await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded' });
+  await page.waitForURL('**/login', { timeout: 15000 });
+  const loginAfter = await readLocal(loginKey);
+  assert(!loginAfter || loginAfter === '' || loginAfter === '""', `la clave login debería quedar vacía tras expirar: ${loginAfter}`);
+  return 'sesión con expires vencido → login vacío y redirección a /login';
 });
 
 await page.screenshot({ path: join(evidenceDir, '13-final.png') });
-const syncedOpsAtEnd = await readSyncedOps();
-const skippedSyncAtEnd = (await skippedSyncLogs()).map(entry => ({
-  id: entry.details?.id,
-  tipo: entry.details?.tipo,
-  usuario: entry.details?.usuario,
-  timestamp: entry.timestamp
-}));
 await context.close();
 await browser.close();
 
@@ -1146,6 +1267,7 @@ const summary = {
   apiRequests,
   syncedOps: syncedOpsAtEnd,
   skippedSyncLogs: skippedSyncAtEnd,
+  logsClearedAfterCapture: true,
   consoleErrors,
   consoleWarnings,
   pageErrors,
