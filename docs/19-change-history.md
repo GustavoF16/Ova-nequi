@@ -4,33 +4,74 @@
 
 \# Historial de Cambios
 
-## Actualización 24 de diciembre de 2026 (13) — E2E con escenarios de duplicados para la idempotencia
+## Actualización 24 de diciembre de 2026 (13) — E2E ampliado: duplicados/idempotencia y escenarios funcionales
 
-Rama `test/e2e-idempotency` sobre Integration `bdeba63`:
+Rama `test/e2e-idempotency` sobre Integration `bdeba63` (PR #108):
 
-- `scripts/e2e-web-smoke.mjs` ampliado de 19 a **23 pasos**: además del
-  recorrido con red y sin red, intenta insertar duplicados y verifica la
-  idempotencia de sincronización (`src/app/services/sync-idempotency.ts`):
-  - Encuesta duplicada con red: mismo contenido y nuevo guardado → sin `POST`
-    nuevo (ni intento), log `Envío omitido, ya sincronizado`.
-  - Simulación duplicada con red: mismo contenido → se inserta de nuevo
-    (historial) y no se guarda huella `fp:simulation:`.
-  - Sin conexión: dos encuestas, dos simulaciones y dos certificados quedan
-    encolados (6 elementos con mismo contenido y distinto ID); ningún `POST`
-    sale sin red; al reconectar se insertan 1 encuesta, 2 simulaciones y 1
-    certificado y se omiten 2 duplicados.
-  - Certificado duplicado con red tras recargar la página: sin `POST` nuevo (la
-    huella en `syncedOps` persiste en `localStorage`).
-  - Reintento de un ID ya sincronizado (corte entre el HTTP 201 y el vaciado de
-    la cola): se omite sin duplicar.
-  - Segundo usuario con el mismo contenido: sí se inserta (la huella incluye
-    el correo).
-- Evidencias nuevas en `resumen.json`: `apiRequests` (intentos `POST`),
-  `syncedOps`, `skippedSyncLogs` y `testEmailB`; capturas por escenario.
-- Corrida real en Integration (`http://integration.localhost:8082`, navegador
-  visible): **23/23 pasos OK**, 8 escrituras HTTP 201, 8 intentos `POST` (las
-  5 omisiones no generaron petición), 0 errores de página, 0 peticiones
-  fallidas, `RESULTADO: OK`.
+- `scripts/e2e-web-smoke.mjs` ampliado de 19 a **34 pasos**:
+  - **Idempotencia / duplicados** (con red, sin red y tras recargar):
+    - Encuesta duplicada con red: mismo contenido y nuevo guardado → sin `POST`
+      nuevo (ni intento), log `Envío omitido, ya sincronizado`.
+    - Simulación duplicada con red: mismo contenido → se inserta de nuevo
+      (historial) y no se guarda huella `fp:simulation:`.
+    - Sin conexión: dos encuestas, dos simulaciones y dos certificados quedan
+      encolados (6 elementos con mismo contenido y distinto ID); ningún `POST`
+      sale sin red; al reconectar se insertan 1 encuesta, 2 simulaciones y 1
+      certificado y se omiten 2 duplicados.
+    - Certificado duplicado con red tras recargar la página: sin `POST` nuevo (la
+      huella en `syncedOps` persiste en `localStorage`).
+    - Reintento de un ID ya sincronizado (corte entre el HTTP 201 y el vaciado de
+      la cola): se omite sin duplicar.
+    - Segundo usuario con el mismo contenido: sí se inserta (la huella incluye
+      el correo).
+  - **Funcionalidades nuevas cubiertas**:
+    - Guards de todas las rutas privadas sin sesión (`/home`, `/certificados`,
+      `/modulos`, `/enviar-dinero`, `/recibir-pagos`, `/pagar-servicios`,
+      `/simulaciones`, `/encuestas`, `/configuracion`, `/progreso`).
+    - Validaciones de registro (campos vacíos, correo inválido, cédula inválida,
+      contraseña débil, contraseñas distintas, correo ya existente).
+    - Validaciones de login (usuario inexistente y contraseña incorrecta).
+    - Menú principal con las 6 secciones y navegación a Módulos.
+    - Módulos educativos: video, subtítulos VTT propios y rechazo de archivo no
+      VTT; progreso del bloque `modulos` al 100 %.
+    - Enviar dinero: sin respuestas, intento fallido (0 %) y acierto (100 %).
+    - Recibir pagos: sin selección, opción incorrecta (50 %) y correcta (100 %,
+      historial de 2 intentos).
+    - Pagar servicios: crucigrama 75 % → 100 %, sopa de letras 2/4 → 4/4 e
+      historial de 4 intentos.
+    - Simulación y encuesta: validaciones, envío y precarga tras recargar.
+    - Progreso del curso: 100 % y 7 bloques completados.
+    - Configuración: modo oscuro on/off, tamaño de texto grande/pequeño/medio,
+      persistencia tras recargar y exportación JSON de logs íntegra.
+    - Usuario nuevo: progreso aislado (0 %) y certificado bloqueado (sin `POST`
+      ni descarga).
+    - Cierre de sesión: cancelar mantiene la sesión; confirmar deja `login`
+      vacío, muestra "Sesión cerrada" y redirige a `/login`; el guard vuelve a
+      proteger las rutas privadas.
+    - Banner y chip globales de "Sin conexión" visibles sin red y restaurados al
+      reconectar.
+  - Evidencias nuevas en `resumen.json`: `apiRequests` (intentos `POST`),
+    `syncedOps`, `skippedSyncLogs` y `testEmailB`; capturas por escenario.
+- **Bug encontrado por el E2E y corregido** (`fix(config): aplica las clases CSS reales del tamaño de texto`):
+  - `ConfiguracionPage.aplicarConfiguracion()` agregaba
+    `text-${tamanoTexto}` (`text-pequeno`/`text-medio`/`text-grande`) mientras
+    `global.scss` define `text-small`/`text-medium`/`text-large`, y nunca
+    eliminaba la clase anterior (el `remove` también usaba los nombres en
+    inglés). El tamaño de texto no se aplicaba por CSS y las clases se
+    acumulaban en `body`.
+  - Fix: mapeo explícito `pequeno → text-small`, `medio → text-medium`,
+    `grande → text-large` en `src/app/pages/configuracion/configuracion.page.ts`.
+  - Pruebas: `configuracion.page.spec.ts` actualizado a las clases CSS reales y
+    nueva prueba de reemplazo de clase → **246 pruebas** en total.
+- Validación:
+  - `node --check scripts/e2e-web-smoke.mjs` ✅, `npm run lint` ✅,
+    `npm test` ✅ (246/246, 95.93 % de líneas).
+  - Corrida contra Integration desplegado (`bdeba63`, 8082, navegador visible):
+    33/34 OK; el único fallo fue el bug de clases de Configuración.
+  - Corrida del build local con el fix (compilado con
+    `OVA_ENVIRONMENT=Integration` y servido en `http://127.0.0.1:8090`, mismo
+    Supabase de Integration, navegador visible): **34/34 pasos OK**,
+    `RESULTADO: OK`, 0 errores de página.
 - Documentación actualizada: [33 - Prueba E2E del curso con navegador visible](./33-e2e-web-smoke.md)
   y [17 - Known Issues and Technical Debt](./17-known-issues-and-tech-debt.md).
 

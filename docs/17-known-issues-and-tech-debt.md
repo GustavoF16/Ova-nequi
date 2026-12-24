@@ -5,10 +5,12 @@
 > promovió con PRs manuales (#102, #104, #105) y producción quedó en
 > `5cbc893` (Laboratory `b8565da`; pipelines Laboratory #12 y
 > OVA-Nequi-Pipeline #33 `SUCCESS`; GitHub Actions ci.yml #360 y
-> android-apk.yml #276). **245 pruebas**, cobertura de líneas **95.93 %**
+> android-apk.yml #276). **246 pruebas**, cobertura de líneas **95.93 %**
 > (meta ≥ 95 %), lint limpio, `npm audit` en **0 vulnerabilidades** y
-> 82/82 pruebas Pester. E2E web completo **19/19 pasos** con fase sin red,
-> ejecutado y validado en los tres ambientes (evidencias en producción);
+> 82/82 pruebas Pester. E2E web completo **34/34 pasos** con fase sin red,
+> escenarios de duplicados/idempotencia y validaciones funcionales,
+> ejecutado y validado en los tres ambientes para la versión de 19 pasos
+> (evidencias en producción);
 > pruebas manuales de la APK en TECNO KN8 (Android 16) con y sin conexión:
 > OK, 0 errores funcionales, 0 crashes. Quality Gate informativo y
 > SonarQube apagado al final de cada pipeline.
@@ -840,10 +842,11 @@ Resuelto y verificado por GitHub Actions (CI 48171040965): lint, 30 pruebas,
 build de producción y Docker smoke test pasaron. Se agregaron pruebas de inicio
 de sesión, generación de certificados y acceso SQL; las suites existentes cubren
 registro, redacción de datos sensibles, sesiones y sincronización offline.
-Actualizado el 23/12/2026: la suite tiene **245 pruebas** con **95.93 %** de
+Actualizado el 24/12/2026: la suite tiene **246 pruebas** con **95.93 %** de
 cobertura de líneas (meta ≥ 95 %), lint limpio y `npm audit` en 0; en la rama
 `chore/tech-debt-batch` se sumaron las pruebas de idempotencia de
-sincronización y de cierre de conexiones SQLite.
+sincronización y de cierre de conexiones SQLite, y en `test/e2e-idempotency` se
+añadió la prueba de reemplazo de clase de tamaño de texto en Configuración.
 
 
 
@@ -879,8 +882,9 @@ sincronización y de cierre de conexiones SQLite.
 
 Estas pruebas son unitarias; no sustituyen pruebas end-to-end ni la validación
 del plugin SQLite en un dispositivo Android real. La cobertura end-to-end quedó
-resuelta en la Incidencia 07 (E2E web 19/19 con y sin red); la validación en
-dispositivo real se hizo con pruebas manuales de la APK (23/12/2026).
+resuelta en la Incidencia 07 (E2E web 34/34 con y sin red, duplicados y
+validaciones funcionales); la validación en dispositivo real se hizo con
+pruebas manuales de la APK (23/12/2026).
 
 
 
@@ -922,12 +926,22 @@ evidencias. Se ejecutó en los tres ambientes; en producción cerró **19/19**
 con 0 errores de página y escrituras HTTP 201. Disponible como
 `npm run test:e2e`.
 
-Ampliado (24/12/2026): 23 pasos con escenarios de duplicados para la
+Ampliado (24/12/2026): 34 pasos con escenarios de duplicados para la
 idempotencia de la sincronización (encuesta duplicada con red, simulación
 duplicada como historial, seis elementos con duplicados encolados sin
 conexión y sincronizados al reconectar, certificado duplicado tras recargar,
-reintento de un mismo ID y segundo usuario con el mismo contenido). Corrida
-en Integration (8082, navegador visible): **23/23 OK**, 0 errores de página.
+reintento de un mismo ID y segundo usuario con el mismo contenido) y de
+funcionalidades (guards de todas las rutas privadas, validaciones de registro y
+login, menú principal, video y subtítulos VTT, respuestas parciales e
+incorrectas de los módulos, persistencia de simulación y encuesta, página de
+progreso al 100 %, configuración de accesibilidad y exportación de logs,
+aislamiento de progreso por usuario, certificado bloqueado sin curso completo y
+cierre de sesión). La nueva corrida destapó que `ConfiguracionPage` agregaba
+clases CSS inexistentes (`text-pequeno/medio/grande`) y no reemplazaba la
+anterior; se corrigió en `configuracion.page.ts` para usar
+`text-small/text-medium/text-large` de `global.scss`. Corrida local del build
+con el fix (servido en 8090 contra Supabase de Integration, navegador visible):
+**34/34 OK**, 0 errores de página.
 
 
 

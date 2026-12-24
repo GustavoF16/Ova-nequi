@@ -115,6 +115,8 @@ let appLogEntries = [];
 // Operaciones de la primera encuesta en línea, usadas por los escenarios de duplicados.
 let firstSurveyId = '';
 let firstSurveyFingerprint = '';
+// Descargas iniciadas por la página (PDF del certificado, exportación de logs).
+let downloadsCount = 0;
 
 const assert = (condition, message) => {
   if (!condition) throw new Error(message);
@@ -162,6 +164,9 @@ page.on('console', message => {
   console.log(`  [consola:${type}] ${preview}`);
 });
 page.on('pageerror', error => pageErrors.push(`${error.message} @ ${iso()}`));
+page.on('download', () => {
+  downloadsCount += 1;
+});
 page.on('requestfailed', request =>
   failedRequests.push(`${request.method()} ${request.url()} :: ${request.failure()?.errorText} @ ${iso()}`)
 );
@@ -210,8 +215,13 @@ const snapshotAttempts = () => ({
   simulations: postAttempts('simulations'),
   certificates: postAttempts('certificates')
 });
+const readJsonLocal = async key => {
+  const raw = await readLocal(key);
+  return raw ? JSON.parse(raw) : null;
+};
 const readQueue = async () => JSON.parse(await readLocal(`${expectedPrefix}pendingSyncQueue`) || '[]');
 const readSyncedOps = async () => JSON.parse(await readLocal(`${expectedPrefix}syncedOps`) || '[]');
+const readProgress = async email => JSON.parse(await readLocal(`${expectedPrefix}progress:${email}`) || '{}');
 const readAppLogs = async () => {
   const raw = await readLocal(`${expectedPrefix}ova-nequi-diagnostic-logs`);
   return raw ? JSON.parse(raw) : [];
@@ -225,6 +235,35 @@ const waitForCondition = async (description, fn, timeout = 30000, interval = 500
     await page.waitForTimeout(interval);
   }
   throw new Error(`Timeout esperando: ${description}`);
+};
+
+// Registro por la UI reutilizable (cuenta principal y segundo usuario).
+const registerFromUi = async (email, cedula) => {
+  await openPage(`${baseUrl}/register`, { waitUntil: 'domcontentloaded' });
+  const register = page.locator('app-register');
+  await register.locator('#nombre').fill('Usuario');
+  await register.locator('#apellido').fill('E2E');
+  await register.locator('#cedula').fill(cedula);
+  await register.locator('#email').fill(email);
+  await register.locator('#password').fill(testPassword);
+  await register.locator('#confirmPassword').fill(testPassword);
+  await register.getByRole('button', { name: 'Crear cuenta' }).click();
+  const note = register.locator('.status-note');
+  await note.waitFor();
+  const text = (await note.textContent())?.trim() || '';
+  assert(text.includes('Cuenta creada'), `aviso inesperado: ${text}`);
+  await page.waitForURL('**/login', { timeout: 15000 });
+  await page.locator('app-register').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => undefined);
+};
+
+// Inicio de sesión por la UI; la página precarga el correo de la sesión anterior.
+const loginFromUi = async email => {
+  await page.waitForTimeout(1000);
+  const login = page.locator('app-login');
+  await login.locator('#email').fill(email);
+  await login.locator('#password').fill(testPassword);
+  await login.getByRole('button', { name: 'Iniciar sesión' }).click();
+  await page.waitForURL('**/home', { timeout: 20000 });
 };
 
 console.log(`Ambiente en prueba: ${environmentName} (${baseUrl})`);
@@ -281,6 +320,71 @@ await check('El guard protege /certificados sin sesión', async () => {
   return page.url();
 });
 
+await check('El guard protege todas las rutas privadas sin sesión', async () => {
+  const protectedRoutes = [
+    '/modulos',
+    '/enviar-dinero',
+    '/recibir-pagos',
+    '/pagar-servicios',
+    '/simulaciones',
+    '/encuestas',
+    '/configuracion',
+    '/progreso'
+  ];
+  for (const route of protectedRoutes) {
+    await openPage(`${baseUrl}${route}`, { waitUntil: 'domcontentloaded', timeout: 8000 }).catch(() => undefined);
+    await page.waitForURL('**/login', { timeout: 20000 });
+  }
+  return `${protectedRoutes.length} rutas redirigen a /login: ${protectedRoutes.join(', ')}`;
+}, 300);
+
+await check('Registro: validaciones de campos', async () => {
+  await openPage(`${baseUrl}/register`, { waitUntil: 'domcontentloaded' });
+  const register = page.locator('app-register');
+  const note = register.locator('.status-note');
+  const submit = () => register.getByRole('button', { name: 'Crear cuenta' }).click();
+  const expectMessage = async expected => {
+    await note.filter({ hasText: expected }).waitFor();
+    return ((await note.textContent())?.trim() || '').replace('⚠️ ', '');
+  };
+
+  // 1) Campos vacíos
+  await submit();
+  const empty = await expectMessage('Ingresa nombre, apellido y cédula');
+
+  // 2) Correo inválido
+  await register.locator('#nombre').fill('Usuario');
+  await register.locator('#apellido').fill('E2E');
+  await register.locator('#cedula').fill(testCedula);
+  await register.locator('#email').fill('correo-invalido');
+  await register.locator('#password').fill(testPassword);
+  await register.locator('#confirmPassword').fill(testPassword);
+  await submit();
+  const badEmail = await expectMessage('Ingresa un correo electrónico válido');
+
+  // 3) Cédula inválida
+  await register.locator('#cedula').fill('123');
+  await register.locator('#email').fill(`e2e.${stamp}.validaciones@example.com`);
+  await submit();
+  const badCedula = await expectMessage('La cédula debe tener entre 6 y 10 dígitos');
+
+  // 4) Contraseña débil
+  await register.locator('#cedula').fill(testCedula);
+  await register.locator('#password').fill('abc');
+  await register.locator('#confirmPassword').fill('abc');
+  await submit();
+  const weakPassword = await expectMessage('Usa mínimo 8 caracteres, una mayúscula, una minúscula y un número');
+
+  // 5) Contraseñas distintas
+  await register.locator('#password').fill(testPassword);
+  await register.locator('#confirmPassword').fill('OtraClave1234');
+  await submit();
+  const mismatch = await expectMessage('Las contraseñas no coinciden');
+
+  await page.screenshot({ path: join(evidenceDir, '02b-registro-validaciones.png') });
+  return [empty, badEmail, badCedula, weakPassword, mismatch].join(' | ');
+});
+
 await check('Registro de una cuenta de prueba', async () => {
   await openPage(`${baseUrl}/register`, { waitUntil: 'domcontentloaded' });
   const register = page.locator('app-register');
@@ -303,6 +407,43 @@ await check('Registro de una cuenta de prueba', async () => {
   await page.locator('app-register').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => undefined);
   return `${text} → ${page.url()}`;
 }, 1500);
+
+await check('Registro: un correo ya existente no crea otra cuenta', async () => {
+  await openPage(`${baseUrl}/register`, { waitUntil: 'domcontentloaded' });
+  const register = page.locator('app-register');
+  await register.locator('#nombre').fill('Usuario');
+  await register.locator('#apellido').fill('E2E');
+  await register.locator('#cedula').fill(testCedula);
+  await register.locator('#email').fill(testEmail);
+  await register.locator('#password').fill(testPassword);
+  await register.locator('#confirmPassword').fill(testPassword);
+  await register.getByRole('button', { name: 'Crear cuenta' }).click();
+  const note = register.locator('.status-note');
+  await note.filter({ hasText: 'Este usuario ya existe' }).waitFor();
+  const text = (await note.textContent())?.trim() || '';
+  await page.screenshot({ path: join(evidenceDir, '03b-registro-duplicado.png') });
+  return text;
+});
+
+await check('Inicio de sesión: usuario inexistente y contraseña incorrecta', async () => {
+  await openPage(`${baseUrl}/login`, { waitUntil: 'domcontentloaded' });
+  const login = page.locator('app-login');
+  const note = login.locator('.status-note');
+
+  await login.locator('#email').fill(`no-existe.${stamp}@example.com`);
+  await login.locator('#password').fill(testPassword);
+  await login.getByRole('button', { name: 'Iniciar sesión' }).click();
+  await note.filter({ hasText: 'Usuario no encontrado' }).waitFor();
+  const unknown = ((await note.textContent())?.trim() || '').replace('⚠️ ', '');
+
+  await login.locator('#email').fill(testEmail);
+  await login.locator('#password').fill('Clave9999');
+  await login.getByRole('button', { name: 'Iniciar sesión' }).click();
+  await note.filter({ hasText: 'Contraseña incorrecta' }).waitFor();
+  const wrongPassword = ((await note.textContent())?.trim() || '').replace('⚠️ ', '');
+  assert(page.url().endsWith('/login'), `no debería haber navegado: ${page.url()}`);
+  return `${unknown} | ${wrongPassword}`;
+});
 
 await check('Inicio de sesión con la cuenta creada', async () => {
   // Ionic mantiene la página anterior en el DOM: se busca dentro de app-login.
@@ -327,87 +468,256 @@ await check(`Claves del usuario en el namespace de ${environmentName}`, async ()
   return appKeys.join(', ');
 });
 
-await check('Módulo enviar dinero: 3 respuestas correctas', async () => {
+await check('Menú principal: seis secciones y navegación a Módulos', async () => {
+  await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded' });
+  const home = page.locator('app-home');
+  const sections = ['Módulos', 'Simulaciones', 'Encuestas', 'Configuración', 'Progreso', 'Certificados'];
+  for (const section of sections) {
+    await home.locator('ion-card.feature-card h3', { hasText: section }).first().waitFor();
+  }
+  const titles = (await home.locator('ion-card.feature-card h3').allTextContents()).map(text => text.trim());
+  assert(titles.length === sections.length, `se esperaban ${sections.length} tarjetas: ${titles.join(', ')}`);
+
+  await home.locator('ion-card.feature-card', { hasText: 'Módulos' }).first().click();
+  await page.waitForURL('**/modulos', { timeout: 15000 });
+  const modulos = page.locator('app-modulos');
+  await modulos.getByRole('heading', { name: 'Módulos educativos de Nequi' }).waitFor();
+  for (const label of [
+    'Abrir el módulo de enviar dinero',
+    'Abrir el módulo de recibir pagos',
+    'Abrir el módulo de pagar servicios'
+  ]) {
+    await modulos.locator(`[aria-label="${label}"]`).waitFor();
+  }
+  await page.screenshot({ path: join(evidenceDir, '04b-modulos.png') });
+  return `${titles.join(', ')} → ${page.url()}`;
+});
+
+await check('Módulos educativos: video, subtítulos VTT y rechazo de archivo no VTT', async () => {
+  const modulos = page.locator('app-modulos');
+  await modulos.locator('video').waitFor();
+  const trackSrc = await modulos.locator('video track').evaluate(track => track.getAttribute('src') || '');
+  assert(trackSrc.includes('assets/spanish-subtitles.vtt'), `pista de subtítulos inesperada: ${trackSrc}`);
+  await modulos.getByText('Subtítulos en español cargados automáticamente.').waitFor();
+
+  const input = modulos.locator('#subtitles');
+  await input.setInputFiles({ name: 'notas.txt', mimeType: 'text/plain', buffer: Buffer.from('no es un vtt') });
+  await modulos.getByText('Solo se admite un archivo VTT para subtítulos.').waitFor();
+
+  await input.setInputFiles({
+    name: 'e2e-prueba.vtt',
+    mimeType: 'text/vtt',
+    buffer: Buffer.from('WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHola')
+  });
+  await modulos.getByText('Subtítulos cargados: e2e-prueba.vtt').waitFor();
+  await page.screenshot({ path: join(evidenceDir, '04c-modulos-vtt.png') });
+  return `pista=${trackSrc}; archivo no VTT rechazado y VTT propio cargado`;
+});
+
+await check('Módulo enviar dinero: validación, intento fallido y 3 respuestas correctas', async () => {
   await openPage(`${baseUrl}/enviar-dinero`, { waitUntil: 'domcontentloaded' });
   const scope = page.locator('app-enviar-dinero');
   const clickOption = async text => {
     await scope.locator('label.option-card', { hasText: text }).click();
   };
+
+  // Sin respuestas: aviso y sin guardar progreso
+  await scope.getByRole('button', { name: 'Calificar respuestas' }).click();
+  await scope.getByText('Responde las 3 preguntas para evaluar lo aprendido.').waitFor();
+
+  // Todas incorrectas: feedback de intento y 0 %
+  await clickOption('Enviar sin verificar porque después se corrige');
+  await clickOption('Escribir cualquier valor y probar suerte');
+  await clickOption('Borrar la evidencia para no verla de nuevo');
+  await scope.getByRole('button', { name: 'Calificar respuestas' }).click();
+  await scope.getByText('Buen intento. Revisa la guía y vuelve a intentarlo para mejorar tu puntaje.').waitFor();
+  const progressAfterFail = await readProgress(testEmail);
+  assert((progressAfterFail.sendMoney ?? 0) === 0, `sendMoney no debería avanzar con 0 aciertos: ${progressAfterFail.sendMoney}`);
+
+  // Todas correctas: 100 % y progreso del módulo
   await clickOption('Revisar el número del destinatario antes de continuar');
   await clickOption('Confirmar el monto antes de tocar enviar');
   await clickOption('Guardar el comprobante y verificar el estado de la operación');
   await scope.getByRole('button', { name: 'Calificar respuestas' }).click();
   const message = scope.getByText(/Respuestas correctas|dominas/);
   await message.waitFor();
+  await scope.getByText('Puntaje: 100%').waitFor();
+  const progress = await readProgress(testEmail);
+  assert((progress.sendMoney ?? 0) === 1, `sendMoney debería ser 1: ${progress.sendMoney}`);
+  const savedLesson = await readJsonLocal(`${expectedPrefix}send-money-lesson:${testEmail}`);
+  assert(savedLesson?.completed === true && savedLesson?.score === 100, `lección guardada inesperada: ${JSON.stringify(savedLesson)}`);
   await page.screenshot({ path: join(evidenceDir, '05-enviar-dinero.png') });
-  return (await message.textContent())?.trim() || '';
+  return `${(await message.textContent())?.trim() || ''}; intento fallido no avanzó y el correcto quedó en 100%`;
 });
 
-await check('Módulo recibir pagos: opción correcta validada', async () => {
+await check('Módulo recibir pagos: sin selección, opción incorrecta y opción correcta', async () => {
   await openPage(`${baseUrl}/recibir-pagos`, { waitUntil: 'domcontentloaded' });
   const scope = page.locator('app-recibir-pagos');
+  const feedback = scope.locator('.feedback-message');
+
+  // Validar sin seleccionar ninguna opción
+  await scope.getByRole('button', { name: 'Validar respuesta' }).click();
+  await feedback.filter({ hasText: 'Arrastra una opción al cuadro antes de validar.' }).waitFor();
+
+  // Opción incorrecta: guarda intento y deja el módulo al 50 %
+  await scope.getByRole('button', { name: /Compartir tu clave para recibir el pago más rápido/ }).click();
+  await scope.getByRole('button', { name: 'Validar respuesta' }).click();
+  await feedback.filter({ hasText: 'Intenta de nuevo' }).waitFor();
+  let progress = await readProgress(testEmail);
+  assert((progress.receivePayments ?? 0) === 0.5, `receivePayments debería ser 0.5 tras fallar: ${progress.receivePayments}`);
+
+  // Opción correcta: completa el módulo
   await scope.getByRole('button', { name: /Verificar nombre y referencia del remitente/ }).click();
   await scope.getByRole('button', { name: 'Validar respuesta' }).click();
-  const correct = scope.locator('.feedback-message').filter({ hasText: 'Correcto' });
+  const correct = feedback.filter({ hasText: 'Correcto' });
   await correct.waitFor();
+  progress = await readProgress(testEmail);
+  assert((progress.receivePayments ?? 0) === 1, `receivePayments debería ser 1: ${progress.receivePayments}`);
+  const history = await readJsonLocal(`${expectedPrefix}receive-payments-history:${testEmail}`);
+  assert(Array.isArray(history) && history.length === 2, `historial inesperado: ${JSON.stringify(history)?.slice(0, 200)}`);
+  assert(history[0].isCorrect === true && history[1].isCorrect === false, 'el historial debe tener el correcto primero y el incorrecto después');
   await page.screenshot({ path: join(evidenceDir, '06-recibir-pagos.png') });
-  return (await correct.textContent())?.trim() || '';
+  return `${(await correct.textContent())?.trim() || ''}; historial 2 intentos (1 incorrecto, 1 correcto)`;
 });
 
-await check('Módulo pagar servicios: crucigrama y sopa de letras', async () => {
+await check('Módulo pagar servicios: intentos parciales y solución completa', async () => {
   await openPage(`${baseUrl}/pagar-servicios`, { waitUntil: 'domcontentloaded' });
   const scope = page.locator('app-pagar-servicios');
   const crosswordInputs = scope.locator('.crossword-native-input');
-  for (const [index, word] of ['FACTURA', 'CODIGO', 'SALDO', 'PAGO'].entries()) {
+  const historyKey = `${expectedPrefix}pay-services-history:${testEmail}`;
+  const waitHistory = count => waitForCondition(
+    `historial de pagar servicios con ${count} intento(s)`,
+    async () => ((await readJsonLocal(historyKey)) || []).length === count,
+    15000
+  );
+
+  // 1) Crucigrama con una palabra incorrecta: 75 % y aviso de reintento
+  for (const [index, word] of ['FACTURA', 'CODIGO', 'SALDO', 'ESPERA'].entries()) {
     await crosswordInputs.nth(index).fill(word);
   }
   await scope.getByRole('button', { name: 'Validar crucigrama' }).click();
-  await scope.getByText('Puntaje del crucigrama: 100%').waitFor();
+  await scope.getByText('Sigue intentándolo. Revisa las pistas y completa las palabras pendientes.').waitFor();
+  await scope.getByText('Puntaje del crucigrama: 75%').waitFor();
+  await waitHistory(1);
 
-  for (const word of ['SERVICIO', 'RECARGA', 'FACTURA', 'SALDO']) {
-    await scope.locator('button.word-chip', { hasText: word }).first().click();
-  }
+  // 2) Crucigrama completo: 100 %
+  await crosswordInputs.nth(3).fill('PAGO');
+  await scope.getByRole('button', { name: 'Validar crucigrama' }).click();
+  await scope.getByText('Puntaje del crucigrama: 100%').waitFor();
+  await waitHistory(2);
+
+  // 3) Sopa de letras parcial (2 de 4) y completa
+  await scope.locator('button.word-chip', { hasText: 'SERVICIO' }).first().click();
+  await scope.locator('button.word-chip', { hasText: 'RECARGA' }).first().click();
+  await scope.getByText('Has encontrado 2 de 4 palabras.').waitFor();
   await scope.getByRole('button', { name: 'Confirmar sopa de letras' }).click();
-  await scope.getByText(/Encontraste todas las palabras/).waitFor();
+  await waitHistory(3);
+
+  await scope.locator('button.word-chip', { hasText: 'FACTURA' }).first().click();
+  await scope.locator('button.word-chip', { hasText: 'SALDO' }).first().click();
+  await scope.getByText('Encontraste todas las palabras clave de la sopa de letras.').waitFor();
+  await scope.getByRole('button', { name: 'Confirmar sopa de letras' }).click();
+  await waitHistory(4);
+
+  await waitForCondition('progreso de pagar servicios al 100 %', async () => ((await readProgress(testEmail)).payServices ?? 0) === 1, 15000);
+  const history = await readJsonLocal(historyKey);
+  assert(history.length === 4, `se esperaban 4 intentos en el historial: ${history.length}`);
+  assert(history[0].completed === true && history[0].score === 100, `último intento inesperado: ${JSON.stringify(history[0])}`);
   await page.screenshot({ path: join(evidenceDir, '07-pagar-servicios.png') });
-  return 'crucigrama 100 % y sopa de letras completa';
+  return '4 intentos guardados (crucigrama 75 % → 100 %, sopa 2/4 → 4/4); payServices=1';
 });
 
-await check('Módulo simulación: envío guardado', async () => {
+await check('Módulos educativos: progreso del bloque al 100 %', async () => {
+  await openPage(`${baseUrl}/modulos`, { waitUntil: 'domcontentloaded' });
+  await page.locator('app-modulos').getByRole('heading', { name: 'Módulos educativos de Nequi' }).waitFor();
+  await waitForCondition('progreso del bloque modulos al 100 %', async () => {
+    const progress = await readProgress(testEmail);
+    return (progress.modulos ?? 0) === 1;
+  }, 15000);
+  const progress = await readProgress(testEmail);
+  return `modulos=${progress.modulos}, sendMoney=${progress.sendMoney}, receivePayments=${progress.receivePayments}, payServices=${progress.payServices}`;
+});
+
+await check('Módulo simulación: validaciones, envío y persistencia', async () => {
   const before = snapshotWrites();
   await openPage(`${baseUrl}/simulaciones`, { waitUntil: 'domcontentloaded' });
   const scope = page.locator('app-simulaciones');
+  const submit = scope.getByRole('button', { name: 'Enviar simulación de dinero' });
+  const note = scope.locator('.status-note');
+
+  // Formulario vacío: aviso y sin POST
+  await submit.click();
+  await note.filter({ hasText: 'Complete todos los campos' }).waitFor();
+  assert(postAttempts('simulations') === before.simulations, 'no debería intentar POST con el formulario vacío');
+
+  // Monto 0: sigue siendo inválido
   await scope.locator('#numero').fill('3001234567');
+  await scope.locator('#monto').fill('0');
+  await submit.click();
+  await note.filter({ hasText: 'Complete todos los campos' }).waitFor();
+  await page.waitForTimeout(800);
+  assert(postAttempts('simulations') === before.simulations, 'no debería intentar POST con monto 0');
+
+  // Datos válidos: guarda y sincroniza
   await scope.locator('#monto').fill('50000');
-  await scope.getByRole('button', { name: 'Enviar simulación de dinero' }).click();
+  await submit.click();
   await scope.getByText('Dinero enviado correctamente').waitFor();
   await waitForCondition('POST de la simulación', () => writeCount('simulations') === before.simulations + 1, 15000);
+
+  // Persistencia local: al recargar se precargan los datos guardados
+  await openPage(`${baseUrl}/simulaciones`, { waitUntil: 'domcontentloaded' });
+  const reloaded = page.locator('app-simulaciones');
+  await waitForCondition('simulación precargada tras recargar', async () =>
+    (await reloaded.locator('#numero').inputValue()) === '3001234567' &&
+    (await reloaded.locator('#monto').inputValue()) === '50000', 15000);
   await page.screenshot({ path: join(evidenceDir, '08-simulacion.png') });
-  return `simulación enviada (simulations: ${before.simulations} → ${writeCount('simulations')})`;
+  return `formulario vacío y monto 0 rechazados; simulations: ${before.simulations} → ${writeCount('simulations')}; datos precargados al volver`;
 });
 
-await check('Módulo encuesta: respuestas enviadas', async () => {
+await check('Módulo encuesta: validaciones, envío y persistencia', async () => {
   const opsBefore = await readSyncedOps();
   const before = snapshotWrites();
   await openPage(`${baseUrl}/encuestas`, { waitUntil: 'domcontentloaded' });
   const scope = page.locator('app-encuestas');
   await scope.getByRole('heading', { name: 'Encuesta de uso de Nequi' }).waitFor();
-  await pickRadio(scope, 'pregunta1', 'si');
-  await pickRadio(scope, 'pregunta2', 'si');
-  await scope.getByRole('button', { name: 'Enviar encuesta' }).click();
   const note = scope.locator('.status-note.survey-message');
-  await note.waitFor();
+  const submit = scope.getByRole('button', { name: 'Enviar encuesta' });
+
+  // Sin responder: aviso y sin POST
+  await submit.click();
+  await note.filter({ hasText: 'Debes responder todas las preguntas' }).waitFor();
+  assert(postAttempts('surveys') === before.surveys, 'no debería intentar POST sin responder la encuesta');
+
+  // Respuesta parcial: sigue avisando
+  await pickRadio(scope, 'pregunta1', 'si');
+  await submit.click();
+  await note.filter({ hasText: 'Debes responder todas las preguntas' }).waitFor();
+  await page.waitForTimeout(800);
+  assert(postAttempts('surveys') === before.surveys, 'no debería intentar POST con la encuesta incompleta');
+
+  // Completa: envía
+  await pickRadio(scope, 'pregunta2', 'si');
+  await submit.click();
+  await note.filter({ hasText: 'Encuesta enviada' }).waitFor();
   const text = (await note.textContent())?.trim() || '';
-  assert(text.includes('Encuesta enviada'), `aviso inesperado: ${text}`);
   await waitForCondition('POST de la encuesta', () => writeCount('surveys') === before.surveys + 1, 15000);
+
   // Se guardan el ID y la huella de esta encuesta para los escenarios de duplicados.
   const newOps = (await readSyncedOps()).filter(op => !opsBefore.includes(op));
   firstSurveyId = (newOps.find(op => op.startsWith('id:')) || '').slice(3);
   firstSurveyFingerprint = newOps.find(op => op.startsWith('fp:survey:')) || '';
   assert(firstSurveyId, `no se registró el id de la encuesta en syncedOps: ${newOps.join(', ')}`);
   assert(firstSurveyFingerprint, `no se registró la huella de la encuesta en syncedOps: ${newOps.join(', ')}`);
+
+  // Persistencia local: al recargar se precargan las respuestas
+  await openPage(`${baseUrl}/encuestas`, { waitUntil: 'domcontentloaded' });
+  const reloaded = page.locator('app-encuestas');
+  await waitForCondition('respuestas de la encuesta precargadas tras recargar', async () =>
+    await reloaded.locator('input[name="pregunta1"][value="si"]').isChecked() &&
+    await reloaded.locator('input[name="pregunta2"][value="si"]').isChecked(), 15000);
+
   await page.screenshot({ path: join(evidenceDir, '09-encuesta-enviada.png') });
-  return `${text} (surveys: ${before.surveys} → ${writeCount('surveys')})`;
+  return `${text} (surveys: ${before.surveys} → ${writeCount('surveys')}); respuestas precargadas al volver`;
 });
 
 await check('Encuesta duplicada con red: no se inserta de nuevo', async () => {
@@ -476,6 +786,12 @@ await check('Modo sin conexión: acciones duplicadas en cola y sincronizadas al 
     // 1) Encuesta dos veces: dos elementos con el mismo contenido y distinto
     //    ID; al reconectar solo debe insertarse uno.
     await encuestas.getByText('No hay conexión').waitFor();
+    // Aviso global de sin conexión visible en toda la app
+    const offlineBanner = page.locator('.offline-banner');
+    await offlineBanner.waitFor();
+    const bannerText = (await offlineBanner.textContent())?.trim() || '';
+    assert(bannerText.includes('Sin conexión:'), `banner sin conexión inesperado: ${bannerText}`);
+    await page.locator('ion-chip').filter({ hasText: 'Sin conexión' }).first().waitFor();
     await pickRadio(encuestas, 'pregunta1', 'no');
     await pickRadio(encuestas, 'pregunta2', 'no');
     for (const expected of [1, 2]) {
@@ -536,6 +852,9 @@ await check('Modo sin conexión: acciones duplicadas en cola y sincronizadas al 
   }
 
   await waitForCondition('sincronización de la cola pendiente', async () => (await readQueue()).length === 0, 60000);
+  // Al recuperar la red desaparece el aviso global y el encabezado vuelve a "En línea"
+  await page.locator('.offline-banner').waitFor({ state: 'hidden', timeout: 60000 });
+  await page.locator('ion-chip').filter({ hasText: 'En línea' }).first().waitFor({ timeout: 15000 });
   const after = snapshotWrites();
   assert(after.surveys === postsBefore.surveys + 1, `se esperaba 1 POST de encuesta al reconectar: ${postsBefore.surveys} → ${after.surveys}`);
   assert(after.simulations === postsBefore.simulations + 2, `se esperaban 2 POST de simulación al reconectar: ${postsBefore.simulations} → ${after.simulations}`);
@@ -588,6 +907,90 @@ await check('Certificado: descarga del PDF', async () => {
   return `PDF guardado en ${pdfPath}`;
 });
 
+await check('Progreso del curso: 100 % y los 7 bloques completados', async () => {
+  await openPage(`${baseUrl}/progreso`, { waitUntil: 'domcontentloaded' });
+  const scope = page.locator('app-progreso');
+  await scope.getByRole('heading', { name: 'Tu avance en la app' }).waitFor();
+  await waitForCondition('progreso general al 100 %', async () =>
+    (((await scope.locator('.progress-value').textContent()) || '').trim()) === '100%', 15000);
+  await scope.getByText('Has completado todo el curso.').waitFor();
+  const completed = await scope.locator('.module-status.completed').count();
+  assert(completed === 7, `se esperaban 7 bloques completados: ${completed}`);
+  const progress = await readProgress(testEmail);
+  for (const key of ['modulos', 'sendMoney', 'receivePayments', 'payServices', 'simulation', 'survey', 'certificate']) {
+    assert((progress[key] ?? 0) === 1, `el bloque ${key} debería estar al 100 %: ${progress[key]}`);
+  }
+  await page.screenshot({ path: join(evidenceDir, '12a-progreso-100.png') });
+  return '100 % con 7/7 bloques completados';
+});
+
+await check('Configuración: modo oscuro, tamaño de texto y exportación de logs', async () => {
+  const settingsKey = `${expectedPrefix}settings:${testEmail}`;
+  const bodyClasses = () => page.evaluate(() => Array.from(document.body.classList));
+  await openPage(`${baseUrl}/configuracion`, { waitUntil: 'domcontentloaded' });
+  let scope = page.locator('app-configuracion');
+  await scope.getByRole('heading', { name: 'Opciones de accesibilidad' }).waitFor();
+
+  // Modo oscuro: activar y desactivar
+  await scope.locator('ion-toggle[aria-label="Activar modo oscuro"]').click();
+  await scope.getByText('Modo oscuro activado').waitFor();
+  assert((await bodyClasses()).includes('dark'), `body debería tener la clase dark: ${(await bodyClasses()).join(' ')}`);
+  let settings = await readJsonLocal(settingsKey);
+  assert(settings?.modoOscuro === true, `settings.modoOscuro debería ser true: ${JSON.stringify(settings)}`);
+  await page.screenshot({ path: join(evidenceDir, '12d-modo-oscuro.png') });
+
+  await scope.locator('ion-toggle[aria-label="Activar modo oscuro"]').click();
+  await scope.getByText('Modo claro activado').waitFor();
+  assert(!(await bodyClasses()).includes('dark'), `body no debería tener la clase dark: ${(await bodyClasses()).join(' ')}`);
+  settings = await readJsonLocal(settingsKey);
+  assert(settings?.modoOscuro === false, `settings.modoOscuro debería ser false: ${JSON.stringify(settings)}`);
+
+  // Tamaño de texto: las clases CSS reales son text-small | text-medium | text-large
+  // y al cambiar deben reemplazarse (no acumularse).
+  const expectTextClass = async (value, expectedClass) => {
+    await scope.locator(`ion-segment-button[value="${value}"]`).click();
+    await waitForCondition(`tamaño de texto ${value} guardado`, async () => (await readJsonLocal(settingsKey))?.tamanoTexto === value, 10000);
+    const classes = await bodyClasses();
+    const textClasses = classes.filter(name => name.startsWith('text-'));
+    assert(
+      textClasses.length === 1 && textClasses[0] === expectedClass,
+      `body debería tener solo la clase ${expectedClass}: ${classes.join(' ')}`
+    );
+  };
+
+  await expectTextClass('grande', 'text-large');
+  await expectTextClass('pequeno', 'text-small');
+  await expectTextClass('medio', 'text-medium');
+
+  // Persistencia: al recargar se vuelven a aplicar las clases guardadas
+  await openPage(`${baseUrl}/configuracion`, { waitUntil: 'domcontentloaded' });
+  scope = page.locator('app-configuracion');
+  await scope.getByRole('heading', { name: 'Opciones de accesibilidad' }).waitFor();
+  await waitForCondition('configuración aplicada tras recargar', async () => {
+    const classes = await bodyClasses();
+    return classes.includes('text-medium') &&
+      !classes.includes('text-large') &&
+      !classes.includes('text-small') &&
+      !classes.includes('dark');
+  }, 10000);
+
+  // Exportación de logs en JSON: se descarga un archivo íntegro con entradas.
+  // El nombre accesible del botón es su aria-label; la espera se captura para
+  // no dejar una promesa rechazada sin manejar si el clic falla.
+  const downloadPromise = page.waitForEvent('download', { timeout: 30000 }).catch(error => ({ error }));
+  await scope.getByRole('button', { name: 'Exportar registros de diagnóstico en JSON' }).click();
+  const download = await downloadPromise;
+  assert(!('error' in download), `no se produjo la descarga de logs: ${download.error?.message}`);
+  const exportedPath = join(evidenceDir, download.suggestedFilename());
+  await download.saveAs(exportedPath);
+  const exported = JSON.parse(readFileSync(exportedPath, 'utf8'));
+  assert(Array.isArray(exported.entries) && exported.entries.length > 0, 'la exportación JSON debe incluir entradas');
+  assert(exported.metadata?.platform === 'web', `plataforma inesperada en la exportación: ${JSON.stringify(exported.metadata?.platform)}`);
+  await scope.getByText('Registros exportados (JSON)').waitFor();
+  await page.screenshot({ path: join(evidenceDir, '12e-configuracion.png') });
+  return `modo oscuro on/off, text-large → text-small → text-medium persistidos y ${exported.entries.length} entradas exportadas`;
+});
+
 await check('Reintento de un ID ya sincronizado: se omite sin duplicar', async () => {
   const before = snapshotWrites();
   const attemptsBefore = snapshotAttempts();
@@ -618,31 +1021,39 @@ await check('Reintento de un ID ya sincronizado: se omite sin duplicar', async (
   return `elemento ${firstSurveyId.slice(0, 8)}… reintroducido en la cola: sin POST nuevo y cola vacía`;
 }, 1500);
 
+await check('Usuario nuevo: progreso aislado (0 %) y certificado bloqueado', async () => {
+  await registerFromUi(testEmailB, testCedulaB);
+  await loginFromUi(testEmailB);
+
+  // Progreso propio en 0 %: no hereda nada del primer usuario
+  await openPage(`${baseUrl}/progreso`, { waitUntil: 'domcontentloaded' });
+  const progreso = page.locator('app-progreso');
+  await progreso.getByRole('heading', { name: 'Tu avance en la app' }).waitFor();
+  await progreso.getByText('Comienza a aprender con los módulos.').waitFor();
+  const percent = ((await progreso.locator('.progress-value').textContent()) || '').trim();
+  assert(percent === '0%', `el progreso del usuario nuevo debería ser 0%: ${percent}`);
+  const completed = await progreso.locator('.module-status.completed').count();
+  assert(completed === 0, `no debería haber bloques completados: ${completed}`);
+
+  // Certificado bloqueado hasta completar el curso: sin POST y sin descarga
+  const beforeWrites = snapshotWrites();
+  const beforeAttempts = snapshotAttempts();
+  const downloadsBefore = downloadsCount;
+  await openPage(`${baseUrl}/certificados`, { waitUntil: 'domcontentloaded' });
+  const certificados = page.locator('app-certificados');
+  await certificados.getByRole('button', { name: 'Guardar certificado' }).click();
+  await certificados.getByText('Debes completar todos los módulos, la simulación y la encuesta antes de generar el certificado.').waitFor();
+  await certificados.getByRole('button', { name: 'Descargar certificado en PDF' }).click();
+  await certificados.getByText('Debes completar todos los módulos, la simulación y la encuesta antes de descargar el certificado.').waitFor();
+  await page.waitForTimeout(800);
+  assert(writeCount('certificates') === beforeWrites.certificates, 'no debería insertar certificado si el curso no está completo');
+  assert(postAttempts('certificates') === beforeAttempts.certificates, 'no debería intentar POST de certificado si el curso no está completo');
+  assert(downloadsCount === downloadsBefore, 'no debería descargar PDF si el curso no está completo');
+  await page.screenshot({ path: join(evidenceDir, '12c-usuario-nuevo-certificado-bloqueado.png') });
+  return `progreso ${percent} y 0 bloques completados; certificado bloqueado (sin POST ni descarga)`;
+}, 1500);
+
 await check('Otro usuario con el mismo contenido sí se envía (huella por usuario)', async () => {
-  await openPage(`${baseUrl}/register`, { waitUntil: 'domcontentloaded' });
-  const register = page.locator('app-register');
-  await register.locator('#nombre').fill('Usuario');
-  await register.locator('#apellido').fill('E2E');
-  await register.locator('#cedula').fill(testCedulaB);
-  await register.locator('#email').fill(testEmailB);
-  await register.locator('#password').fill(testPassword);
-  await register.locator('#confirmPassword').fill(testPassword);
-  await register.getByRole('button', { name: 'Crear cuenta' }).click();
-  const note = register.locator('.status-note');
-  await note.waitFor();
-  const registerText = (await note.textContent())?.trim() || '';
-  assert(registerText.includes('Cuenta creada'), `aviso inesperado: ${registerText}`);
-  await page.waitForURL('**/login', { timeout: 15000 });
-  await page.locator('app-register').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => undefined);
-  // La página de login precarga el correo de la sesión anterior: se espera y luego se reemplaza.
-  await page.waitForTimeout(1000);
-
-  const login = page.locator('app-login');
-  await login.locator('#email').fill(testEmailB);
-  await login.locator('#password').fill(testPassword);
-  await login.getByRole('button', { name: 'Iniciar sesión' }).click();
-  await page.waitForURL('**/home', { timeout: 20000 });
-
   const before = snapshotWrites();
   const attemptsBefore = postAttempts('surveys');
   await openPage(`${baseUrl}/encuestas`, { waitUntil: 'domcontentloaded' });
@@ -661,7 +1072,7 @@ await check('Otro usuario con el mismo contenido sí se envía (huella por usuar
   const surveyFingerprints = ops.filter(op => op.startsWith('fp:survey:'));
   assert(surveyFingerprints.includes(firstSurveyFingerprint), 'falta la huella del primer usuario');
   assert(surveyFingerprints.length >= 2, `debe haber huellas de encuesta de dos usuarios: ${surveyFingerprints.join(', ')}`);
-  await page.screenshot({ path: join(evidenceDir, '12c-segundo-usuario.png') });
+  await page.screenshot({ path: join(evidenceDir, '12f-segundo-usuario-encuesta.png') });
   return `mismo contenido con ${testEmailB}: surveys ${before.surveys} → ${writeCount('surveys')}; huellas fp:survey=${surveyFingerprints.length}`;
 }, 1500);
 
@@ -669,6 +1080,33 @@ await check('Monitoreo de 22 s sin errores de página', async () => {
   await page.waitForTimeout(22000);
   assert(pageErrors.length === 0, `errores de página: ${pageErrors.join(' | ')}`);
   return 'ciclo del sondeo periódico completado';
+});
+
+await check('Cerrar sesión: cancelar mantiene la sesión y confirmar redirige al login', async () => {
+  const loginKey = `${expectedPrefix}login`;
+
+  // Cancelar: la sesión sigue activa
+  await page.locator('ion-button.logout-button').click();
+  const alert = page.locator('ion-alert');
+  await alert.getByRole('button', { name: 'Cancelar' }).click();
+  await alert.waitFor({ state: 'hidden', timeout: 10000 });
+  const session = await readLocal(loginKey);
+  assert(session && session.includes(testEmailB), `la sesión de ${testEmailB} debería seguir activa: ${session}`);
+
+  // Confirmar: cierra la sesión, avisa y redirige al login
+  await page.locator('ion-button.logout-button').click();
+  await alert.getByRole('button', { name: 'Salir' }).click();
+  await page.waitForURL('**/login', { timeout: 15000 });
+  const loginAfter = await readLocal(loginKey);
+  assert(!loginAfter || loginAfter === '' || loginAfter === '""', `la clave login debería quedar vacía: ${loginAfter}`);
+  const toastMessage = await page.locator('ion-toast').first().evaluate(el => el.message ?? '').catch(() => '');
+  assert(toastMessage.includes('Sesión cerrada'), `toast inesperado: ${toastMessage}`);
+
+  // El guard vuelve a proteger las rutas privadas
+  await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded', timeout: 8000 }).catch(() => undefined);
+  await page.waitForURL('**/login', { timeout: 15000 });
+  await page.screenshot({ path: join(evidenceDir, '13-final.png') });
+  return 'cancelar conservó la sesión; confirmar dejó login vacío, mostró "Sesión cerrada" y redirigió a /login';
 });
 
 await check('Logs internos sin errores', async () => {
