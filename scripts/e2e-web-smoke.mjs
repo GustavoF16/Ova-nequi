@@ -238,7 +238,7 @@ const waitForCondition = async (description, fn, timeout = 30000, interval = 500
 };
 
 // Registro por la UI reutilizable (cuenta principal y segundo usuario).
-const registerFromUi = async (email, cedula) => {
+const registerFromUi = async (email, cedula, options = {}) => {
   await openPage(`${baseUrl}/register`, { waitUntil: 'domcontentloaded' });
   const register = page.locator('app-register');
   await register.locator('#nombre').fill('Usuario');
@@ -247,6 +247,12 @@ const registerFromUi = async (email, cedula) => {
   await register.locator('#email').fill(email);
   await register.locator('#password').fill(testPassword);
   await register.locator('#confirmPassword').fill(testPassword);
+  if (options.modoOscuro) {
+    await register.locator('input[name="modoOscuro"]').check();
+  }
+  if (options.tamanoTexto) {
+    await register.locator('#tamanoTexto').selectOption(options.tamanoTexto);
+  }
   await register.getByRole('button', { name: 'Crear cuenta' }).click();
   const note = register.locator('.status-note');
   await note.waitFor();
@@ -464,15 +470,17 @@ await check('Inicio de sesión: validaciones, usuario inexistente y contraseña 
   return `${empty} | ${badEmail} | ${unknown} | ${wrongPassword}`;
 });
 
-await check('Inicio de sesión con la cuenta creada', async () => {
+await check('Inicio de sesión con la cuenta creada (correo en mayúsculas)', async () => {
   // Ionic mantiene la página anterior en el DOM: se busca dentro de app-login.
   const login = page.locator('app-login');
-  await login.locator('#email').fill(testEmail);
+  await login.locator('#email').fill(testEmail.toUpperCase());
   await login.locator('#password').fill(testPassword);
   await login.getByRole('button', { name: 'Iniciar sesión' }).click();
   await page.waitForURL('**/home', { timeout: 20000 });
+  const stored = await readJsonLocal(`${expectedPrefix}login`);
+  assert(stored?.email === testEmail, `el correo debería normalizarse a minúsculas: ${stored?.email}`);
   await page.screenshot({ path: join(evidenceDir, '04-home.png') });
-  return page.url();
+  return `${page.url()} (correo ingresado en mayúsculas y normalizado a ${stored.email})`;
 }, 1500);
 
 await check(`Claves del usuario en el namespace de ${environmentName}`, async () => {
@@ -494,6 +502,21 @@ await check('La sesión persiste tras recargar la página', async () => {
   const login = await readJsonLocal(`${expectedPrefix}login`);
   assert(login?.email === testEmail, `la sesión guardada no corresponde: ${JSON.stringify(login)}`);
   return `recarga en /home con la sesión de ${login.email}`;
+});
+
+await check('PWA: service worker activo y manifest válido', async () => {
+  await waitForCondition('service worker controlando la página', async () =>
+    await page.evaluate(() => Boolean(navigator.serviceWorker?.controller)), 30000);
+  const scriptUrl = await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL || '');
+  assert(scriptUrl.endsWith('/ngsw-worker.js'), `service worker inesperado: ${scriptUrl}`);
+  const manifest = await page.evaluate(async () => {
+    const link = document.querySelector('link[rel="manifest"]');
+    if (!link) return null;
+    const response = await fetch(link.href);
+    return response.ok ? response.json() : null;
+  });
+  assert(manifest && Array.isArray(manifest.icons) && manifest.icons.length > 0, 'manifest.webmanifest inválido o sin iconos');
+  return `SW=${scriptUrl}; manifest con ${manifest.icons.length} iconos`;
 });
 
 await check('Menú principal: las seis tarjetas navegan a su sección', async () => {
@@ -548,7 +571,11 @@ await check('Módulos educativos: video, subtítulos VTT y rechazo de archivo no
   });
   await modulos.getByText('Subtítulos cargados: e2e-prueba.vtt').waitFor();
   await page.screenshot({ path: join(evidenceDir, '04c-modulos-vtt.png') });
-  return `pista=${trackSrc}; archivo no VTT rechazado y VTT propio cargado`;
+
+  // El enlace del módulo navega a la lección de enviar dinero
+  await modulos.locator('[aria-label="Abrir el módulo de enviar dinero"]').click();
+  await page.waitForURL('**/enviar-dinero', { timeout: 15000 });
+  return `pista=${trackSrc}; archivo no VTT rechazado y VTT propio cargado; enlace a ${page.url()}`;
 });
 
 await check('Módulo enviar dinero: validación, intento fallido y 3 respuestas correctas', async () => {
@@ -814,6 +841,20 @@ await check('Progreso local del curso al 100 % en los 5 módulos', async () => {
   return detail;
 });
 
+await check('Progreso parcial: 83 % con el certificado pendiente', async () => {
+  await openPage(`${baseUrl}/progreso`, { waitUntil: 'domcontentloaded' });
+  const scope = page.locator('app-progreso');
+  await scope.getByRole('heading', { name: 'Tu avance en la app' }).waitFor();
+  await waitForCondition('progreso general al 83 %', async () =>
+    (((await scope.locator('.progress-value').textContent()) || '').trim()) === '83%', 15000);
+  await scope.getByText('Vas muy bien, sigue así.').waitFor();
+  const completed = await scope.locator('.module-status.completed').count();
+  const notStarted = await scope.locator('.module-status.not-started').count();
+  assert(completed === 6, `se esperaban 6 bloques completados: ${completed}`);
+  assert(notStarted === 1, `se esperaba 1 bloque no iniciado (certificado): ${notStarted}`);
+  return '83 % con 6 bloques completados y el certificado pendiente';
+});
+
 await check('Modo sin conexión: acciones duplicadas en cola y sincronizadas al reconectar', async () => {
   await openPage(`${baseUrl}/encuestas`);
   const encuestas = page.locator('app-encuestas');
@@ -843,6 +884,15 @@ await check('Modo sin conexión: acciones duplicadas en cola y sincronizadas al 
       await encuestas.getByText('guardada localmente').waitFor();
       await waitForCondition(`cola con ${expected} encuesta(s)`, async () => (await readQueue()).length === expected, 15000);
     }
+
+    // La página de progreso sigue funcionando sin conexión, lo avisa y muestra
+    // el avance guardado localmente (5 de 6 bloques: 83 %).
+    await openPage(`${baseUrl}/progreso`);
+    const progresoOffline = page.locator('app-progreso');
+    await progresoOffline.getByRole('heading', { name: 'Tu avance en la app' }).waitFor();
+    await progresoOffline.getByText('Estás sin conexión. El progreso mostrado se basa en datos guardados localmente').waitFor();
+    const offlinePercent = (((await progresoOffline.locator('.progress-value').textContent()) || '').trim());
+    assert(offlinePercent === '83%', `el progreso sin conexión debería ser 83%: ${offlinePercent}`);
 
     // 2) Simulación dos veces: son historial; se encolan y se envían ambas.
     await openPage(`${baseUrl}/simulaciones`);
@@ -899,6 +949,11 @@ await check('Modo sin conexión: acciones duplicadas en cola y sincronizadas al 
   // Al recuperar la red desaparece el aviso global y el encabezado vuelve a "En línea"
   await page.locator('.offline-banner').waitFor({ state: 'hidden', timeout: 60000 });
   await page.locator('ion-chip').filter({ hasText: 'En línea' }).first().waitFor({ timeout: 15000 });
+  // El aviso emergente anuncia la recuperación de la conexión
+  await waitForCondition('toast de conexión restaurada', async () => {
+    const message = await page.locator('ion-toast').first().evaluate(el => String(el.message || '')).catch(() => '');
+    return message.includes('Conexión restaurada');
+  }, 15000);
   const after = snapshotWrites();
   assert(after.surveys === postsBefore.surveys + 1, `se esperaba 1 POST de encuesta al reconectar: ${postsBefore.surveys} → ${after.surveys}`);
   assert(after.simulations === postsBefore.simulations + 2, `se esperaban 2 POST de simulación al reconectar: ${postsBefore.simulations} → ${after.simulations}`);
@@ -919,6 +974,9 @@ await check('Certificado duplicado con red: no se inserta de nuevo, incluso tras
   const skippedBefore = (await skippedSyncLogs()).length;
   await openPage(`${baseUrl}/certificados`, { waitUntil: 'domcontentloaded' });
   const scope = page.locator('app-certificados');
+  // La vista previa se carga con el perfil del usuario: nombre y cédula
+  await scope.getByText('Usuario E2E').first().waitFor();
+  await scope.getByText(`C.C. ${testCedula}`).waitFor();
   await scope.getByRole('button', { name: 'Guardar certificado' }).click();
   await scope.getByText('Certificado generado correctamente').waitFor();
   await page.waitForTimeout(1500);
@@ -953,6 +1011,24 @@ await check('Certificado: descarga del PDF', async () => {
   await page.screenshot({ path: join(evidenceDir, '12-certificado-pdf.png') });
   return `PDF guardado en ${pdfPath} (${pdfBytes.length} bytes, cabecera %PDF-)`;
 });
+
+await check('Certificado con otro nombre/fecha: contenido distinto sí se inserta', async () => {
+  const before = snapshotWrites();
+  await openPage(`${baseUrl}/certificados`, { waitUntil: 'domcontentloaded' });
+  const scope = page.locator('app-certificados');
+  await waitForCondition('nombre del perfil cargado en el certificado', async () =>
+    (await scope.locator('#nombre').inputValue()) === 'Usuario E2E', 10000);
+  await scope.locator('#nombre').fill('Usuario E2E Editado');
+  await scope.locator('#fecha').fill('02/02/2027');
+  await scope.getByText('Emitido el 02/02/2027').waitFor();
+  await scope.getByRole('button', { name: 'Guardar certificado' }).click();
+  await scope.getByText('Certificado generado correctamente').waitFor();
+  await waitForCondition('POST del certificado con contenido distinto', () => writeCount('certificates') === before.certificates + 1, 15000);
+  const ops = await readSyncedOps();
+  const certificateFingerprints = ops.filter(op => op.startsWith('fp:certificate:'));
+  assert(certificateFingerprints.length === 2, `debería haber 2 huellas de certificado (original y editado): ${certificateFingerprints.join(', ')}`);
+  return `certificates: ${before.certificates} → ${writeCount('certificates')} (contenido nuevo → nueva fila); huellas fp:certificate=${certificateFingerprints.length}`;
+}, 1500);
 
 await check('Progreso del curso: 100 % y los 7 bloques completados', async () => {
   await openPage(`${baseUrl}/progreso`, { waitUntil: 'domcontentloaded' });
@@ -1057,6 +1133,11 @@ await check('Configuración: modo oscuro, tamaño de texto y exportación de log
   await scope.getByText('Eco de depuración desactivado').waitFor();
   assert(await readLocal(echoKey) === '0', 'el eco de depuración debería quedar en 0');
 
+  const finalSettings = await readJsonLocal(settingsKey);
+  assert(
+    finalSettings?.modoOscuro === false && finalSettings?.tamanoTexto === 'medio',
+    `configuración final inesperada: ${JSON.stringify(finalSettings)}`
+  );
   await page.screenshot({ path: join(evidenceDir, '12e-configuracion.png') });
   return `modo oscuro on/off, text-large → text-small → text-medium persistidos; exportados JSON (${exported.entries.length} entradas), TXT (${txtContent.length} caracteres) y CSV (${csvRows} filas); eco de depuración on/off`;
 });
@@ -1091,9 +1172,30 @@ await check('Reintento de un ID ya sincronizado: se omite sin duplicar', async (
   return `elemento ${firstSurveyId.slice(0, 8)}… reintroducido en la cola: sin POST nuevo y cola vacía`;
 }, 1500);
 
-await check('Usuario nuevo: progreso aislado (0 %) y certificado bloqueado', async () => {
-  await registerFromUi(testEmailB, testCedulaB);
+await check('Usuario nuevo: preferencias propias y progreso aislado (0 %)', async () => {
+  // El registro permite elegir modo oscuro y tamaño de texto: se guardan por usuario
+  await registerFromUi(testEmailB, testCedulaB, { modoOscuro: true, tamanoTexto: 'grande' });
   await loginFromUi(testEmailB);
+
+  const settingsB = await readJsonLocal(`${expectedPrefix}settings:${testEmailB}`);
+  assert(
+    settingsB?.modoOscuro === true && settingsB?.tamanoTexto === 'grande',
+    `preferencias del segundo usuario inesperadas: ${JSON.stringify(settingsB)}`
+  );
+  const settingsA = await readJsonLocal(`${expectedPrefix}settings:${testEmail}`);
+  assert(
+    settingsA?.modoOscuro === false && settingsA?.tamanoTexto === 'medio',
+    `las preferencias del primer usuario no deben cambiar: ${JSON.stringify(settingsA)}`
+  );
+  // Home aplica las preferencias del usuario en línea (modo oscuro y texto grande)
+  await page.locator('app-home').getByRole('heading', { name: 'Plataforma de Aprendizaje Nequi' }).waitFor();
+  await waitForCondition('home aplica modo oscuro y texto grande', async () => {
+    const style = await page.evaluate(() => ({
+      backgroundColor: document.body.style.backgroundColor,
+      fontSize: document.body.style.fontSize
+    }));
+    return style.backgroundColor === 'rgb(18, 18, 18)' && style.fontSize === '20px';
+  }, 10000);
 
   // Progreso propio en 0 %: no hereda nada del primer usuario
   await openPage(`${baseUrl}/progreso`, { waitUntil: 'domcontentloaded' });
@@ -1104,6 +1206,8 @@ await check('Usuario nuevo: progreso aislado (0 %) y certificado bloqueado', asy
   assert(percent === '0%', `el progreso del usuario nuevo debería ser 0%: ${percent}`);
   const completed = await progreso.locator('.module-status.completed').count();
   assert(completed === 0, `no debería haber bloques completados: ${completed}`);
+  const notStarted = await progreso.locator('.module-status.not-started').count();
+  assert(notStarted === 7, `se esperaban 7 bloques no iniciados: ${notStarted}`);
 
   // Certificado bloqueado hasta completar el curso: sin POST y sin descarga
   const beforeWrites = snapshotWrites();
@@ -1130,7 +1234,7 @@ await check('Usuario nuevo: progreso aislado (0 %) y certificado bloqueado', asy
   assert(postAttempts('certificates') === beforeAttempts.certificates, 'no debería intentar POST de certificado si el curso no está completo');
   assert(downloadsCount === downloadsBefore, 'no debería descargar PDF si el curso no está completo');
   await page.screenshot({ path: join(evidenceDir, '12c-usuario-nuevo-certificado-bloqueado.png') });
-  return `progreso ${percent} y 0 bloques completados; vista previa edita nombre/fecha; certificado bloqueado (sin POST ni descarga)`;
+  return `preferencias propias (oscuro/grande) sin tocar las del primero; progreso ${percent} y 0/7 bloques completados; vista previa edita nombre/fecha; certificado bloqueado (sin POST ni descarga)`;
 }, 1500);
 
 await check('Otro usuario con el mismo contenido sí se envía (huella por usuario)', async () => {

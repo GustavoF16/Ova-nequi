@@ -7,7 +7,7 @@
 > OVA-Nequi-Pipeline #33 `SUCCESS`; GitHub Actions ci.yml #360 y
 > android-apk.yml #276). **246 pruebas**, cobertura de líneas **95.93 %**
 > (meta ≥ 95 %), lint limpio, `npm audit` en **0 vulnerabilidades** y
-> 82/82 pruebas Pester. E2E web completo **37/37 pasos** con fase sin red,
+> 82/82 pruebas Pester. E2E web completo **40/40 pasos** con fase sin red,
 > escenarios de duplicados/idempotencia y validaciones funcionales,
 > ejecutado y validado en los tres ambientes para la versión de 19 pasos
 > (evidencias en producción);
@@ -882,7 +882,7 @@ añadió la prueba de reemplazo de clase de tamaño de texto en Configuración.
 
 Estas pruebas son unitarias; no sustituyen pruebas end-to-end ni la validación
 del plugin SQLite en un dispositivo Android real. La cobertura end-to-end quedó
-resuelta en la Incidencia 07 (E2E web 37/37 con y sin red, duplicados y
+resuelta en la Incidencia 07 (E2E web 40/40 con y sin red, duplicados y
 validaciones funcionales); la validación en dispositivo real se hizo con
 pruebas manuales de la APK (23/12/2026).
 
@@ -926,24 +926,27 @@ evidencias. Se ejecutó en los tres ambientes; en producción cerró **19/19**
 con 0 errores de página y escrituras HTTP 201. Disponible como
 `npm run test:e2e`.
 
-Ampliado (24/12/2026): 37 pasos con escenarios de duplicados para la
+Ampliado (24/12/2026): 40 pasos con escenarios de duplicados para la
 idempotencia de la sincronización (encuesta duplicada con red, simulación
 duplicada como historial, seis elementos con duplicados encolados sin
 conexión y sincronizados al reconectar, certificado duplicado tras recargar,
-reintento de un mismo ID y segundo usuario con el mismo contenido) y de
-funcionalidades (guards de todas las rutas privadas, validaciones de registro y
-login, persistencia de sesión, navegación por las seis tarjetas del menú,
-video y subtítulos VTT, respuestas parciales e incorrectas de los módulos,
-simulación con monto negativo, persistencia de simulación y encuesta, PDF con
-cabecera `%PDF-`, página de progreso al 100 %, configuración de accesibilidad
-con exportación JSON/TXT/CSV y eco de depuración, limpieza de registros,
-aislamiento de progreso por usuario, vista previa y bloqueo del certificado sin
-curso completo, cierre de sesión y expiración de sesión a 24 h). La nueva
+reintento de un mismo ID, segundo usuario con el mismo contenido y certificado
+editado con contenido distinto que sí se inserta) y de funcionalidades (guards
+de todas las rutas privadas, validaciones de registro y login, login con correo
+en mayúsculas, persistencia de sesión, PWA con service worker y manifest,
+navegación por las seis tarjetas del menú y enlace de módulo, video y
+subtítulos VTT, respuestas parciales e incorrectas de los módulos, simulación
+con monto negativo, persistencia de simulación y encuesta, PDF con cabecera
+`%PDF-`, progreso parcial 83 % y final 100 %, configuración de accesibilidad con
+exportación JSON/TXT/CSV, eco de depuración y limpieza de registros,
+preferencias propias por usuario en el registro, aislamiento de progreso por
+usuario, vista previa y bloqueo del certificado sin curso completo, toast de
+conexión restaurada, cierre de sesión y expiración de sesión a 24 h). La nueva
 corrida destapó que `ConfiguracionPage` agregaba clases CSS inexistentes
 (`text-pequeno/medio/grande`) y no reemplazaba la anterior; se corrigió en
 `configuracion.page.ts` para usar `text-small/text-medium/text-large` de
 `global.scss`. Corrida local del build con el fix (servido en 8090 contra
-Supabase de Integration, navegador visible): **37/37 OK**, 0 errores de página.
+Supabase de Integration, navegador visible): **40/40 OK**, 0 errores de página.
 
 
 

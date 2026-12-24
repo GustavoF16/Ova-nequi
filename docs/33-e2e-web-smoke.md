@@ -70,33 +70,36 @@ concreto (por ejemplo, probar un puerto distinto).
 8. Registro de una cuenta de prueba.
 9. Registro: un correo ya existente no crea otra cuenta.
 10. Inicio de sesión: validaciones (campos vacíos y correo inválido), usuario inexistente y contraseña incorrecta.
-11. Inicio de sesión con la cuenta creada.
+11. Inicio de sesión con la cuenta creada usando el correo en mayúsculas (se normaliza a minúsculas).
 12. Claves del usuario en el namespace del ambiente.
 13. La sesión persiste tras recargar la página.
-14. Menú principal: las seis tarjetas navegan a su sección (`/simulaciones`, `/encuestas`, `/configuracion`, `/progreso`, `/certificados`, `/modulos`).
-15. Módulos educativos: video, subtítulos VTT propios y rechazo de archivo no VTT.
-16. Módulo enviar dinero: sin respuestas, intento fallido (0 %) y 3 respuestas correctas (100 %).
-17. Módulo recibir pagos: sin selección, opción incorrecta (50 %) y opción correcta (100 %, historial de 2 intentos).
-18. Módulo pagar servicios: crucigrama 75 % → 100 %, sopa de letras 2/4 → 4/4 e historial de 4 intentos.
-19. Módulos educativos: progreso del bloque al 100 %.
-20. Módulo simulación: formulario vacío, monto 0 y monto negativo rechazados, envío (1 `POST /simulations`) y precarga tras recargar.
-21. Módulo encuesta: sin responder y respuesta parcial rechazadas, envío (1 `POST /surveys`) y precarga tras recargar; guarda su ID y su huella `fp:survey:` en `syncedOps`.
-22. Encuesta duplicada con red: mismo contenido y nuevo guardado → sin `POST` nuevo (ni intento), log `Envío omitido, ya sincronizado`.
-23. Simulación duplicada con red: mismo contenido → sí se inserta (historial) y no se guarda huella `fp:simulation:`.
-24. Progreso local del curso al 100 % en los 5 módulos.
-25. Modo sin conexión: banner global y chip "Sin conexión"; se encolan dos encuestas, dos simulaciones y dos certificados (6 elementos, mismo contenido y distinto ID); no sale ningún `POST` sin red; al reconectar se insertan 1 encuesta, 2 simulaciones y 1 certificado y se omiten 2 duplicados; el banner desaparece y el chip vuelve a "En línea".
-26. Certificado duplicado con red tras recargar la página: sin `POST` nuevo (la huella persiste en `localStorage`).
-27. Certificado: descarga del PDF (cabecera `%PDF-` y tamaño mayor a 1000 bytes).
-28. Progreso del curso: 100 % y los 7 bloques completados.
-29. Configuración: modo oscuro on/off, tamaño de texto grande/pequeño/medio con las clases CSS reales (`text-large`/`text-small`/`text-medium`) sin acumularse, persistencia tras recargar, exportación de logs en JSON, TXT y CSV con contenido íntegro, y eco de depuración on/off.
-30. Reintento de un ID ya sincronizado (corte entre el HTTP 201 y el vaciado de la cola): sin `POST` nuevo.
-31. Usuario nuevo: progreso aislado (0 %), vista previa del certificado editable (nombre/fecha) y certificado bloqueado (sin `POST` ni descarga).
-32. Otro usuario con el mismo contenido: sí se inserta (la huella incluye el correo).
-33. Monitoreo de 22 s (un ciclo del sondeo de conectividad).
-34. Logs internos sin entradas de nivel `error`.
-35. Configuración: limpiar registros de diagnóstico (los anteriores desaparecen y la app vuelve a registrar actividad después, sin errores).
-36. Cerrar sesión: cancelar mantiene la sesión; confirmar deja `login` vacío, muestra "Sesión cerrada" y redirige a `/login`; el guard vuelve a proteger `/home`.
-37. Sesión expirada (24 h): con `expires` vencido la app cierra la sesión y redirige a `/login`.
+14. PWA: service worker (`ngsw-worker.js`) controlando la página y `manifest.webmanifest` con iconos.
+15. Menú principal: las seis tarjetas navegan a su sección (`/simulaciones`, `/encuestas`, `/configuracion`, `/progreso`, `/certificados`, `/modulos`).
+16. Módulos educativos: video, subtítulos VTT propios, rechazo de archivo no VTT y enlace del módulo a `/enviar-dinero`.
+17. Módulo enviar dinero: sin respuestas, intento fallido (0 %) y 3 respuestas correctas (100 %).
+18. Módulo recibir pagos: sin selección, opción incorrecta (50 %) y opción correcta (100 %, historial de 2 intentos).
+19. Módulo pagar servicios: crucigrama 75 % → 100 %, sopa de letras 2/4 → 4/4 e historial de 4 intentos.
+20. Módulos educativos: progreso del bloque al 100 %.
+21. Módulo simulación: formulario vacío, monto 0 y monto negativo rechazados, envío (1 `POST /simulations`) y precarga tras recargar.
+22. Módulo encuesta: sin responder y respuesta parcial rechazadas, envío (1 `POST /surveys`) y precarga tras recargar; guarda su ID y su huella `fp:survey:` en `syncedOps`.
+23. Encuesta duplicada con red: mismo contenido y nuevo guardado → sin `POST` nuevo (ni intento), log `Envío omitido, ya sincronizado`.
+24. Simulación duplicada con red: mismo contenido → sí se inserta (historial) y no se guarda huella `fp:simulation:`.
+25. Progreso local del curso al 100 % en los 5 módulos.
+26. Progreso parcial: 83 %, 6 bloques completados y el certificado pendiente.
+27. Modo sin conexión: banner global y chip "Sin conexión"; la página de progreso avisa y muestra 83 %; se encolan dos encuestas, dos simulaciones y dos certificados (6 elementos, mismo contenido y distinto ID); no sale ningún `POST` sin red; al reconectar se insertan 1 encuesta, 2 simulaciones y 1 certificado y se omiten 2 duplicados; el banner desaparece, el chip vuelve a "En línea" y se muestra el toast "Conexión restaurada".
+28. Certificado duplicado con red tras recargar la página: sin `POST` nuevo (la huella persiste en `localStorage`); la vista previa muestra nombre y `C.C.` del perfil.
+29. Certificado: descarga del PDF (cabecera `%PDF-` y tamaño mayor a 1000 bytes).
+30. Certificado con otro nombre/fecha: contenido distinto sí se inserta (nueva huella `fp:certificate:`).
+31. Progreso del curso: 100 % y los 7 bloques completados.
+32. Configuración: modo oscuro on/off, tamaño de texto grande/pequeño/medio con las clases CSS reales (`text-large`/`text-small`/`text-medium`) sin acumularse, persistencia tras recargar, exportación de logs en JSON, TXT y CSV con contenido íntegro, y eco de depuración on/off.
+33. Reintento de un ID ya sincronizado (corte entre el HTTP 201 y el vaciado de la cola): sin `POST` nuevo.
+34. Usuario nuevo: preferencias propias (modo oscuro y texto grande) sin tocar las del primero, progreso aislado (0 %, 7 bloques no iniciados), vista previa del certificado editable (nombre/fecha) y certificado bloqueado (sin `POST` ni descarga).
+35. Otro usuario con el mismo contenido: sí se inserta (la huella incluye el correo).
+36. Monitoreo de 22 s (un ciclo del sondeo de conectividad).
+37. Logs internos sin entradas de nivel `error`.
+38. Configuración: limpiar registros de diagnóstico (los anteriores desaparecen y la app vuelve a registrar actividad después, sin errores).
+39. Cerrar sesión: cancelar mantiene la sesión; confirmar deja `login` vacío, muestra "Sesión cerrada" y redirige a `/login`; el guard vuelve a proteger `/home`.
+40. Sesión expirada (24 h): con `expires` vencido la app cierra la sesión y redirige a `/login`.
 
 ## Logs que muestra
 
@@ -150,8 +153,8 @@ node scripts/e2e-web-smoke.mjs
 ```
 
 La corrida del 24/12/2026 contra ese build local con el fix de Configuración
-cerró **37/37 pasos OK** (`RESULTADO: OK`), con 8 escrituras HTTP 201 y 5
-omisiones de idempotencia sin petición.
+cerró **40/40 pasos OK** (`RESULTADO: OK`), con 9 escrituras HTTP 201, 9
+intentos `POST` y 5 omisiones de idempotencia sin petición.
 
 ## Diagnóstico de incidencias de red
 
@@ -169,9 +172,12 @@ Desktop/WSL2 o reutilización de keep-alive), no en la aplicación.
 
 ## Notas
 
-- Cada corrida crea un usuario de prueba local y una fila ficticia en
-  `surveys`, `simulations` y `certificates` de Supabase; se pueden borrar
-  desde el dashboard.
+- Cada corrida completa crea dos usuarios de prueba locales y datos ficticios
+  en Supabase (Integration en las corridas registradas): 3 filas en `surveys`
+  (usuario A `si/si`, usuario A `no/no` y usuario B `si/si`), 4 en
+  `simulations` (dos de 50000 y dos de 25000, historial) y 2 en `certificates`
+  (certificado original y certificado con nombre/fecha editados). Se pueden
+  borrar desde el dashboard.
 - Los pasos de duplicados cuentan intentos de `POST` y respuestas `2xx` a
   `/rest/v1/surveys|simulations|certificates`, y verifican el registro
   `syncedOps` y el log `Envío omitido, ya sincronizado`; requieren un build

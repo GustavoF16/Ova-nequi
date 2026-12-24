@@ -8,7 +8,7 @@
 
 Rama `test/e2e-idempotency` sobre Integration `bdeba63` (PR #108):
 
-- `scripts/e2e-web-smoke.mjs` ampliado de 19 a **37 pasos**:
+- `scripts/e2e-web-smoke.mjs` ampliado de 19 a **40 pasos**:
   - **Idempotencia / duplicados** (con red, sin red y tras recargar):
     - Encuesta duplicada con red: mismo contenido y nuevo guardado → sin `POST`
       nuevo (ni intento), log `Envío omitido, ya sincronizado`.
@@ -24,6 +24,8 @@ Rama `test/e2e-idempotency` sobre Integration `bdeba63` (PR #108):
       la cola): se omite sin duplicar.
     - Segundo usuario con el mismo contenido: sí se inserta (la huella incluye
       el correo).
+    - Certificado con otro nombre/fecha: contenido distinto → sí se inserta
+      (nueva huella `fp:certificate:`).
   - **Funcionalidades nuevas cubiertas**:
     - Guards de todas las rutas privadas sin sesión (`/home`, `/certificados`,
       `/modulos`, `/enviar-dinero`, `/recibir-pagos`, `/pagar-servicios`,
@@ -33,11 +35,15 @@ Rama `test/e2e-idempotency` sobre Integration `bdeba63` (PR #108):
       correo ya existente).
     - Validaciones de login (campos vacíos, correo inválido, usuario inexistente
       y contraseña incorrecta).
+    - Inicio de sesión con el correo en mayúsculas (se normaliza a minúsculas).
     - La sesión persiste tras recargar la página.
+    - PWA: service worker `ngsw-worker.js` controlando la página y manifest con
+      iconos.
     - Menú principal: las 6 tarjetas navegan a su sección (`/simulaciones`,
       `/encuestas`, `/configuracion`, `/progreso`, `/certificados`, `/modulos`).
-    - Módulos educativos: video, subtítulos VTT propios y rechazo de archivo no
-      VTT; progreso del bloque `modulos` al 100 %.
+    - Módulos educativos: video, subtítulos VTT propios, rechazo de archivo no
+      VTT y enlace del módulo a `/enviar-dinero`; progreso del bloque `modulos`
+      al 100 %.
     - Enviar dinero: sin respuestas, intento fallido (0 %) y acierto (100 %).
     - Recibir pagos: sin selección, opción incorrecta (50 %) y correcta (100 %,
       historial de 2 intentos).
@@ -46,20 +52,25 @@ Rama `test/e2e-idempotency` sobre Integration `bdeba63` (PR #108):
     - Simulación: formulario vacío, monto 0 y monto negativo rechazados, envío y
       precarga tras recargar. Encuesta: sin responder y respuesta parcial
       rechazadas, envío y precarga tras recargar.
-    - Progreso del curso: 100 % y 7 bloques completados.
-    - Certificado: descarga del PDF verificando cabecera `%PDF-` y tamaño.
+    - Progreso parcial: 83 %, 6 bloques completados y certificado pendiente;
+      progreso final: 100 % y 7 bloques completados.
+    - Certificado: descarga del PDF verificando cabecera `%PDF-` y tamaño; vista
+      previa con nombre y cédula del perfil.
     - Configuración: modo oscuro on/off, tamaño de texto grande/pequeño/medio,
       persistencia tras recargar, exportación de logs JSON/TXT/CSV íntegra, eco
       de depuración on/off y limpieza de registros (vuelve a registrar actividad
       sin errores).
-    - Usuario nuevo: progreso aislado (0 %), vista previa del certificado
-      editable (nombre/fecha) y certificado bloqueado (sin `POST` ni descarga).
+    - Usuario nuevo: preferencias propias (modo oscuro y texto grande) sin
+      tocar las del primero, progreso aislado (0 %, 7 bloques no iniciados),
+      vista previa del certificado editable (nombre/fecha) y certificado
+      bloqueado (sin `POST` ni descarga).
     - Cierre de sesión: cancelar mantiene la sesión; confirmar deja `login`
       vacío, muestra "Sesión cerrada" y redirige a `/login`; el guard vuelve a
       proteger las rutas privadas. Sesión expirada (24 h): se cierra sola y pide
       login.
-    - Banner y chip globales de "Sin conexión" visibles sin red y restaurados al
-      reconectar.
+    - Banner y chip globales de "Sin conexión" visibles sin red; la página de
+      progreso avisa y muestra 83 % offline; al reconectar el banner desaparece,
+      el chip vuelve a "En línea" y se muestra el toast "Conexión restaurada".
   - Evidencias nuevas en `resumen.json`: `apiRequests` (intentos `POST`),
     `syncedOps`, `skippedSyncLogs` y `testEmailB`; capturas por escenario.
 - **Bug encontrado por el E2E y corregido** (`fix(config): aplica las clases CSS reales del tamaño de texto`):
@@ -81,9 +92,9 @@ Rama `test/e2e-idempotency` sobre Integration `bdeba63` (PR #108):
     Configuración.
   - Corrida del build local con el fix (compilado con
     `OVA_ENVIRONMENT=Integration` y servido en `http://127.0.0.1:8090`, mismo
-    Supabase de Integration, navegador visible): **37/37 pasos OK**,
-    `RESULTADO: OK`, 8 escrituras HTTP 201 y 5 omisiones de idempotencia sin
-    petición, 0 errores de página.
+    Supabase de Integration, navegador visible): **40/40 pasos OK**,
+    `RESULTADO: OK`, 9 escrituras HTTP 201, 9 intentos `POST` y 5 omisiones de
+    idempotencia sin petición, 0 errores de página.
 - Documentación actualizada: [33 - Prueba E2E del curso con navegador visible](./33-e2e-web-smoke.md)
   y [17 - Known Issues and Technical Debt](./17-known-issues-and-tech-debt.md).
 
