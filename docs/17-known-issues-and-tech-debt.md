@@ -1,18 +1,31 @@
 \# 17 - Known Issues and Technical Debt
 
-> **Estado CI/CD y calidad (19 de diciembre de 2026):** la pipeline de
-> tres ambientes está implementada y validada en ejecuciones reales; la
-> cadena Integration → Laboratory → main se promovió con PRs manuales y
-> producción quedó en `43c18b7` (builds Integration #37, Laboratory #5 y
-> main #26, todos `SUCCESS`). **188 pruebas**, cobertura de líneas
-> **90.93 %**, lint limpio, `npm audit` en **0 vulnerabilidades** y 74/74
-> pruebas Pester. Quality Gate informativo (gate «OVA Nequi - Código
-> completo», predeterminado en los tres proyectos) y SonarQube apagado al
-> final de cada pipeline. Las incidencias 08 («Sin CI/CD»), 03 (Secure
-> Storage) y 06 (testing) están resueltas; la deuda restante vigente es la
-> autenticación remota (02, 11), E2E (07), idempotencia/duplicados,
-> PWA completa (04) y firma release. Incidencias abiertas conocidas de
-> este ciclo:
+> **Estado CI/CD y calidad (23 de diciembre de 2026, con la rama
+> `chore/tech-debt-batch`):** la cadena Integration → Laboratory → main se
+> promovió con PRs manuales (#102, #104, #105) y producción quedó en
+> `5cbc893` (Laboratory `b8565da`; pipelines Laboratory #12 y
+> OVA-Nequi-Pipeline #33 `SUCCESS`; GitHub Actions ci.yml #360 y
+> android-apk.yml #276). **245 pruebas**, cobertura de líneas **95.93 %**
+> (meta ≥ 95 %), lint limpio, `npm audit` en **0 vulnerabilidades** y
+> 82/82 pruebas Pester. E2E web completo **19/19 pasos** con fase sin red,
+> ejecutado y validado en los tres ambientes (evidencias en producción);
+> pruebas manuales de la APK en TECNO KN8 (Android 16) con y sin conexión:
+> OK, 0 errores funcionales, 0 crashes. Quality Gate informativo y
+> SonarQube apagado al final de cada pipeline.
+>
+> **Incidencias resueltas:** 03 (Secure Storage), 05 (package ID
+> `io.github.gustavof16.ovanequi`), 06 (testing), 07 (E2E) y 08 (CI/CD),
+> además de las deudas A/B/C/E (appName, engines, polyfills, box-shadow).
+> En esta misma rama se cerró la **idempotencia de sincronización** y se
+> trató la **apertura lenta inicial** (detalles más abajo); esta última
+> queda pendiente de revalidación en APK.
+>
+> **Deuda restante vigente:** autenticación remota e identidad
+> verificada (02, 11), upsert por usuario en Supabase (requiere identidad
+> remota), PWA completa (04), gestión de contraseñas (10), resolución de
+> conflictos offline (12), firma release para Play Store, Quality Gate
+> bloqueante, dependencias bloqueadas por peers y `npm ci` lento.
+> Incidencias abiertas conocidas de este ciclo:
 > - Aviso cosmético del builder de pruebas de Angular 22 sobre
 >   `polyfills.ts`/`zone-flags.ts` (resuelto el 23/12/2026) (el archivo sí entra en el bundle).
 > - WARN de resaltado SCSS (resuelto el 23/12/2026) de `home.page.scss` en Sonar (no impide el
@@ -23,6 +36,21 @@
 > - `npm ci` puede ser muy lento según la red (hasta 49 min en
 >   Laboratory); los cortes transitorios de SonarQube se absorben con
 >   reintentos.
+> - **Deuda tratada (23/12/2026, rama `chore/tech-debt-batch`):
+>   apertura lenta la primera vez tras instalar una APK nueva.** Causa
+>   raíz verificada: al confirmar la actualización de la PWA,
+>   `AppComponent` recarga la página (`location.reload()`); ese nuevo
+>   contexto de la WebView vuelve a inicializar el diagnóstico (una vez
+>   por contexto, con el mismo `sessionId` conservado en localStorage) y
+>   la conexión SQLite anterior quedaba abierta solo en el lado nativo,
+>   con lo que `createConnection` respondía `Connection <base> already
+>   exists`. Fix aplicado: `initDB` cierra las conexiones huérfanas con
+>   `checkConnectionsConsistency()` antes de crear la nueva (el flujo de
+>   recuperación existente se conserva como respaldo). El comportamiento
+>   y la espera del Service Worker **no se tocaron**. Queda **pendiente
+>   la revalidación en APK** (TECNO KN8) para confirmar que el mensaje ya
+>   no aparece. Evidencias previas: exportación de diagnóstico y captura
+>   de logcat del 23/12/2026 (0 errores funcionales, 0 crashes).
 > - OnPush es el default de Angular 22. Las 3 suscripciones a `online$`
 >   sin `markForCheck()` (recibir-pagos, pagar-servicios y certificados) se
 >   corrigieron con pruebas en la rama `fix/onpush-mark-for-check`
@@ -66,14 +94,18 @@
 > necesarios. Las alertas restantes requieren evaluación y validación antes de
 > actualizar dependencias fuera de sus rangos compatibles.
 
-> Deuda pendiente: al guardar nuevamente una encuesta o un certificado se
-> insertan filas adicionales en Supabase. Los reintentos de sincronización
-> también pueden duplicar operaciones; las capturas no identifican por sí solas
-> cuál fue la causa de cada fila. Se acordó conservar cada simulación
-> intencional como historial y actualizar la encuesta y el certificado por
-> usuario. Antes de aplicar esas reglas se requiere identidad remota verificada,
-> idempotencia y una estrategia para conservar los datos antiguos y la cola
-> offline. No se han modificado ni eliminado los registros existentes.
+> **Deuda tratada (23/12/2026, rama `chore/tech-debt-batch`):
+> idempotencia de sincronización.** Cada guardado crea un solo ítem de
+> cola con ID estable (`crypto.randomUUID()`) y el envío consulta un
+> registro local de confirmaciones antes de mandar: por ID (reintento
+> tras un corte entre el 201 y vaciar la cola) y, para encuesta y
+> certificado, por huella de contenido del mismo usuario (re-guardado
+> idéntico). Las simulaciones se conservan como historial, tal como se
+> acordó. La clave publicable no puede leer (GET responde 401), así que
+> la deduplicación es **100 % cliente**: no se modificó ningún esquema ni
+> política RLS. **Sigue pendiente** el upsert por usuario en Supabase
+> (requiere identidad remota verificada, incidencias 02/11) y no se han
+> borrado ni modificado los registros duplicados existentes.
 
 > Deuda aceptada temporalmente: el Quality Gate de SonarQube será informativo
 > en Integration, Laboratory y main durante el desarrollo. Antes de pasar a un
@@ -504,11 +536,10 @@ Alta
 
 
 
-Preparado.
-
-
-
-No implementado.
+Resuelto: el almacenamiento seguro opera con
+`@aparajita/capacitor-secure-storage` en `StorageService` (prefijo de
+ambiente `ova-nequi:*`), con pruebas unitarias y validación manual en la
+APK del 23/12/2026.
 
 
 
@@ -708,7 +739,10 @@ Media
 
 
 
-Pendiente.
+Resuelto (PR #102, 23/12/2026): `io.github.gustavof16.ovanequi` como
+namespace y applicationId de producción, con flavors
+`.integration`/`.laboratory`, deep link y etiquetas «OVA Nequi»/
+«OVA Nequi Dev»/«OVA Nequi Lab».
 
 
 
@@ -806,6 +840,10 @@ Resuelto y verificado por GitHub Actions (CI 48171040965): lint, 30 pruebas,
 build de producción y Docker smoke test pasaron. Se agregaron pruebas de inicio
 de sesión, generación de certificados y acceso SQL; las suites existentes cubren
 registro, redacción de datos sensibles, sesiones y sincronización offline.
+Actualizado el 23/12/2026: la suite tiene **245 pruebas** con **95.93 %** de
+cobertura de líneas (meta ≥ 95 %), lint limpio y `npm audit` en 0; en la rama
+`chore/tech-debt-batch` se sumaron las pruebas de idempotencia de
+sincronización y de cierre de conexiones SQLite.
 
 
 
@@ -840,8 +878,9 @@ registro, redacción de datos sensibles, sesiones y sincronización offline.
 
 
 Estas pruebas son unitarias; no sustituyen pruebas end-to-end ni la validación
-del plugin SQLite en un dispositivo Android real. La cobertura end-to-end se
-mantiene como deuda independiente en la Incidencia 07.
+del plugin SQLite en un dispositivo Android real. La cobertura end-to-end quedó
+resuelta en la Incidencia 07 (E2E web 19/19 con y sin red); la validación en
+dispositivo real se hizo con pruebas manuales de la APK (23/12/2026).
 
 
 
@@ -873,7 +912,15 @@ Media
 
 
 
-Pendiente.
+Resuelto (23/12/2026): `scripts/e2e-web-smoke.mjs` ejecuta un recorrido
+completo de 19 pasos en Chromium (registro/login, guardas, módulos,
+simulación, encuesta, progreso, certificado y descarga del PDF) con dos
+fases —con red y sin red (`context.setOffline(true)`) con resincronización
+de la cola—, detecta automáticamente el ambiente (producción usa
+`http://main.localhost:8080`) y guarda screenshots y un resumen de
+evidencias. Se ejecutó en los tres ambientes; en producción cerró **19/19**
+con 0 errores de página y escrituras HTTP 201. Disponible como
+`npm run test:e2e`.
 
 
 
@@ -923,7 +970,11 @@ Media
 
 
 
-No implementado.
+Resuelto (diciembre de 2026): pipeline de tres ambientes en Jenkins
+(`Jenkinsfile` por ambiente: calidad, pruebas, SonarQube encendido y
+apagado automáticamente, Docker y despliegue a 8082/8083/8080) más GitHub
+Actions (`ci.yml` y `android-apk.yml`). Las promociones entre ambientes
+son solo por PR manuales.
 
 
 
