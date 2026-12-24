@@ -7,6 +7,11 @@ como un usuario real (registro, login, los cinco módulos obligatorios,
 progreso local, logs internos y certificado) y muestre el proceso en el
 navegador, además de validar que no haya errores en la aplicación web.
 
+Incluye escenarios de duplicados con y sin conexión para comprobar la
+idempotencia de la sincronización: encuesta y certificado no se insertan dos
+veces, las simulaciones sí (son historial) y un elemento ya sincronizado no se
+reenvía ni en petición HTTP.
+
 A diferencia de las pruebas unitarias (`npm test`, Vitest), esta prueba:
 
 - se ejecuta contra la aplicación **desplegada** y detecta sola el ambiente
@@ -64,13 +69,18 @@ concreto (por ejemplo, probar un puerto distinto).
 7. Módulo enviar dinero (3 respuestas correctas).
 8. Módulo recibir pagos (opción segura).
 9. Módulo pagar servicios (crucigrama 100 % y sopa de letras).
-10. Módulo simulación.
-11. Módulo encuesta.
-12. Progreso local del curso al 100 % en los 5 módulos.
-13. Modo sin conexión: encuesta, simulación y certificado se encolan sin salir a Supabase y se sincronizan al reconectar.
-14. Certificado: `POST /certificates` y descarga del PDF.
-15. Monitoreo de 22 s (un ciclo del sondeo de conectividad).
-16. Logs internos sin entradas de nivel `error`.
+10. Módulo simulación: un `POST /simulations`.
+11. Módulo encuesta: un `POST /surveys`; guarda su ID y su huella `fp:survey:` en `syncedOps`.
+12. Encuesta duplicada con red: mismo contenido y nuevo guardado → sin `POST` nuevo (ni intento), log `Envío omitido, ya sincronizado`.
+13. Simulación duplicada con red: mismo contenido → sí se inserta (historial) y no se guarda huella `fp:simulation:`.
+14. Progreso local del curso al 100 % en los 5 módulos.
+15. Modo sin conexión: se encolan dos encuestas, dos simulaciones y dos certificados (6 elementos, mismo contenido y distinto ID); no sale ningún `POST` sin red; al reconectar se insertan 1 encuesta, 2 simulaciones y 1 certificado y se omiten 2 duplicados.
+16. Certificado duplicado con red tras recargar la página: sin `POST` nuevo (la huella persiste en `localStorage`).
+17. Certificado: descarga del PDF.
+18. Reintento de un ID ya sincronizado (corte entre el HTTP 201 y el vaciado de la cola): sin `POST` nuevo.
+19. Otro usuario con el mismo contenido: sí se inserta (la huella incluye el correo).
+20. Monitoreo de 22 s (un ciclo del sondeo de conectividad).
+21. Logs internos sin entradas de nivel `error`.
 
 ## Logs que muestra
 
@@ -91,8 +101,12 @@ concreto (por ejemplo, probar un puerto distinto).
 
 Cada ejecución crea una carpeta en `%TEMP%\ova-nequi-e2e-<fecha>` con:
 
-- capturas de cada módulo (`01-login.png` … `12-final.png`);
-- `resumen.json` (pasos, hosts, escrituras API, errores de consola/red);
+- capturas de cada módulo y escenario (`01-login.png` … `13-final.png`,
+  incluidas `09b-encuesta-duplicada-omitida.png`,
+  `09c-simulacion-duplicada-historial.png`, `10a-offline-encolado.png`,
+  `12b-reintento-mismo-id.png` y `12c-segundo-usuario.png`);
+- `resumen.json` (pasos, hosts, escrituras API, intentos POST, `syncedOps`,
+  omisiones por idempotencia, errores de consola/red);
 - `logs-aplicacion.json` (todos los logs internos);
 - `certificado-nequi.pdf`.
 
@@ -115,6 +129,13 @@ Desktop/WSL2 o reutilización de keep-alive), no en la aplicación.
 - Cada corrida crea un usuario de prueba local y una fila ficticia en
   `surveys`, `simulations` y `certificates` de Supabase; se pueden borrar
   desde el dashboard.
+- Los pasos de duplicados cuentan intentos de `POST` y respuestas `2xx` a
+  `/rest/v1/surveys|simulations|certificates`, y verifican el registro
+  `syncedOps` y el log `Envío omitido, ya sincronizado`; requieren un build
+  con la idempotencia de sincronización (`src/app/services/sync-idempotency.ts`,
+  Integration en adelante).
+- Las simulaciones no se deduplican por contenido: un guardado idéntico
+  produce una fila nueva a propósito (historial).
 - Los `401` del sondeo de conectividad a Supabase y las peticiones
   `ERR_ABORTED` por navegación son esperados y se clasifican aparte.
 - Los cortes de red transitorios (`ERR_CONNECTION_RESET`) se reportan como

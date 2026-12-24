@@ -913,14 +913,21 @@ Media
 
 
 Resuelto (23/12/2026): `scripts/e2e-web-smoke.mjs` ejecuta un recorrido
-completo de 19 pasos en Chromium (registro/login, guardas, módulos,
-simulación, encuesta, progreso, certificado y descarga del PDF) con dos
-fases —con red y sin red (`context.setOffline(true)`) con resincronización
-de la cola—, detecta automáticamente el ambiente (producción usa
+completo en Chromium (registro/login, guardas, módulos, simulación,
+encuesta, progreso, certificado y descarga del PDF) con dos fases —con red y
+sin red (`context.setOffline(true)`) con resincronización de la cola—,
+detecta automáticamente el ambiente (producción usa
 `http://main.localhost:8080`) y guarda screenshots y un resumen de
 evidencias. Se ejecutó en los tres ambientes; en producción cerró **19/19**
 con 0 errores de página y escrituras HTTP 201. Disponible como
 `npm run test:e2e`.
+
+Ampliado (24/12/2026): 23 pasos con escenarios de duplicados para la
+idempotencia de la sincronización (encuesta duplicada con red, simulación
+duplicada como historial, seis elementos con duplicados encolados sin
+conexión y sincronizados al reconectar, certificado duplicado tras recargar,
+reintento de un mismo ID y segundo usuario con el mismo contenido). Corrida
+en Integration (8082, navegador visible): **23/23 OK**, 0 errores de página.
 
 
 

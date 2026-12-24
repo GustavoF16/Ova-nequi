@@ -4,6 +4,36 @@
 
 \# Historial de Cambios
 
+## Actualización 24 de diciembre de 2026 (13) — E2E con escenarios de duplicados para la idempotencia
+
+Rama `test/e2e-idempotency` sobre Integration `bdeba63`:
+
+- `scripts/e2e-web-smoke.mjs` ampliado de 19 a **23 pasos**: además del
+  recorrido con red y sin red, intenta insertar duplicados y verifica la
+  idempotencia de sincronización (`src/app/services/sync-idempotency.ts`):
+  - Encuesta duplicada con red: mismo contenido y nuevo guardado → sin `POST`
+    nuevo (ni intento), log `Envío omitido, ya sincronizado`.
+  - Simulación duplicada con red: mismo contenido → se inserta de nuevo
+    (historial) y no se guarda huella `fp:simulation:`.
+  - Sin conexión: dos encuestas, dos simulaciones y dos certificados quedan
+    encolados (6 elementos con mismo contenido y distinto ID); ningún `POST`
+    sale sin red; al reconectar se insertan 1 encuesta, 2 simulaciones y 1
+    certificado y se omiten 2 duplicados.
+  - Certificado duplicado con red tras recargar la página: sin `POST` nuevo (la
+    huella en `syncedOps` persiste en `localStorage`).
+  - Reintento de un ID ya sincronizado (corte entre el HTTP 201 y el vaciado de
+    la cola): se omite sin duplicar.
+  - Segundo usuario con el mismo contenido: sí se inserta (la huella incluye
+    el correo).
+- Evidencias nuevas en `resumen.json`: `apiRequests` (intentos `POST`),
+  `syncedOps`, `skippedSyncLogs` y `testEmailB`; capturas por escenario.
+- Corrida real en Integration (`http://integration.localhost:8082`, navegador
+  visible): **23/23 pasos OK**, 8 escrituras HTTP 201, 8 intentos `POST` (las
+  5 omisiones no generaron petición), 0 errores de página, 0 peticiones
+  fallidas, `RESULTADO: OK`.
+- Documentación actualizada: [33 - Prueba E2E del curso con navegador visible](./33-e2e-web-smoke.md)
+  y [17 - Known Issues and Technical Debt](./17-known-issues-and-tech-debt.md).
+
 ## Actualización 23 de diciembre de 2026 (12) — Lote de deudas técnicas: idempotencia, apertura lenta e inventario
 
 Rama `chore/tech-debt-batch` (renombrada desde `docs/tech-debt-slow-first-open`),
