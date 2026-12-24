@@ -4,6 +4,103 @@
 
 \# Historial de Cambios
 
+## Actualización 24 de diciembre de 2026 (13) — E2E ampliado: duplicados/idempotencia y escenarios funcionales
+
+Rama `test/e2e-idempotency` sobre Integration `bdeba63` (PR #108):
+
+- `scripts/e2e-web-smoke.mjs` ampliado de 19 a **40 pasos**:
+  - **Idempotencia / duplicados** (con red, sin red y tras recargar):
+    - Encuesta duplicada con red: mismo contenido y nuevo guardado → sin `POST`
+      nuevo (ni intento), log `Envío omitido, ya sincronizado`.
+    - Simulación duplicada con red: mismo contenido → se inserta de nuevo
+      (historial) y no se guarda huella `fp:simulation:`.
+    - Sin conexión: dos encuestas, dos simulaciones y dos certificados quedan
+      encolados (6 elementos con mismo contenido y distinto ID); ningún `POST`
+      sale sin red; al reconectar se insertan 1 encuesta, 2 simulaciones y 1
+      certificado y se omiten 2 duplicados.
+    - Certificado duplicado con red tras recargar la página: sin `POST` nuevo (la
+      huella en `syncedOps` persiste en `localStorage`).
+    - Reintento de un ID ya sincronizado (corte entre el HTTP 201 y el vaciado de
+      la cola): se omite sin duplicar.
+    - Segundo usuario con el mismo contenido: sí se inserta (la huella incluye
+      el correo).
+    - Certificado con otro nombre/fecha: contenido distinto → sí se inserta
+      (nueva huella `fp:certificate:`).
+  - **Funcionalidades nuevas cubiertas**:
+    - Guards de todas las rutas privadas sin sesión (`/home`, `/certificados`,
+      `/modulos`, `/enviar-dinero`, `/recibir-pagos`, `/pagar-servicios`,
+      `/simulaciones`, `/encuestas`, `/configuracion`, `/progreso`).
+    - Validaciones de registro (campos vacíos, faltantes de correo/contraseña,
+      correo inválido, cédula inválida de 5 y 11 dígitos, contraseña débil de 7
+      caracteres/sin mayúscula/sin dígito, contraseñas distintas, correo ya
+      existente con cédula de 6 y contraseña de 8 válidos).
+    - Validaciones de login (campos vacíos, correo inválido, usuario inexistente
+      y contraseña incorrecta).
+    - Inicio de sesión con el correo en mayúsculas (se normaliza a minúsculas).
+    - La sesión persiste tras recargar la página.
+    - PWA: service worker `ngsw-worker.js` controlando la página y manifest con
+      iconos.
+    - Menú principal: las 6 tarjetas navegan a su sección (`/simulaciones`,
+      `/encuestas`, `/configuracion`, `/progreso`, `/certificados`, `/modulos`).
+    - Módulos educativos: video, subtítulos VTT propios, rechazo de archivo no
+      VTT y los 3 enlaces de módulo navegan a su lección; progreso del bloque
+      `modulos` al 100 %.
+    - Enviar dinero: sin respuestas, respuesta parcial (1 de 3), intento fallido
+      (0 %) y acierto (100 %).
+    - Recibir pagos: sin selección, dos opciones incorrectas (50 %) y correcta
+      (100 %, historial de 3 intentos).
+    - Pagar servicios: crucigrama 75 % → 100 %, sopa de letras 2/4 (desmarcar y
+      volver a marcar) → 4/4 e historial de 4 intentos.
+    - Simulación: formulario vacío, sin número, monto 0 y monto negativo
+      rechazados, envío y precarga tras recargar. Encuesta: sin responder y
+      respuesta parcial (solo pregunta1 y solo pregunta2) rechazadas sin
+      guardarse, envío y precarga tras recargar.
+    - Progreso parcial: 83 %, 6 bloques completados y certificado pendiente;
+      progreso final: 100 % y 7 bloques completados.
+    - Certificado: descarga del PDF verificando cabecera `%PDF-` y tamaño, sin
+      escrituras en Supabase; vista previa con nombre y cédula del perfil.
+    - Configuración: modo oscuro on/off con persistencia tras recargar, tamaño
+      de texto grande/pequeño/medio, persistencia tras recargar, exportación de
+      logs JSON/TXT/CSV íntegra, eco de depuración on/off y limpieza de
+      registros (vuelve a registrar actividad sin errores).
+    - Usuario nuevo: preferencias propias (modo oscuro y texto grande) sin
+      tocar las del primero, progreso aislado (0 %, 7 bloques no iniciados),
+      vista previa del certificado editable (nombre/fecha) y certificado
+      bloqueado (sin `POST` ni descarga).
+    - Cierre de sesión: cancelar mantiene la sesión; confirmar deja `login`
+      vacío, muestra "Sesión cerrada" y redirige a `/login`; el guard vuelve a
+      proteger las rutas privadas. Sesión expirada (24 h): se cierra sola y pide
+      login.
+    - Banner y chip globales de "Sin conexión" visibles sin red; la página de
+      progreso avisa y muestra 83 % offline; al reconectar el banner desaparece,
+      el chip vuelve a "En línea" y se muestra el toast "Conexión restaurada".
+  - Evidencias nuevas en `resumen.json`: `apiRequests` (intentos `POST`),
+    `syncedOps`, `skippedSyncLogs` y `testEmailB`; capturas por escenario.
+- **Bug encontrado por el E2E y corregido** (`fix(config): aplica las clases CSS reales del tamaño de texto`):
+  - `ConfiguracionPage.aplicarConfiguracion()` agregaba
+    `text-${tamanoTexto}` (`text-pequeno`/`text-medio`/`text-grande`) mientras
+    `global.scss` define `text-small`/`text-medium`/`text-large`, y nunca
+    eliminaba la clase anterior (el `remove` también usaba los nombres en
+    inglés). El tamaño de texto no se aplicaba por CSS y las clases se
+    acumulaban en `body`.
+  - Fix: mapeo explícito `pequeno → text-small`, `medio → text-medium`,
+    `grande → text-large` en `src/app/pages/configuracion/configuracion.page.ts`.
+  - Pruebas: `configuracion.page.spec.ts` actualizado a las clases CSS reales y
+    nueva prueba de reemplazo de clase → **246 pruebas** en total.
+- Validación:
+  - `node --check scripts/e2e-web-smoke.mjs` ✅, `npm run lint` ✅,
+    `npm test` ✅ (246/246, 95.93 % de líneas).
+  - Corrida de la versión de 34 pasos contra Integration desplegado (`bdeba63`,
+    8082, navegador visible): 33/34 OK; el único fallo fue el bug de clases de
+    Configuración.
+  - Corrida del build local con el fix (compilado con
+    `OVA_ENVIRONMENT=Integration` y servido en `http://127.0.0.1:8090`, mismo
+    Supabase de Integration, navegador visible): **40/40 pasos OK**,
+    `RESULTADO: OK`, 9 escrituras HTTP 201, 9 intentos `POST` y 5 omisiones de
+    idempotencia sin petición, 0 errores de página.
+- Documentación actualizada: [33 - Prueba E2E del curso con navegador visible](./33-e2e-web-smoke.md)
+  y [17 - Known Issues and Technical Debt](./17-known-issues-and-tech-debt.md).
+
 ## Actualización 23 de diciembre de 2026 (12) — Lote de deudas técnicas: idempotencia, apertura lenta e inventario
 
 Rama `chore/tech-debt-batch` (renombrada desde `docs/tech-debt-slow-first-open`),

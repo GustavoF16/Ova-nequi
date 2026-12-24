@@ -67,7 +67,7 @@ describe('ConfiguracionPage', () => {
     expect(component.modoOscuro()).toBe(true);
     expect(component.tamanoTexto()).toBe('grande');
     expect(document.body.classList.contains('dark')).toBe(true);
-    expect(document.body.classList.contains('text-grande')).toBe(true);
+    expect(document.body.classList.contains('text-large')).toBe(true);
   });
 
   it('usa la configuración global cuando el usuario no tiene una', async () => {
@@ -76,7 +76,24 @@ describe('ConfiguracionPage', () => {
     await component.cargarConfiguracion();
 
     expect(component.tamanoTexto()).toBe('pequeno');
-    expect(document.body.classList.contains('text-pequeno')).toBe(true);
+    expect(document.body.classList.contains('text-small')).toBe(true);
+  });
+
+  it('reemplaza la clase de tamaño anterior al cambiar el tamaño de texto', async () => {
+    storageService.loadLogin.mockResolvedValue({ email: 'ana@example.com' });
+    component.tamanoTexto.set('grande');
+
+    await component.cambiarTexto();
+
+    expect(document.body.classList.contains('text-large')).toBe(true);
+
+    component.tamanoTexto.set('pequeno');
+
+    await component.cambiarTexto();
+
+    expect(document.body.classList.contains('text-small')).toBe(true);
+    expect(document.body.classList.contains('text-large')).toBe(false);
+    expect(document.body.classList.contains('text-medium')).toBe(false);
   });
 
   it('guarda el modo oscuro del usuario y lo aplica', async () => {
