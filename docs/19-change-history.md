@@ -4,6 +4,75 @@
 
 \# Historial de Cambios
 
+## Actualización 23 de diciembre de 2026 (12) — Lote de deudas técnicas: idempotencia, apertura lenta e inventario
+
+Rama `chore/tech-debt-batch` (renombrada desde `docs/tech-debt-slow-first-open`),
+5 commits sobre Integration `724129f`:
+
+- **Idempotencia de sincronización** (`fix(sync): idempotencia de sincronización con ID estable de cliente`):
+  - Cada guardado (encuesta, simulación, certificado) crea **un solo**
+    `PendingSyncItem` con ID estable `crypto.randomUUID()` compartido entre el
+    envío directo y la cola (antes el envío directo mandaba `id: ''` y la cola
+    generaba un ID nuevo en cada reintento).
+  - `sendPendingItem` consulta un registro local `syncedOps` (tope 100 entradas,
+    prefijo de ambiente) antes de POSTear: por `id:<id de cola>` (reintento tras
+    un corte entre el 201 y vaciar la cola) y, para encuesta/certificado, por
+    huella de contenido del mismo usuario (`fp:<tipo>:<huella>`, FNV-1a de 64
+    bits sobre JSON canónico con claves ordenadas). Las simulaciones no se
+    deduplican por contenido: se conservan como historial.
+  - La clave publicable de Supabase no puede leer (GET → 401), por lo que la
+    deduplicación es **100 % cliente**: no se modificó ningún esquema ni
+    política RLS.
+  - Nuevo módulo puro `src/app/services/sync-idempotency.ts` (sin dependencias
+    de Angular, todo el cálculo testeable de forma aislada).
+- **Fix de bloqueo circular `init` ↔ `flush`** destapado por las nuevas
+  pruebas: `init()` llamaba `flushPendingSyncQueue()` aunque el flush ya estuviera
+  en curso (caso en que el init es disparado desde `loadValue` dentro de ese
+  mismo flush), y el flush devolvía la promesa que esperaba al `init`: la primera
+  sincronización de una instancia nueva quedaba colgada para siempre. Ahora
+  `init()` no relanza el flush si ya hay uno en curso; el flush externo se
+  encarga de la cola.
+- **Pruebas** (`test: cubre la idempotencia de sincronización`): 19 pruebas
+  nuevas (**245 en total**) — módulo puro (JSON canónico, huellas estables por
+  contenido/usuario/tipo, tipos deduplicables, tope del registro) y
+  comportamiento: reintento de un elemento confirmado sin duplicar, re-guardado
+  idéntico sin reenviar, contenido nuevo sí envía, simulaciones idénticas como
+  historial y supervivencia del registro a una recarga (instancia nueva con el
+  mismo almacenamiento y cola pendiente idéntica).
+- **Apertura lenta inicial** (`fix(app): cierra la conexión SQLite huérfana antes de crear la nueva tras recargar`):
+  - Causa raíz verificada: al confirmar la actualización de la PWA,
+    `AppComponent` ejecuta `location.reload()`; el nuevo contexto vuelve a
+    inicializar el diagnóstico (una vez por contexto, con el mismo `sessionId`
+    conservado en localStorage — por eso las dos entradas comparten sesión) y la
+    conexión SQLite anterior quedaba abierta solo en el lado nativo, con lo que
+    `createConnection` respondía `Connection <base> already exists`.
+  - Fix: cuando el diccionario JS no tiene la conexión, `initDB` llama
+    `checkConnectionsConsistency()` antes de crear la nueva (deriva sus claves
+    del diccionario JS vacío, así que el nativo cierra en silencio las
+    huérfanas con `closeAllConnections`); el flujo de recuperación existente
+    (cerrar y recrear) se conserva como respaldo. El comportamiento y la espera
+    del Service Worker **no se tocaron**.
+  - Queda **pendiente revalidar en APK** (TECNO KN8) para confirmar que el
+    mensaje ya no aparece en logcat.
+- **Inventario** (`docs(17): actualiza el inventario de deuda técnica al estado real`):
+  - Encabezado nuevo con el estado real: producción `5cbc893`, cadena de PRs
+    #102/#104/#105, pipelines Laboratory #12 y OVA-Nequi-Pipeline #33 `SUCCESS`,
+    GH Actions ci.yml #360 y android-apk.yml #276, **245 pruebas** con **95.93 %**
+    de cobertura de líneas, `npm audit` 0, Pester 82/82, E2E 19/19 en los tres
+    ambientes y pruebas manuales de la APK OK.
+  - Incidencias marcadas como **resueltas**: 03 (Secure Storage), 05 (package
+    ID `io.github.gustavof16.ovanequi`), 06 (testing, con números
+    actualizados), 07 (E2E, con detalle del script) y 08 (CI/CD, con detalle
+    de Jenkins + GitHub Actions).
+  - Deudas de **idempotencia** y **apertura lenta** marcadas como tratadas,
+    dejando explícito lo que sigue pendiente: upsert por usuario en Supabase
+    (requiere identidad remota, incidencias 02/11) y revalidación en APK.
+- Validación de esta rama: `npm run lint` limpio, **245/245 pruebas** con
+  **95.93 %** de cobertura de líneas (meta ≥ 95 %).
+- Límites acordados: no se borraron ni modificaron filas existentes en Supabase;
+  no se tocó RLS; los duplicados ya creados quedan para una futura limpieza con
+  aprobación explícita; browserslist (D) y licencia (F) siguen fuera de este
+  lote; Supabase Auth (02/11) queda como rama aparte.
 ## Actualización 23 de diciembre de 2026 (11) — Deuda técnica: apertura lenta inicial
 
 - Se registró en [17 - Known Issues and Technical Debt](./17-known-issues-and-tech-debt.md)
