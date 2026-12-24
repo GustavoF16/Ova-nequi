@@ -4,6 +4,20 @@
 
 \# Historial de Cambios
 
+## Actualización 23 de diciembre de 2026 (11) — Deuda técnica: apertura lenta inicial
+
+- Se registró en [17 - Known Issues and Technical Debt](./17-known-issues-and-tech-debt.md)
+  una deuda pendiente detectada en pruebas manuales sobre la APK de
+  Integration: el **primer arranque** tras instalar la APK nueva tarda
+  unos segundos o un minuto, por la actualización del Service Worker y la
+  doble inicialización del sistema de diagnóstico (mensaje Chromium
+  `CreateConnection: Connection ova_nequi_db_<ambiente> already exists`).
+- Pruebas manuales con y sin conexión en TECNO KN8 (Android 16): ambas
+  **OK** — 3 escrituras en Supabase con HTTP 201 en cada fase, cola
+  offline 3/3 resincronizada al reconectar, **0 errores funcionales** y
+  **0 crashes** en logcat.
+- Sin cambios de código: el tema queda **pendiente para tratarse junto
+  con las demás deudas técnicas**.
 ## Actualización 23 de diciembre de 2026 (10) — Limpieza de deuda menor
 
 - `capacitor.config.ts`: `appName` pasa a "OVA Nequi".

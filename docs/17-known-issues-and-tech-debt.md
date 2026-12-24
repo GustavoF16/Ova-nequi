@@ -23,6 +23,19 @@
 > - `npm ci` puede ser muy lento según la red (hasta 49 min en
 >   Laboratory); los cortes transitorios de SonarQube se absorben con
 >   reintentos.
+> - **Deuda abierta (23/12/2026): apertura lenta la primera vez tras
+>   instalar una APK nueva.** El primer arranque tarda unos segundos o un
+>   minuto: el Service Worker aplica la versión nueva
+>   (`VERSION_READY`) y el sistema de diagnóstico se inicializa dos veces,
+>   con lo que Chromium registra `CreateConnection: Connection
+>   ova_nequi_db_<ambiente> already exists`. Validado en TECNO KN8
+>   (Android 16) con pruebas manuales completas con y sin conexión:
+>   **0 errores funcionales, 0 crashes en logcat** y cola offline 3/3
+>   sincronizada con HTTP 201; el síntoma **no se repite** en arrancos
+>   posteriores. Sin cambios de código por ahora: queda **pendiente de
+>   tratar junto con el resto de la deuda técnica** (evitar la doble
+>   inicialización del diagnóstico). Evidencias: exportación de diagnóstico
+>   desde la app y captura de logcat del 23/12/2026.
 > - OnPush es el default de Angular 22. Las 3 suscripciones a `online$`
 >   sin `markForCheck()` (recibir-pagos, pagar-servicios y certificados) se
 >   corrigieron con pruebas en la rama `fix/onpush-mark-for-check`
