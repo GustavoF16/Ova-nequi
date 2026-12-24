@@ -485,4 +485,89 @@ describe('StorageService', () => {
 
         expect(api.saveSurvey).toHaveBeenCalled();
     });
+
+    describe('idempotencia de sincronización', () => {
+        it('omite el reenvío de un elemento confirmado que reaparece en la cola', async () => {
+            await service.saveLogin({ email: 'ana@example.com' });
+            network.setOnline(false);
+            await service.saveSurvey(survey);
+            const [item] = await service.loadPendingSyncQueue();
+
+            network.setOnline(true);
+            expect(await service.flushPendingSyncQueue()).toBe(1);
+            expect(api.saveSurvey).toHaveBeenCalledTimes(1);
+
+            // Simula un corte entre el 201 y limpiar la cola: el mismo ítem
+            // (mismo ID) vuelve a estar pendiente.
+            localStorage.setItem(storageKey('pendingSyncQueue'), JSON.stringify([item]));
+            api.saveSurvey.mockClear();
+
+            expect(await service.flushPendingSyncQueue()).toBe(1);
+            expect(api.saveSurvey).not.toHaveBeenCalled();
+            expect(await service.loadPendingSyncQueue()).toEqual([]);
+        });
+
+        it('no vuelve a enviar una encuesta idéntica ya confirmada', async () => {
+            await service.saveLogin({ email: 'ana@example.com' });
+            await service.saveSurvey(survey);
+            expect(api.saveSurvey).toHaveBeenCalledTimes(1);
+
+            // Mismo contenido y usuario con un ID nuevo: no debe insertar otra fila.
+            await service.saveSurvey(survey);
+
+            expect(api.saveSurvey).toHaveBeenCalledTimes(1);
+            expect(await service.loadPendingSyncQueue()).toEqual([]);
+        });
+
+        it('sí envía la encuesta cuando el contenido cambia', async () => {
+            await service.saveLogin({ email: 'ana@example.com' });
+            await service.saveSurvey(survey);
+            await service.saveSurvey({ respuesta1: 'no', respuesta2: 'si' });
+
+            expect(api.saveSurvey).toHaveBeenCalledTimes(2);
+        });
+
+        it('conserva cada simulación idéntica como historial', async () => {
+            await service.saveLogin({ email: 'ana@example.com' });
+            const simulation = { numero: '3001234567', monto: 50000 };
+
+            await service.saveSimulation(simulation);
+            await service.saveSimulation(simulation);
+
+            expect(api.saveSimulation).toHaveBeenCalledTimes(2);
+        });
+
+        it('el registro sobrevive a una recarga y la cola de una instancia nueva lo respeta', async () => {
+            await service.saveLogin({ email: 'ana@example.com' });
+            await service.saveSurvey(survey);
+            expect(api.saveSurvey).toHaveBeenCalledTimes(1);
+            expect(localStorage.getItem(storageKey('syncedOps'))).toContain('fp:survey:');
+
+            // Cola pendiente con el mismo contenido pero ID distinto, como si la
+            // app se hubiera cerrado antes de vaciarla.
+            localStorage.setItem(storageKey('pendingSyncQueue'), JSON.stringify([{
+                id: 'tras-recarga',
+                userEmail: 'ana@example.com',
+                type: 'survey',
+                data: survey,
+                timestamp: Date.now()
+            }]));
+
+            // "Recarga": instancia nueva con el mismo almacenamiento.
+            TestBed.resetTestingModule();
+            TestBed.configureTestingModule({
+                providers: [
+                    StorageService,
+                    { provide: ApiService, useValue: api },
+                    { provide: DatabaseService, useValue: {} },
+                    { provide: NetworkService, useValue: network }
+                ]
+            });
+            const reloaded = TestBed.inject(StorageService);
+
+            expect(await reloaded.flushPendingSyncQueue()).toBe(1);
+            expect(api.saveSurvey).toHaveBeenCalledTimes(1);
+            expect(await reloaded.loadPendingSyncQueue()).toEqual([]);
+        });
+    });
 });
