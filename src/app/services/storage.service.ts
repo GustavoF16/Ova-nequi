@@ -7,6 +7,12 @@ import { NetworkService } from './network.service';
 import { ApiService } from './api.service';
 import { LoggingService } from './logging.service';
 import { storageKey } from './storage-keys';
+import {
+  SYNCED_OPS_MAX,
+  contentFingerprint,
+  deduplicatesByContent,
+  queueOp
+} from './sync-idempotency';
 
 /** Cada cuánto se reintenta enviar la cola si sigue habiendo pendientes. */
 const PENDING_SYNC_RETRY_MS = 60_000;
@@ -98,6 +104,8 @@ export class StorageService {
   private loggingService = inject(LoggingService);
 
   private pendingSyncItemsKey = 'pendingSyncQueue';
+  /** Operaciones ya confirmadas por el servidor (idempotencia de sincronización). */
+  private syncedOpsKey = 'syncedOps';
   private pendingSyncSubject = new BehaviorSubject<number>(0);
   private pendingSyncFlush: Promise<number> | null = null;
   private surveySaveInProgress = false;
@@ -176,7 +184,12 @@ export class StorageService {
 
     await this.updatePendingSyncCount();
 
-    if (this.networkService.isOnline) {
+    // Reentrada: si el init fue desencadenado desde dentro de un flush (vía
+    // loadValue), no se vuelve a lanzar otro: el flush que espera ya se
+    // encargará de la cola. Sin esta guarda, init → flush → init forma un
+    // bloqueo circular y la primera sincronización de una instancia nueva
+    // queda colgada para siempre.
+    if (this.networkService.isOnline && !this.pendingSyncFlush) {
       await this.flushPendingSyncQueue();
     }
   }
@@ -369,22 +382,18 @@ export class StorageService {
     try {
       await this.saveLocalSurvey(answers);
 
+      const item = await this.createPendingItem('survey', answers);
+
       if (!this.networkService.isOnline) {
-        await this.enqueuePendingSync('survey', answers);
+        await this.enqueuePendingItem(item);
         return;
       }
 
       try {
-        await this.sendPendingItem({
-          id: '',
-          userEmail: await this.getCurrentUserEmailOrThrow(),
-          type: 'survey',
-          data: answers,
-          timestamp: Date.now()
-        });
+        await this.sendPendingItem(item);
       } catch (error) {
         this.loggingService.warn('sync', 'No se pudo sincronizar la encuesta; quedó pendiente.', error);
-        await this.enqueuePendingSync('survey', answers);
+        await this.enqueuePendingItem(item);
       }
 
       await this.flushPendingSyncQueue();
@@ -465,22 +474,18 @@ export class StorageService {
     try {
       await this.saveLocalSimulation(data);
 
+      const item = await this.createPendingItem('simulation', data);
+
       if (!this.networkService.isOnline) {
-        await this.enqueuePendingSync('simulation', data);
+        await this.enqueuePendingItem(item);
         return;
       }
 
       try {
-        await this.sendPendingItem({
-          id: '',
-          userEmail: await this.getCurrentUserEmailOrThrow(),
-          type: 'simulation',
-          data,
-          timestamp: Date.now()
-        });
+        await this.sendPendingItem(item);
       } catch (error) {
         this.loggingService.warn('sync', 'No se pudo sincronizar la simulación; quedó pendiente.', error);
-        await this.enqueuePendingSync('simulation', data);
+        await this.enqueuePendingItem(item);
       }
 
       await this.flushPendingSyncQueue();
@@ -504,22 +509,18 @@ export class StorageService {
     try {
       await this.saveLocalCertificate(data);
 
+      const item = await this.createPendingItem('certificate', data);
+
       if (!this.networkService.isOnline) {
-        await this.enqueuePendingSync('certificate', data);
+        await this.enqueuePendingItem(item);
         return;
       }
 
       try {
-        await this.sendPendingItem({
-          id: '',
-          userEmail: await this.getCurrentUserEmailOrThrow(),
-          type: 'certificate',
-          data,
-          timestamp: Date.now()
-        });
+        await this.sendPendingItem(item);
       } catch (error) {
         this.loggingService.warn('sync', 'No se pudo sincronizar el certificado; quedó pendiente.', error);
-        await this.enqueuePendingSync('certificate', data);
+        await this.enqueuePendingItem(item);
       }
 
       await this.flushPendingSyncQueue();
@@ -660,22 +661,44 @@ export class StorageService {
     this.pendingSyncSubject.next(items.length);
   }
 
-  private async enqueuePendingSync(
+  /**
+   * Crea el ítem de sincronización una sola vez, con un ID estable generado
+   * antes de enviar. El mismo ID se usa para el envío directo y para la cola:
+   * si el directo falla y se encola, el reintento conserva el ID y el registro
+   * de idempotencia puede reconocerlo.
+   */
+  private async createPendingItem(
     type: PendingSyncType,
     data: SurveyAnswers | SimulationData | CertificateData
-  ) {
-    const queue = await this.loadPendingSyncQueue();
-
-    const item: PendingSyncItem = {
-      id: `${Date.now()}-${this.createRandomId()}`,
+  ): Promise<PendingSyncItem> {
+    return {
+      id: this.createClientId(),
       userEmail: await this.getCurrentUserEmailOrThrow(),
       type,
       data,
       timestamp: Date.now()
     };
+  }
+
+  private async enqueuePendingItem(item: PendingSyncItem): Promise<void> {
+    const queue = await this.loadPendingSyncQueue();
+
+    // Un mismo guardado no debe encolarse dos veces si se reintenta.
+    if (queue.some(queued => queued.id === item.id)) {
+      return;
+    }
 
     queue.push(item);
     await this.savePendingSyncQueue(queue);
+  }
+
+  /** ID estable por guardado; `randomUUID` con respaldo en Web Crypto. */
+  private createClientId(): string {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+
+    return `${Date.now()}-${this.createRandomId()}`;
   }
 
   private createRandomId(): string {
@@ -752,6 +775,18 @@ export class StorageService {
   }
 
   private async sendPendingItem(item: PendingSyncItem): Promise<void> {
+    // Idempotencia: si esta operación ya fue confirmada por el servidor, no se
+    // vuelve a enviar (evita filas duplicadas por reintento o re-guardado).
+    if (await this.wasAlreadySynced(item)) {
+      this.loggingService.trace('sync', 'Envío omitido, ya sincronizado', {
+        id: item.id,
+        tipo: item.type,
+        usuario: item.userEmail
+      });
+      await this.markAsSynced(item);
+      return;
+    }
+
     switch (item.type) {
       case 'survey':
         await firstValueFrom(this.apiService.saveSurvey(
@@ -759,21 +794,72 @@ export class StorageService {
           item.userEmail
         ));
         await this.saveLocalSurvey(item.data as SurveyAnswers);
-        return;
+        break;
       case 'simulation':
         await firstValueFrom(this.apiService.saveSimulation(
           item.data as SimulationData,
           item.userEmail
         ));
         await this.saveLocalSimulation(item.data as SimulationData);
-        return;
+        break;
       case 'certificate':
         await firstValueFrom(this.apiService.saveCertificate(
           item.data as CertificateData,
           item.userEmail
         ));
         await this.saveLocalCertificate(item.data as CertificateData);
-        return;
+        break;
+    }
+
+    await this.markAsSynced(item);
+  }
+
+  /**
+   * Idempotencia de sincronización: el ítem ya se confirmó antes (por su ID o,
+   * para encuestas y certificados, por contenido idéntico del mismo usuario).
+   */
+  private async wasAlreadySynced(item: PendingSyncItem): Promise<boolean> {
+    const ops = await this.loadSyncedOps();
+
+    if (ops.includes(queueOp(item.id))) {
+      return true;
+    }
+
+    return deduplicatesByContent(item.type)
+      && ops.includes(contentFingerprint(item.type, item.userEmail, item.data));
+  }
+
+  /** Registra el ítem como confirmado para no enviarlo de nuevo. */
+  private async markAsSynced(item: PendingSyncItem): Promise<void> {
+    const ops = await this.loadSyncedOps();
+    const entries = [queueOp(item.id)];
+
+    if (deduplicatesByContent(item.type)) {
+      entries.push(contentFingerprint(item.type, item.userEmail, item.data));
+    }
+
+    const next = [...ops];
+    for (const entry of entries) {
+      if (!next.includes(entry)) {
+        next.push(entry);
+      }
+    }
+
+    // Se conservan solo las operaciones más recientes para no crecer sin límite.
+    await this.saveValue(this.syncedOpsKey, JSON.stringify(next.slice(-SYNCED_OPS_MAX)));
+  }
+
+  private async loadSyncedOps(): Promise<string[]> {
+    const value = await this.loadValue(this.syncedOpsKey);
+    if (!value) return [];
+
+    try {
+      const parsed = JSON.parse(value) as unknown;
+      return Array.isArray(parsed)
+        ? parsed.filter((entry): entry is string => typeof entry === 'string')
+        : [];
+    } catch {
+      return [];
     }
   }
 
