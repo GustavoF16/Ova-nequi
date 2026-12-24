@@ -31,8 +31,9 @@ Rama `test/e2e-idempotency` sobre Integration `bdeba63` (PR #108):
       `/modulos`, `/enviar-dinero`, `/recibir-pagos`, `/pagar-servicios`,
       `/simulaciones`, `/encuestas`, `/configuracion`, `/progreso`).
     - Validaciones de registro (campos vacíos, faltantes de correo/contraseña,
-      correo inválido, cédula inválida, contraseña débil, contraseñas distintas,
-      correo ya existente).
+      correo inválido, cédula inválida de 5 y 11 dígitos, contraseña débil de 7
+      caracteres/sin mayúscula/sin dígito, contraseñas distintas, correo ya
+      existente con cédula de 6 y contraseña de 8 válidos).
     - Validaciones de login (campos vacíos, correo inválido, usuario inexistente
       y contraseña incorrecta).
     - Inicio de sesión con el correo en mayúsculas (se normaliza a minúsculas).
@@ -42,24 +43,26 @@ Rama `test/e2e-idempotency` sobre Integration `bdeba63` (PR #108):
     - Menú principal: las 6 tarjetas navegan a su sección (`/simulaciones`,
       `/encuestas`, `/configuracion`, `/progreso`, `/certificados`, `/modulos`).
     - Módulos educativos: video, subtítulos VTT propios, rechazo de archivo no
-      VTT y enlace del módulo a `/enviar-dinero`; progreso del bloque `modulos`
-      al 100 %.
-    - Enviar dinero: sin respuestas, intento fallido (0 %) y acierto (100 %).
-    - Recibir pagos: sin selección, opción incorrecta (50 %) y correcta (100 %,
-      historial de 2 intentos).
-    - Pagar servicios: crucigrama 75 % → 100 %, sopa de letras 2/4 → 4/4 e
-      historial de 4 intentos.
-    - Simulación: formulario vacío, monto 0 y monto negativo rechazados, envío y
-      precarga tras recargar. Encuesta: sin responder y respuesta parcial
-      rechazadas, envío y precarga tras recargar.
+      VTT y los 3 enlaces de módulo navegan a su lección; progreso del bloque
+      `modulos` al 100 %.
+    - Enviar dinero: sin respuestas, respuesta parcial (1 de 3), intento fallido
+      (0 %) y acierto (100 %).
+    - Recibir pagos: sin selección, dos opciones incorrectas (50 %) y correcta
+      (100 %, historial de 3 intentos).
+    - Pagar servicios: crucigrama 75 % → 100 %, sopa de letras 2/4 (desmarcar y
+      volver a marcar) → 4/4 e historial de 4 intentos.
+    - Simulación: formulario vacío, sin número, monto 0 y monto negativo
+      rechazados, envío y precarga tras recargar. Encuesta: sin responder y
+      respuesta parcial (solo pregunta1 y solo pregunta2) rechazadas sin
+      guardarse, envío y precarga tras recargar.
     - Progreso parcial: 83 %, 6 bloques completados y certificado pendiente;
       progreso final: 100 % y 7 bloques completados.
-    - Certificado: descarga del PDF verificando cabecera `%PDF-` y tamaño; vista
-      previa con nombre y cédula del perfil.
-    - Configuración: modo oscuro on/off, tamaño de texto grande/pequeño/medio,
-      persistencia tras recargar, exportación de logs JSON/TXT/CSV íntegra, eco
-      de depuración on/off y limpieza de registros (vuelve a registrar actividad
-      sin errores).
+    - Certificado: descarga del PDF verificando cabecera `%PDF-` y tamaño, sin
+      escrituras en Supabase; vista previa con nombre y cédula del perfil.
+    - Configuración: modo oscuro on/off con persistencia tras recargar, tamaño
+      de texto grande/pequeño/medio, persistencia tras recargar, exportación de
+      logs JSON/TXT/CSV íntegra, eco de depuración on/off y limpieza de
+      registros (vuelve a registrar actividad sin errores).
     - Usuario nuevo: preferencias propias (modo oscuro y texto grande) sin
       tocar las del primero, progreso aislado (0 %, 7 bloques no iniciados),
       vista previa del certificado editable (nombre/fecha) y certificado

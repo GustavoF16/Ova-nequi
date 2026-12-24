@@ -66,32 +66,32 @@ concreto (por ejemplo, probar un puerto distinto).
 4. Guard de `/home` sin sesión.
 5. Guard de `/certificados` sin sesión.
 6. Guard del resto de rutas privadas (`/modulos`, `/enviar-dinero`, `/recibir-pagos`, `/pagar-servicios`, `/simulaciones`, `/encuestas`, `/configuracion`, `/progreso`).
-7. Registro: validaciones de campos vacíos, faltantes de correo/contraseña, correo inválido, cédula inválida, contraseña débil y contraseñas distintas.
+7. Registro: validaciones de campos vacíos, faltantes de correo/contraseña, correo inválido, cédula inválida (5 y 11 dígitos), contraseña débil (7 caracteres, sin mayúscula, sin dígito) y contraseñas distintas.
 8. Registro de una cuenta de prueba.
-9. Registro: un correo ya existente no crea otra cuenta.
+9. Registro: un correo ya existente no crea otra cuenta (con cédula de 6 dígitos y contraseña de 8 caracteres válidos).
 10. Inicio de sesión: validaciones (campos vacíos y correo inválido), usuario inexistente y contraseña incorrecta.
 11. Inicio de sesión con la cuenta creada usando el correo en mayúsculas (se normaliza a minúsculas).
 12. Claves del usuario en el namespace del ambiente.
 13. La sesión persiste tras recargar la página.
 14. PWA: service worker (`ngsw-worker.js`) controlando la página y `manifest.webmanifest` con iconos.
 15. Menú principal: las seis tarjetas navegan a su sección (`/simulaciones`, `/encuestas`, `/configuracion`, `/progreso`, `/certificados`, `/modulos`).
-16. Módulos educativos: video, subtítulos VTT propios, rechazo de archivo no VTT y enlace del módulo a `/enviar-dinero`.
-17. Módulo enviar dinero: sin respuestas, intento fallido (0 %) y 3 respuestas correctas (100 %).
-18. Módulo recibir pagos: sin selección, opción incorrecta (50 %) y opción correcta (100 %, historial de 2 intentos).
-19. Módulo pagar servicios: crucigrama 75 % → 100 %, sopa de letras 2/4 → 4/4 e historial de 4 intentos.
+16. Módulos educativos: video, subtítulos VTT propios, rechazo de archivo no VTT y los 3 enlaces de módulo navegan a su lección.
+17. Módulo enviar dinero: sin respuestas, respuesta parcial (1 de 3), intento fallido (0 %) y 3 respuestas correctas (100 %).
+18. Módulo recibir pagos: sin selección, dos opciones incorrectas (50 %) y opción correcta (100 %, historial de 3 intentos).
+19. Módulo pagar servicios: crucigrama 75 % → 100 %, sopa de letras 2/4 (con desmarcar y volver a marcar) → 4/4 e historial de 4 intentos.
 20. Módulos educativos: progreso del bloque al 100 %.
-21. Módulo simulación: formulario vacío, monto 0 y monto negativo rechazados, envío (1 `POST /simulations`) y precarga tras recargar.
-22. Módulo encuesta: sin responder y respuesta parcial rechazadas, envío (1 `POST /surveys`) y precarga tras recargar; guarda su ID y su huella `fp:survey:` en `syncedOps`.
+21. Módulo simulación: formulario vacío, sin número, monto 0 y monto negativo rechazados, envío (1 `POST /simulations`) y precarga tras recargar.
+22. Módulo encuesta: sin responder, respuesta parcial (solo pregunta1 y solo pregunta2) rechazadas sin guardar, envío (1 `POST /surveys`) y precarga tras recargar; guarda su ID y su huella `fp:survey:` en `syncedOps`.
 23. Encuesta duplicada con red: mismo contenido y nuevo guardado → sin `POST` nuevo (ni intento), log `Envío omitido, ya sincronizado`.
 24. Simulación duplicada con red: mismo contenido → sí se inserta (historial) y no se guarda huella `fp:simulation:`.
 25. Progreso local del curso al 100 % en los 5 módulos.
 26. Progreso parcial: 83 %, 6 bloques completados y el certificado pendiente.
 27. Modo sin conexión: banner global y chip "Sin conexión"; la página de progreso avisa y muestra 83 %; se encolan dos encuestas, dos simulaciones y dos certificados (6 elementos, mismo contenido y distinto ID); no sale ningún `POST` sin red; al reconectar se insertan 1 encuesta, 2 simulaciones y 1 certificado y se omiten 2 duplicados; el banner desaparece, el chip vuelve a "En línea" y se muestra el toast "Conexión restaurada".
 28. Certificado duplicado con red tras recargar la página: sin `POST` nuevo (la huella persiste en `localStorage`); la vista previa muestra nombre y `C.C.` del perfil.
-29. Certificado: descarga del PDF (cabecera `%PDF-` y tamaño mayor a 1000 bytes).
+29. Certificado: descarga del PDF (cabecera `%PDF-` y tamaño mayor a 1000 bytes) sin escribir en Supabase.
 30. Certificado con otro nombre/fecha: contenido distinto sí se inserta (nueva huella `fp:certificate:`).
 31. Progreso del curso: 100 % y los 7 bloques completados.
-32. Configuración: modo oscuro on/off, tamaño de texto grande/pequeño/medio con las clases CSS reales (`text-large`/`text-small`/`text-medium`) sin acumularse, persistencia tras recargar, exportación de logs en JSON, TXT y CSV con contenido íntegro, y eco de depuración on/off.
+32. Configuración: modo oscuro on/off con persistencia tras recargar, tamaño de texto grande/pequeño/medio con las clases CSS reales (`text-large`/`text-small`/`text-medium`) sin acumularse, persistencia tras recargar, exportación de logs en JSON, TXT y CSV con contenido íntegro, y eco de depuración on/off.
 33. Reintento de un ID ya sincronizado (corte entre el HTTP 201 y el vaciado de la cola): sin `POST` nuevo.
 34. Usuario nuevo: preferencias propias (modo oscuro y texto grande) sin tocar las del primero, progreso aislado (0 %, 7 bloques no iniciados), vista previa del certificado editable (nombre/fecha) y certificado bloqueado (sin `POST` ni descarga).
 35. Otro usuario con el mismo contenido: sí se inserta (la huella incluye el correo).

@@ -372,16 +372,27 @@ await check('Registro: validaciones de campos', async () => {
   await submit();
   const badEmail = await expectMessage('Ingresa un correo electrónico válido');
 
-  // 4) Cédula inválida
-  await register.locator('#cedula').fill('123');
+  // 4) Cédula inválida: 5 dígitos (mínimo 6) y 11 dígitos (máximo 10)
+  await register.locator('#cedula').fill('12345');
   await register.locator('#email').fill(`e2e.${stamp}.validaciones@example.com`);
   await submit();
   const badCedula = await expectMessage('La cédula debe tener entre 6 y 10 dígitos');
+  await register.locator('#cedula').fill('12345678901');
+  await submit();
+  await expectMessage('La cédula debe tener entre 6 y 10 dígitos');
 
-  // 5) Contraseña débil
+  // 5) Contraseña débil: 7 caracteres, 8 sin mayúscula y 8 sin dígito
   await register.locator('#cedula').fill(testCedula);
-  await register.locator('#password').fill('abc');
-  await register.locator('#confirmPassword').fill('abc');
+  await register.locator('#password').fill('Clave12');
+  await register.locator('#confirmPassword').fill('Clave12');
+  await submit();
+  await expectMessage('Usa mínimo 8 caracteres, una mayúscula, una minúscula y un número');
+  await register.locator('#password').fill('clave123');
+  await register.locator('#confirmPassword').fill('clave123');
+  await submit();
+  await expectMessage('Usa mínimo 8 caracteres, una mayúscula, una minúscula y un número');
+  await register.locator('#password').fill('Claveabc');
+  await register.locator('#confirmPassword').fill('Claveabc');
   await submit();
   const weakPassword = await expectMessage('Usa mínimo 8 caracteres, una mayúscula, una minúscula y un número');
 
@@ -392,7 +403,7 @@ await check('Registro: validaciones de campos', async () => {
   const mismatch = await expectMessage('Las contraseñas no coinciden');
 
   await page.screenshot({ path: join(evidenceDir, '02b-registro-validaciones.png') });
-  return [empty, noCredentials, badEmail, badCedula, weakPassword, mismatch].join(' | ');
+  return `${[empty, noCredentials, badEmail, badCedula, weakPassword, mismatch].join(' | ')} (cédula de 5 y 11 dígitos y contraseñas de 7/sin mayúscula/sin dígito rechazadas)`;
 });
 
 await check('Registro de una cuenta de prueba', async () => {
@@ -418,21 +429,22 @@ await check('Registro de una cuenta de prueba', async () => {
   return `${text} → ${page.url()}`;
 }, 1500);
 
-await check('Registro: un correo ya existente no crea otra cuenta', async () => {
+await check('Registro: un correo ya existente no crea otra cuenta (con cédula de 6 y contraseña de 8)', async () => {
   await openPage(`${baseUrl}/register`, { waitUntil: 'domcontentloaded' });
   const register = page.locator('app-register');
   await register.locator('#nombre').fill('Usuario');
   await register.locator('#apellido').fill('E2E');
-  await register.locator('#cedula').fill(testCedula);
+  // Valores en el límite mínimo válido: 6 dígitos de cédula y 8 de contraseña
+  await register.locator('#cedula').fill('123456');
   await register.locator('#email').fill(testEmail);
-  await register.locator('#password').fill(testPassword);
-  await register.locator('#confirmPassword').fill(testPassword);
+  await register.locator('#password').fill('Clave123');
+  await register.locator('#confirmPassword').fill('Clave123');
   await register.getByRole('button', { name: 'Crear cuenta' }).click();
   const note = register.locator('.status-note');
   await note.filter({ hasText: 'Este usuario ya existe' }).waitFor();
   const text = (await note.textContent())?.trim() || '';
   await page.screenshot({ path: join(evidenceDir, '03b-registro-duplicado.png') });
-  return text;
+  return `${text} (cédula de 6 dígitos y contraseña de 8 caracteres pasaron las validaciones)`;
 });
 
 await check('Inicio de sesión: validaciones, usuario inexistente y contraseña incorrecta', async () => {
@@ -572,10 +584,20 @@ await check('Módulos educativos: video, subtítulos VTT y rechazo de archivo no
   await modulos.getByText('Subtítulos cargados: e2e-prueba.vtt').waitFor();
   await page.screenshot({ path: join(evidenceDir, '04c-modulos-vtt.png') });
 
-  // El enlace del módulo navega a la lección de enviar dinero
-  await modulos.locator('[aria-label="Abrir el módulo de enviar dinero"]').click();
-  await page.waitForURL('**/enviar-dinero', { timeout: 15000 });
-  return `pista=${trackSrc}; archivo no VTT rechazado y VTT propio cargado; enlace a ${page.url()}`;
+  // Los tres enlaces de módulo navegan a su lección; se termina en enviar dinero
+  const moduleLinks = [
+    { label: 'Abrir el módulo de recibir pagos', path: '/recibir-pagos' },
+    { label: 'Abrir el módulo de pagar servicios', path: '/pagar-servicios' },
+    { label: 'Abrir el módulo de enviar dinero', path: '/enviar-dinero' }
+  ];
+  for (const link of moduleLinks) {
+    await openPage(`${baseUrl}/modulos`, { waitUntil: 'domcontentloaded' });
+    const scope = page.locator('app-modulos');
+    await scope.locator(`[aria-label="${link.label}"]`).waitFor();
+    await scope.locator(`[aria-label="${link.label}"]`).click();
+    await page.waitForURL(`**${link.path}`, { timeout: 15000 });
+  }
+  return `pista=${trackSrc}; archivo no VTT rechazado y VTT propio cargado; 3 enlaces de módulo navegan (último: ${page.url()})`;
 });
 
 await check('Módulo enviar dinero: validación, intento fallido y 3 respuestas correctas', async () => {
@@ -589,8 +611,14 @@ await check('Módulo enviar dinero: validación, intento fallido y 3 respuestas 
   await scope.getByRole('button', { name: 'Calificar respuestas' }).click();
   await scope.getByText('Responde las 3 preguntas para evaluar lo aprendido.').waitFor();
 
-  // Todas incorrectas: feedback de intento y 0 %
+  // Respuesta parcial (1 de 3): sigue avisando y no avanza
   await clickOption('Enviar sin verificar porque después se corrige');
+  await scope.getByRole('button', { name: 'Calificar respuestas' }).click();
+  await scope.getByText('Responde las 3 preguntas para evaluar lo aprendido.').waitFor();
+  const partialProgress = await readProgress(testEmail);
+  assert((partialProgress.sendMoney ?? 0) === 0, `sendMoney no debería avanzar con respuesta parcial: ${partialProgress.sendMoney}`);
+
+  // Todas incorrectas: feedback de intento y 0 %
   await clickOption('Escribir cualquier valor y probar suerte');
   await clickOption('Borrar la evidencia para no verla de nuevo');
   await scope.getByRole('button', { name: 'Calificar respuestas' }).click();
@@ -614,21 +642,36 @@ await check('Módulo enviar dinero: validación, intento fallido y 3 respuestas 
   return `${(await message.textContent())?.trim() || ''}; intento fallido no avanzó y el correcto quedó en 100%`;
 });
 
-await check('Módulo recibir pagos: sin selección, opción incorrecta y opción correcta', async () => {
+await check('Módulo recibir pagos: sin selección, opciones incorrectas y opción correcta', async () => {
   await openPage(`${baseUrl}/recibir-pagos`, { waitUntil: 'domcontentloaded' });
   const scope = page.locator('app-recibir-pagos');
   const feedback = scope.locator('.feedback-message');
+  const historyKey = `${expectedPrefix}receive-payments-history:${testEmail}`;
+  const waitHistory = count => waitForCondition(
+    `historial de recibir pagos con ${count} intento(s)`,
+    async () => ((await readJsonLocal(historyKey)) || []).length === count,
+    15000
+  );
 
   // Validar sin seleccionar ninguna opción
   await scope.getByRole('button', { name: 'Validar respuesta' }).click();
   await feedback.filter({ hasText: 'Arrastra una opción al cuadro antes de validar.' }).waitFor();
 
-  // Opción incorrecta: guarda intento y deja el módulo al 50 %
+  // Primera opción incorrecta: guarda intento y deja el módulo al 50 %
   await scope.getByRole('button', { name: /Compartir tu clave para recibir el pago más rápido/ }).click();
   await scope.getByRole('button', { name: 'Validar respuesta' }).click();
   await feedback.filter({ hasText: 'Intenta de nuevo' }).waitFor();
+  await waitHistory(1);
   let progress = await readProgress(testEmail);
   assert((progress.receivePayments ?? 0) === 0.5, `receivePayments debería ser 0.5 tras fallar: ${progress.receivePayments}`);
+
+  // Segunda opción incorrecta: sigue en 50 % y suma otro intento
+  await scope.getByRole('button', { name: /Ignorar el comprobante y confiar solo en el mensaje/ }).click();
+  await scope.getByRole('button', { name: 'Validar respuesta' }).click();
+  await feedback.filter({ hasText: 'Intenta de nuevo' }).waitFor();
+  await waitHistory(2);
+  progress = await readProgress(testEmail);
+  assert((progress.receivePayments ?? 0) === 0.5, `receivePayments debería seguir en 0.5: ${progress.receivePayments}`);
 
   // Opción correcta: completa el módulo
   await scope.getByRole('button', { name: /Verificar nombre y referencia del remitente/ }).click();
@@ -637,11 +680,14 @@ await check('Módulo recibir pagos: sin selección, opción incorrecta y opción
   await correct.waitFor();
   progress = await readProgress(testEmail);
   assert((progress.receivePayments ?? 0) === 1, `receivePayments debería ser 1: ${progress.receivePayments}`);
-  const history = await readJsonLocal(`${expectedPrefix}receive-payments-history:${testEmail}`);
-  assert(Array.isArray(history) && history.length === 2, `historial inesperado: ${JSON.stringify(history)?.slice(0, 200)}`);
-  assert(history[0].isCorrect === true && history[1].isCorrect === false, 'el historial debe tener el correcto primero y el incorrecto después');
+  const history = await readJsonLocal(historyKey);
+  assert(Array.isArray(history) && history.length === 3, `historial inesperado: ${JSON.stringify(history)?.slice(0, 200)}`);
+  assert(
+    history[0].isCorrect === true && history[1].isCorrect === false && history[2].isCorrect === false,
+    'el historial debe tener el correcto primero y los dos incorrectos después'
+  );
   await page.screenshot({ path: join(evidenceDir, '06-recibir-pagos.png') });
-  return `${(await correct.textContent())?.trim() || ''}; historial 2 intentos (1 incorrecto, 1 correcto)`;
+  return `${(await correct.textContent())?.trim() || ''}; historial 3 intentos (2 incorrectos, 1 correcto)`;
 });
 
 await check('Módulo pagar servicios: intentos parciales y solución completa', async () => {
@@ -670,9 +716,13 @@ await check('Módulo pagar servicios: intentos parciales y solución completa', 
   await scope.getByText('Puntaje del crucigrama: 100%').waitFor();
   await waitHistory(2);
 
-  // 3) Sopa de letras parcial (2 de 4) y completa
+  // 3) Sopa de letras parcial (2 de 4), se desmarca una y se vuelve a marcar
   await scope.locator('button.word-chip', { hasText: 'SERVICIO' }).first().click();
   await scope.locator('button.word-chip', { hasText: 'RECARGA' }).first().click();
+  await scope.getByText('Has encontrado 2 de 4 palabras.').waitFor();
+  await scope.locator('button.word-chip', { hasText: 'SERVICIO' }).first().click();
+  await scope.getByText('Has encontrado 1 de 4 palabras.').waitFor();
+  await scope.locator('button.word-chip', { hasText: 'SERVICIO' }).first().click();
   await scope.getByText('Has encontrado 2 de 4 palabras.').waitFor();
   await scope.getByRole('button', { name: 'Confirmar sopa de letras' }).click();
   await waitHistory(3);
@@ -713,6 +763,13 @@ await check('Módulo simulación: validaciones, envío y persistencia', async ()
   await submit.click();
   await note.filter({ hasText: 'Complete todos los campos' }).waitFor();
   assert(postAttempts('simulations') === before.simulations, 'no debería intentar POST con el formulario vacío');
+
+  // Monto válido pero sin número: inválido
+  await scope.locator('#monto').fill('50000');
+  await submit.click();
+  await note.filter({ hasText: 'Complete todos los campos' }).waitFor();
+  await page.waitForTimeout(800);
+  assert(postAttempts('simulations') === before.simulations, 'no debería intentar POST sin número');
 
   // Monto 0: sigue siendo inválido
   await scope.locator('#numero').fill('3001234567');
@@ -759,12 +816,25 @@ await check('Módulo encuesta: validaciones, envío y persistencia', async () =>
   await note.filter({ hasText: 'Debes responder todas las preguntas' }).waitFor();
   assert(postAttempts('surveys') === before.surveys, 'no debería intentar POST sin responder la encuesta');
 
-  // Respuesta parcial: sigue avisando
+  // Respuesta parcial: solo pregunta2 (falta pregunta1) → avisa y no envía
+  await pickRadio(scope, 'pregunta2', 'si');
+  await submit.click();
+  await note.filter({ hasText: 'Debes responder todas las preguntas' }).waitFor();
+  await page.waitForTimeout(800);
+  assert(postAttempts('surveys') === before.surveys, 'no debería intentar POST con la encuesta incompleta (falta pregunta1)');
+
+  // Recarga: sin datos guardados la página queda vacía (no se guardó la parcial)
+  await openPage(`${baseUrl}/encuestas`, { waitUntil: 'domcontentloaded' });
+  await scope.getByRole('heading', { name: 'Encuesta de uso de Nequi' }).waitFor();
+  assert(!(await scope.locator('input[name="pregunta1"][value="si"]').isChecked()) &&
+    !(await scope.locator('input[name="pregunta2"][value="si"]').isChecked()), 'la respuesta parcial no debería guardarse');
+
+  // Respuesta parcial: solo pregunta1 (falta pregunta2) → avisa y no envía
   await pickRadio(scope, 'pregunta1', 'si');
   await submit.click();
   await note.filter({ hasText: 'Debes responder todas las preguntas' }).waitFor();
   await page.waitForTimeout(800);
-  assert(postAttempts('surveys') === before.surveys, 'no debería intentar POST con la encuesta incompleta');
+  assert(postAttempts('surveys') === before.surveys, 'no debería intentar POST con la encuesta incompleta (falta pregunta2)');
 
   // Completa: envía
   await pickRadio(scope, 'pregunta2', 'si');
@@ -992,8 +1062,10 @@ await check('Certificado duplicado con red: no se inserta de nuevo, incluso tras
   return `sin POST nuevo; certificates total=${writeCount('certificates')} (${statuses}); log: ${last.message}`;
 }, 1500);
 
-await check('Certificado: descarga del PDF', async () => {
+await check('Certificado: descarga del PDF sin escribir en Supabase', async () => {
   const scope = page.locator('app-certificados');
+  const before = snapshotWrites();
+  const attemptsBefore = snapshotAttempts();
   // Se captura el error de la espera para no dejar una promesa rechazada sin
   // manejar si el clic falla antes de esperar la descarga.
   const downloadPromise = page
@@ -1008,8 +1080,10 @@ await check('Certificado: descarga del PDF', async () => {
   assert(pdfBytes.length > 1000, `el PDF descargado es demasiado pequeño: ${pdfBytes.length} bytes`);
   assert(pdfBytes.subarray(0, 5).toString('latin1') === '%PDF-', 'el archivo descargado no es un PDF válido');
   await scope.getByText('PDF descargado correctamente').waitFor();
+  assert(JSON.stringify(snapshotWrites()) === JSON.stringify(before), 'descargar el PDF no debe escribir en Supabase');
+  assert(JSON.stringify(snapshotAttempts()) === JSON.stringify(attemptsBefore), 'descargar el PDF no debe intentar POST a Supabase');
   await page.screenshot({ path: join(evidenceDir, '12-certificado-pdf.png') });
-  return `PDF guardado en ${pdfPath} (${pdfBytes.length} bytes, cabecera %PDF-)`;
+  return `PDF guardado en ${pdfPath} (${pdfBytes.length} bytes, cabecera %PDF-); sin escrituras en Supabase`;
 });
 
 await check('Certificado con otro nombre/fecha: contenido distinto sí se inserta', async () => {
@@ -1054,13 +1128,18 @@ await check('Configuración: modo oscuro, tamaño de texto y exportación de log
   let scope = page.locator('app-configuracion');
   await scope.getByRole('heading', { name: 'Opciones de accesibilidad' }).waitFor();
 
-  // Modo oscuro: activar y desactivar
+  // Modo oscuro: activar, recargar (debe persistir) y desactivar
   await scope.locator('ion-toggle[aria-label="Activar modo oscuro"]').click();
   await scope.getByText('Modo oscuro activado').waitFor();
   assert((await bodyClasses()).includes('dark'), `body debería tener la clase dark: ${(await bodyClasses()).join(' ')}`);
   let settings = await readJsonLocal(settingsKey);
   assert(settings?.modoOscuro === true, `settings.modoOscuro debería ser true: ${JSON.stringify(settings)}`);
   await page.screenshot({ path: join(evidenceDir, '12d-modo-oscuro.png') });
+
+  await openPage(`${baseUrl}/configuracion`, { waitUntil: 'domcontentloaded' });
+  scope = page.locator('app-configuracion');
+  await scope.getByRole('heading', { name: 'Opciones de accesibilidad' }).waitFor();
+  await waitForCondition('modo oscuro aplicado tras recargar', async () => (await bodyClasses()).includes('dark'), 10000);
 
   await scope.locator('ion-toggle[aria-label="Activar modo oscuro"]').click();
   await scope.getByText('Modo claro activado').waitFor();

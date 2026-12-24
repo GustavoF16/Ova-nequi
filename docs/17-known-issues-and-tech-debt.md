@@ -932,13 +932,15 @@ duplicada como historial, seis elementos con duplicados encolados sin
 conexión y sincronizados al reconectar, certificado duplicado tras recargar,
 reintento de un mismo ID, segundo usuario con el mismo contenido y certificado
 editado con contenido distinto que sí se inserta) y de funcionalidades (guards
-de todas las rutas privadas, validaciones de registro y login, login con correo
+de todas las rutas privadas, validaciones de registro y login con casos límite
+(cédula de 5/11 dígitos, contraseña de 7/8 y composición), login con correo
 en mayúsculas, persistencia de sesión, PWA con service worker y manifest,
-navegación por las seis tarjetas del menú y enlace de módulo, video y
+navegación por las seis tarjetas del menú y los 3 enlaces de módulo, video y
 subtítulos VTT, respuestas parciales e incorrectas de los módulos, simulación
-con monto negativo, persistencia de simulación y encuesta, PDF con cabecera
-`%PDF-`, progreso parcial 83 % y final 100 %, configuración de accesibilidad con
-exportación JSON/TXT/CSV, eco de depuración y limpieza de registros,
+con monto negativo y sin número, persistencia de simulación y encuesta, PDF con
+cabecera `%PDF-` sin escrituras en Supabase, progreso parcial 83 % y final
+100 %, configuración de accesibilidad con exportación JSON/TXT/CSV, eco de
+depuración, persistencia de modo oscuro y limpieza de registros,
 preferencias propias por usuario en el registro, aislamiento de progreso por
 usuario, vista previa y bloqueo del certificado sin curso completo, toast de
 conexión restaurada, cierre de sesión y expiración de sesión a 24 h). La nueva
