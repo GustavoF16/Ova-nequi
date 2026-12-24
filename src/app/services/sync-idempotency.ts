@@ -53,7 +53,10 @@ export function canonicalJson(value: unknown): string {
   }
 
   const record = value as Record<string, unknown>;
-  const keys = Object.keys(record).sort();
+  // Orden explícito por código UTF-16: idéntico al sort() por defecto, pero
+  // determinista por regla y sin caer en localeCompare, cuyo orden varía con el
+  // locale del dispositivo y rompería las huellas de contenido.
+  const keys = Object.keys(record).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   return `{${keys.map(key => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(',')}}`;
 }
 
