@@ -22,6 +22,29 @@
 > trató la **apertura lenta inicial** (detalles más abajo); esta última
 > queda pendiente de revalidación en APK.
 >
+> **E2E sobre la APK Android (24 de diciembre de 2026, rama
+> `test/e2e-apk-android`):** se añadió `scripts/e2e-apk-smoke.mjs`
+> (`npm run test:e2e:apk`), que reutiliza los **40 pasos** del E2E web sobre la
+> APK debug instalada controlando la WebView por CDP (`adb forward` +
+> `chromium.connectOverCDP`), con adaptadores a SQLite (tabla `storage`) y Secure
+> Storage (`internalGetItem`/`internalSetItem`) y manejo nativo del PDF
+> (`documentsui` + `uiautomator` + toque) y de la exportación de logs
+> (`Filesystem`). Se añadió además el lanzador supervisado
+> `scripts/run-e2e-apk.ps1` (`npm run test:e2e:apk:guard`) con guardián de 60 s
+> sin primera salida y de 330 s sin avance (código de salida `124` al suspender).
+> Validado en TECNO KN8 (Android 16, SDK 36) con APK Integration
+> `1.0.293-integration` (`eb9cece`): **40/40 pasos OK, `RESULTADO: OK`, exit 0**,
+> 9 `POST` HTTP 201 y 5 omisiones de idempotencia sin petición. Quedan abiertos
+> como decisiones (no como fallos del E2E) los hallazgos listados en Incidencia 07
+> y en [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md#hallazgos-y-decisiones-pendientes-para-discutir-después):
+> avisos de la WebView por la portada por defecto de los `<video>` (excluidos del
+> veredicto y contados aparte; opción de corregirlos poniendo `poster` en los
+> videos), ausencia de redirección automática cuando la sesión se borra por
+> expiración dentro de una página ya abierta (solo redirige la guarda al navegar),
+> UX del valor inicial de progreso mientras SQLite abre, acumulación de PDF/logs
+> en el teléfono, validación E2E completa en emulador y portabilidad del guardián
+> a Node/Linux para CI.
+>
 > **Deuda restante vigente:** autenticación remota e identidad
 > verificada (02, 11), upsert por usuario en Supabase (requiere identidad
 > remota), PWA completa (04), gestión de contraseñas (10), resolución de
@@ -950,6 +973,63 @@ corrida destapó que `ConfiguracionPage` agregaba clases CSS inexistentes
 `global.scss`. Corrida local del build con el fix (servido en 8090 contra
 Supabase de Integration, navegador visible): **40/40 OK**, 0 errores de página.
 
+**E2E sobre la APK Android (24/12/2026, Incidencia 07 en nativo):**
+`scripts/e2e-apk-smoke.mjs` (`npm run test:e2e:apk`) ejecuta los mismos **40 pasos**
+sobre la APK **debug** instalada, conectándose a la WebView por CDP
+(`webview_devtools_remote_<pid>` + `adb forward` + `chromium.connectOverCDP`).
+Adapta el almacenamiento a lo real de la APK: Secure Storage
+(`internalGetItem`/`internalSetItem`, `login` y `user:*`), SQLite
+(`CapacitorSQLite` sobre la tabla `storage` de `ova_nequi_db_<namespace>` con
+espera `isDBOpen` antes de cada consulta) y `localStorage` solo para logs de
+diagnóstico. El PDF del certificado se guarda con el selector nativo de documentos
+(`documentsui` + `uiautomator` + `input tap`) y las exportaciones de logs se leen
+con `Filesystem.readFile`. Incluye lanzador `scripts/run-e2e-apk.ps1`
+(`npm run test:e2e:apk:guard`) con latido de progreso cada 15 s y guardián de 60 s
+sin primera salida (además de 330 s de silencio máximo), que suspende la corrida
+con código `124` en lugar de quedarse esperando.
+
+Corrida validada en TECNO KN8 (Android 16, SDK 36) con la APK Integration
+`1.0.293-integration` (versionCode 293, commit `eb9cece`): **40/40 pasos OK**,
+`RESULTADO: OK`, exit `0`, 195 s, 9 `POST` exitosos (3 surveys, 4 simulations,
+2 certificates), 9 intentos `POST`, 5 omisiones de idempotencia, 0 errores de
+página, PDF nativo de 4710 bytes (`%PDF-`) sin escrituras en Supabase y 1097
+registros internos (`info`/`debug`) sin ninguno de nivel `error`. La primera
+corrida había dado 35/40 por condiciones de carrera del script (lectura offline
+antes de leer SQLite, consulta antes de `open()` tras recargar —que a su vez
+registró un error en el log interno de la app—, cascada del certificado y desfase
+de 1,54 s entre el reloj del teléfono y el del PC en el paso de expiración). Todo
+está detallado en [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md).
+
+**Hallazgos abiertos del E2E de APK (no bloquean; pendientes de decidir qué hacer):**
+
+- **Avisos de portada por defecto de `<video>` en la WebView de Android.** Cuando
+  un `<video>` no tiene `poster`, la WebView solicita
+  `android-webview-video-poster:default_video_poster/...` desde `https://localhost`
+  y Chromium lo bloquea por CORS (`ERR_FAILED`). Ocurre también fuera del E2E en la
+  app instalada, pero no impide reproducir el video ni usar la app. En el E2E de
+  APK estos avisos se cuentan aparte y no cuentan como fallo. Alternativa si se
+  decide eliminarlos en origen: añadir `poster` a los `<video>` de los módulos y
+  recompilar/validar la APK.
+- **Expiración de sesión con la página ya abierta.** La guarda (`auth.guard.ts`)
+  redirige a `/login` al navegar y `loadLogin()` borra la sesión vencida cuando
+  alguien la consulta. Si el borrado ocurre dentro de una página ya abierta (por
+  ejemplo `HomePage` al cargar la bienvenida o durante una sincronización), la
+  pantalla puede quedarse en `/home` sin redirigir (se observó tras un fallo de
+  `expires` por desfase horario). El comportamiento probado por el paso 40 (expira
+  al navegar/recargar) sí redirige. Decidir si se quiere redirección reactiva.
+- **Estado inicial mientras SQLite abre.** Tras recargar, la interfaz se pinta
+  antes de terminar `initDB()`: Progreso muestra un instante el valor inicial
+  (`0 %`) antes de leer el progreso guardado (`83 %`/`100 %`). El E2E espera al
+  valor estable; evaluar si se prefiere un indicador de carga en la interfaz.
+- **Archivos de prueba en el teléfono y en Supabase.** Quedan PDF en `Download` y
+  exportaciones en `Documents/OVA-Nequi` (el script no borra archivos de
+  `Download` para no tocar los manuales). En Supabase del ambiente quedan las
+  filas ficticias `e2e.*@example.com` (se borran desde el dashboard).
+- **Validación en emulador y CI.** La corrida completa está validada en TECNO KN8
+  físico; el emulador solo se verificó en detección (`-ResolveOnly`). El lanzador
+  es para Windows PowerShell (`cmd.exe`/`taskkill`); para CI Linux convendría
+  llevar los guardianes dentro del propio `.mjs`.
+
 
 
 \---
@@ -1450,7 +1530,10 @@ Pendiente.
 
 
 
-Pendiente.
+Resuelto: E2E web 40/40 (Incidencia 07, `npm run test:e2e`) y E2E de la APK
+40/40 en TECNO KN8 (`npm run test:e2e:apk`, [docs/35](./35-e2e-apk-smoke.md)).
+Pendiente únicamente decidir automatización en CI con emulador y los hallazgos
+abiertos de la APK listados en Incidencia 07.
 
 
 
@@ -1574,7 +1657,7 @@ Play Store.
 
 
 
-⚠️ E2E.
+✅ E2E web y APK (40/40 cada uno; ver Incidencia 07).
 
 
 

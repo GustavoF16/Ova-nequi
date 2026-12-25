@@ -4,6 +4,73 @@
 
 \# Historial de Cambios
 
+## Actualización 24 de diciembre de 2026 (14) — E2E de la APK Android por CDP y lanzador supervisado
+
+Rama `test/e2e-apk-android` sobre `origin/Integration` (`eb9cece`, tras fusionar
+el PR #108). No se modifica código de la aplicación: solo scripts, `package.json`
+y documentación.
+
+- **`scripts/e2e-apk-smoke.mjs`** (nuevo, `npm run test:e2e:apk`): ejecuta los
+  mismos **40 pasos** del E2E web sobre la APK **debug** instalada en teléfono
+  físico o emulador:
+  - Detección de `adb` (`ADB_PATH`, SDK en `LOCALAPPDATA` o `PATH`), de dispositivo
+    (`E2E_APK_SERIAL`; exige uno solo si no se define) y de paquete/ambiente
+    (`E2E_APK_PACKAGE` o prioridad `integration` → `laboratory` → `main`),
+    deduciendo de `supabase/environments.json` Supabase, prefijo y BD. Instalación
+    opcional con `E2E_APK_PATH` y diagnóstico no destructivo con
+    `E2E_RESOLVE_ONLY=1`.
+  - `pm clear` al inicio (salvo `E2E_APK_KEEP_DATA=1`), lanzamiento con `monkey` y
+    conexión a la WebView por CDP (`webview_devtools_remote_<pid>` + `adb forward`
+    + `connectOverCDP`, puerto configurable con `E2E_CDP_PORT`), con reconexión
+    ante cambios de target/proceso.
+  - Adaptador de almacenamiento: SQLite vía `CapacitorSQLite` (`storage` de
+    `ova_nequi_db_<namespace>`, con espera previa `isDBOpen` en
+    `waitAppDatabase`), Secure Storage vía `internalGetItem`/`internalSetItem`
+    (`login`, `user:*`, `prefixedKey = capacitor-storage_<clave>`) y
+    `localStorage` solo para logs de diagnóstico y eco de depuración.
+  - Diferencias puntuales frente a web: VTT con `File` + `DataTransfer`;
+    navegación interna sin red con `history.pushState`/`popstate`; PDF con
+    selector nativo `documentsui` (`uiautomator` + `input tap` en Guardar y
+    Reemplazar, cabecera `%PDF-` en el teléfono y copia con `exec-out cat`);
+    exportación JSON/TXT/CSV leída con `Filesystem.readFile` (`DOCUMENTS`/`CACHE`).
+  - Paso 40 calculado con el reloj de la WebView y 60 s de margen (el teléfono
+    tenía el reloj 1,54 s atrasado respecto al PC).
+  - Evidencias con extras de Android: `device` (versión instalada), `database` y
+    `logcat.txt` en `resumen.json`.
+  - Clasificación explícita de los avisos de la WebView por la portada por defecto
+    de `<video>` (`android-webview-video-poster:...`): se reportan en su propia
+    línea y no cuentan como fallo (decisión documentada, pendiente de revisión).
+- **`scripts/run-e2e-apk.ps1`** (nuevo, lanzador supervisado;
+  `npm run test:e2e:apk:guard`):
+  - elige dispositivo (o falla con código `2` si hay varios sin serial), comprueba
+    pantalla despierta/sin bloqueo sin tocar el dispositivo (código `3`), lanza el
+    script hijo con log a archivo y muestra latidos cada 15 s con pasos `OK`/`FAIL`
+    y paso actual;
+  - guardián del primer minuto (`-FirstOutputTimeoutSec 60` por defecto: si el log
+    sigue vacío, mata el árbol de procesos y sale con `124`) y guardián de silencio
+    (`-StallTimeoutSec 330`); retira `adb forward` al terminar salvo `-KeepForward`.
+  - Validado en este mismo ciclo: `-ResolveOnly` en `emulator-5554` → exit `0` y
+    rutas de error de serial inexistente/no conectado → exit `2`. El bucle de
+    guardián es el mismo que controló la corrida completa en el TECNO KN8.
+- Validación sobre el teléfono **TECNO KN8** (`171961563R003168`, Android 16 SDK
+  36) con APK Integration `1.0.293-integration` (versionCode 293, de `eb9cece`):
+  - Primera corrida completa: **35/40** pasos OK, `RESULTADO: FALLOS (21)`.
+    Todos los fallos fueron de sincronización del propio script de prueba con el
+    arranque asíncrono de Android (lectura inmediata de progreso offline; consulta
+    SQLite antes de `open()`, que además dejó un `console.error` en el log interno
+    de la app; cascada del certificado; y desfase de reloj PC/teléfono en
+    `expires`), más avisos de portada de video de la WebView.
+  - Tras corregir esas 4 causas en el script: **40/40 pasos OK**, `RESULTADO: OK`,
+    exit `0`, en 195 s; 9 escrituras HTTP 201 (3 `surveys`, 4 `simulations`,
+    2 `certificates`), 9 intentos `POST` (cero intentos desperdiciados por
+    duplicados), 5 omisiones por idempotencia, `syncedOps` 18, 0 errores de página
+    y 1097 entradas de log interno sin errores; PDF nativo de 4710 bytes.
+- Documentación: nueva [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md)
+  (uso, variables, internos, evolución de fallos, limpieza, troubleshooting y 10
+  hallazgos para decidir después) y actualizaciones en
+  [33](./33-e2e-web-smoke.md), [17](./17-known-issues-and-tech-debt.md),
+  [00](./00-documentation-index.md) y `README.md`.
+
 ## Actualización 24 de diciembre de 2026 (13) — E2E ampliado: duplicados/idempotencia y escenarios funcionales
 
 Rama `test/e2e-idempotency` sobre Integration `bdeba63` (PR #108):

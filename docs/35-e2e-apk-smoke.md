@@ -1,0 +1,681 @@
+# 35 - Prueba E2E de la APK Android (teléfono físico o emulador)
+
+Complementa [33 - Prueba E2E del curso con navegador visible](./33-e2e-web-smoke.md).
+El E2E web valida la aplicación Angular/Ionic desplegada en un navegador; esta
+prueba valida **la APK real instalada** en Android, con la WebView de Capacitor y
+el almacenamiento nativo de la aplicación (SQLite y Secure Storage).
+
+Estado al **24 de diciembre de 2026**: validado en un teléfono físico **TECNO KN8**
+(Android 16, SDK 36) con la APK `1.0.293-integration` (versionCode `293`, commit
+`eb9cece` de `Integration`): **40/40 pasos OK**, `RESULTADO: OK`, código de salida
+`0`, en **195 s**.
+
+## Objetivo y alcance
+
+Recorre con los **mismos 40 pasos** del E2E web todo el curso y los escenarios de
+idempotencia, pero sobre la APK empaquetada:
+
+- confirma que la aplicación arranca, se registra, inicia sesión y completa los
+  cinco módulos en la WebView de Android (no en Chrome de escritorio);
+- lee y verifica el almacenamiento **real de la APK**: SQLite
+  (`@capacitor-community/sqlite`), Secure Storage
+  (`@aparajita/capacitor-secure-storage`) y `localStorage` solo para los logs de
+  diagnóstico;
+- valida la **sincronización con Supabase** del ambiente de la APK (encuesta,
+  simulación, certificado, duplicados con red, sin red y tras recargar) sin crear
+  filas duplicadas por idempotencia;
+- valida dos integraciones **exclusivas de Android** que en la web son distintas:
+  - la descarga del certificado en PDF mediante el **selector de documentos del
+    sistema** (`ACTION_CREATE_DOCUMENT`, paquete `documentsui`);
+  - la exportación nativa de los logs de diagnóstico (`Filesystem` del plugin de
+    Capacitor) en JSON, TXT y CSV;
+- guarda capturas reales de la pantalla de la WebView, `resumen.json`, los logs
+  internos de la app, el PDF descargado y **logcat**.
+
+Qué NO es: no sustituye las pruebas unitarias (`npm test`, Vitest), no compila ni
+firma la APK y no valida un build `release` (la depuración de WebView está
+habilitada en la APK **debug**). Tampoco usa Appium/UIAutomator como motor
+principal de la interfaz Angular: usa **Playwright sobre CDP** contra la WebView
+(y UI nativa de Android con `uiautomator` + `input tap` únicamente para el diálogo
+del sistema que guarda el PDF).
+
+## Requisitos previos
+
+### En el equipo que ejecuta la prueba (Windows)
+
+- **Node.js >= 24** (`engines` de `package.json`, la versión de CI) y dependencias
+  instaladas (`npm ci`); Playwright ya está en `devDependencies` (`^1.66.1`). No
+  hace falta `playwright install` de navegadores: la prueba se conecta a la WebView
+  que ya tiene el teléfono.
+- **adb** del Android SDK. El script lo busca en:
+  1. `ADB_PATH` (si está definido y existe);
+  2. `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`;
+  3. `adb` en el `PATH`.
+- Driver USB del fabricante (para el TECNO KN8 se usa el `adb` del SDK estándar).
+
+### En el teléfono o emulador
+
+- **Depuración USB activada y autorizada** (huella RSA aceptada). Se comprueba con
+  `adb devices -l`: debe aparecer como `device` (no `unauthorized`).
+- **Pantalla encendida y sin bloqueo** (sin PIN/patrón mostrándose). El script
+  `e2e-apk-smoke.mjs` no comprueba ni desbloquea la pantalla: si la pantalla está
+  bloqueada la app puede arrancar detrás del lockscreen o quedarse en pausa. El
+  lanzador `scripts/run-e2e-apk.ps1` sí lo comprueba antes de lanzar nada y aborta
+  con código `3` sin tocar nada.
+- **APK debug instalada** del ambiente que se quiera probar. Los `applicationId`
+  por ambiente están definidos en [34 - applicationId por ambiente](./34-android-application-id.md):
+
+  | Ambiente | Paquete instalado | Ejemplo de artefacto |
+  | --- | --- | --- |
+  | `Integration` | `io.github.gustavof16.ovanequi.integration` | `app-integration-debug.apk` (GitHub Actions del commit) |
+  | `Laboratory` | `io.github.gustavof16.ovanequi.laboratory` | `app-laboratory-debug.apk` |
+  | `main` (producción) | `io.github.gustavof16.ovanequi` | `app-main-debug.apk` (o la flavor `main` debug) |
+
+- La **depuración de WebView** habilitada: Android la activa automáticamente cuando
+  la aplicación es *debuggable* (`android:debuggable="true"` en el `AndroidManifest`
+  del APK debug). No hay que activar nada manualmente en Chrome.
+- Para ver la WebView localmente (el dispositivo abre `https://localhost`, servidor
+  HTTP local de Capacitor) no hace falta Jenkins, Docker ni tener 8080/8082/8083
+  encendidos: **la APK no depende de los contenedores locales**. Solo necesita
+  salir a Internet para Supabase y para el video de prueba externo (mismo que en web).
+
+Instalación manual de la APK (opcional, también se puede con `E2E_APK_PATH`):
+
+```powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -s 171961563R003168 install -r C:\ruta\app-integration-debug.apk
+```
+
+## Cómo detecta dispositivo y ambiente
+
+1. Lee `adb devices -l` y toma los que están en estado `device`.
+2. Selección de dispositivo:
+   - si `E2E_APK_SERIAL` está definido, exige que ese serial esté conectado;
+   - si solo hay uno conectado, lo usa;
+   - si hay varios (por ejemplo teléfono + emulador a la vez) y no se definió
+     `E2E_APK_SERIAL`, **falla con código de salida 1** listando los seriales
+     disponibles, para no correr contra el dispositivo equivocado.
+3. Si `E2E_APK_PATH` está definido, instala antes esa APK con `adb install -r`
+   (timeout de 300 s).
+4. Detecta el paquete a probar (salvo que `E2E_APK_PACKAGE` lo fuerce): mira cuáles
+   de los tres `applicationId` están instalados con `pm list packages
+   io.github.gustavof16.ovanequi` y **elige en este orden de prioridad**:
+   `integration` → `laboratory` → `io.github.gustavof16.ovanequi` (`main`).
+   **Importante**: si en el mismo teléfono conviven Integration y main, sin
+   `E2E_APK_PACKAGE` probará Integration. Para no confundirse, definir siempre
+   `E2E_APK_PACKAGE` o desinstalar el flavor que no se quiera probar.
+5. Con el paquete deduce todo lo demás a partir de `supabase/environments.json`
+   (la misma fuente que usa la aplicación):
+
+   | Paquete | `environment` | `baseUrl` | Prefijo (`expectedPrefix`) | BD SQLite | Supabase esperado |
+   | --- | --- | --- | --- | --- | --- |
+   | `io.github.gustavof16.ovanequi.integration` | `Integration` | `https://localhost` | `ova-nequi:integration:` | `ova_nequi_db_integration` | el host de `Integration` en `environments.json` |
+   | `io.github.gustavof16.ovanequi.laboratory` | `Laboratory` | `https://localhost` | `ova-nequi:laboratory:` | `ova_nequi_db_laboratory` | el host de `Laboratory` en `environments.json` |
+   | `io.github.gustavof16.ovanequi` | `main` | `https://localhost` | `ova-nequi:main:` | `ova_nequi_db_main` | el host de `main` en `environments.json` |
+
+A diferencia del E2E web, aquí **no** se buscan puertos 8080/8082/8083 ni se usa
+`E2E_ENVIRONMENT`: el ambiente lo determina el paquete instalado. El paso 3
+("Supabase apunta solo a ...") comprueba además que durante toda la prueba solo se
+contacte el host de Supabase del ambiente deducido.
+
+Para ver la configuración resuelta **sin borrar datos, sin lanzar la app y sin
+tocar Supabase**:
+
+```powershell
+$env:E2E_APK_SERIAL='171961563R003168'
+$env:E2E_RESOLVE_ONLY='1'
+npm run test:e2e:apk
+```
+
+## Uso
+
+### Forma directa (equivalente a web `test:e2e`)
+
+```powershell
+# 1. Un solo dispositivo conectado y con la APK Integration instalada
+npm run test:e2e:apk
+
+# 2. Teléfono físico concreto (recomendado cuando hay emulador o varios teléfonos)
+$env:E2E_APK_SERIAL='171961563R003168'
+$env:E2E_APK_PACKAGE='io.github.gustavof16.ovanequi.integration'
+npm run test:e2e:apk
+
+# 3. Instalar además una APK concreta al empezar
+$env:E2E_APK_SERIAL='emulator-5554'
+$env:E2E_APK_PATH='C:\descargas\app-integration-debug.apk'
+npm run test:e2e:apk
+```
+
+La prueba es **visible en el dispositivo**: lanza la app en primer plano (con
+`monkey -p <paquete> -c android.intent.category.LAUNCHER 1`), navega las pantallas,
+abre el selector de archivos/documentos de Android y escribe en la app. Conviene
+no tocar el teléfono mientras corre (durante el paso del PDF sí interviene el script
+sobre el diálogo nativo).
+
+### Variables de entorno
+
+Todas son opcionales:
+
+| Variable | Default | Para qué |
+| --- | --- | --- |
+| `E2E_APK_SERIAL` | único dispositivo conectado | Serial de `adb` (`emulator-5554` o el serial físico). Obligatoria si hay varios. |
+| `E2E_APK_PACKAGE` | autodetectado (`integration` → `laboratory` → `main`) | Paquete (`applicationId`) de la APK a probar. Fuerza también el ambiente. |
+| `E2E_APK_PATH` | vacío (no instala) | Ruta local de un `.apk` que se instala con `adb install -r` al inicio. |
+| `E2E_APK_KEEP_DATA` | `0` | `1` omite el `pm clear` inicial (conserva sesión y datos locales). Por defecto limpia los datos locales de esa APK. |
+| `E2E_CDP_PORT` | `9222` | Puerto local TCP para el `adb forward` de DevTools. Cambiarlo (p. ej. `9223`) si el 9222 está ocupado por otra sesión. |
+| `E2E_PAGE_TIMEOUT` | `45000` | Timeout en ms por defecto de las páginas y navegaciones (`page.goto`). |
+| `E2E_LOG_TAIL` | `100` | Entradas finales del log interno de la app que se imprimen en consola; `0` imprime todas. |
+| `E2E_BASE_URL` | `https://localhost` | Origen del servidor local de Capacitor (solo para casos excepcionales). |
+| `E2E_STORAGE_PREFIX` | `ova-nequi:<namespace>:` | Prefijo local esperado de claves. |
+| `E2E_SUPABASE_HOST` | host de `environments.json` | Host de Supabase esperado para el ambiente. |
+| `E2E_RESOLVE_ONLY` | `0` | `1` imprime la configuración resuelta en JSON y termina con código `0` sin `pm clear`, sin lanzar la app y sin instalar nada. |
+| `ADB_PATH` | autodetección (`LOCALAPPDATA` → `PATH`) | Ruta absoluta al ejecutable `adb` (o `adb.exe`). |
+
+Notas de compatibilidad con variables del E2E web:
+
+- `E2E_HEADLESS` no aplica: la WebView se muestra en la pantalla del dispositivo
+  (sin ventana de Chrome en el PC).
+- `E2E_SLOWMO` no se usa; las pausas entre pasos (`pauseMs`, por defecto 900 ms)
+  están integradas en el script.
+- `E2E_ENVIRONMENT` tampoco aplica: el ambiente lo fija el paquete instalado.
+
+## Lanzador supervisado (`scripts/run-e2e-apk.ps1`)
+
+Pensado para ejecución manual con seguimiento y para evitar dos problemas vistos al
+automatizar corridas largas en un teléfono:
+
+1. no ver qué está haciendo la prueba durante varios minutos;
+2. quedarse esperando indefinidamente si el dispositivo no arranca o la conexión
+   CDP se bloquea.
+
+Qué hace, en orden:
+
+1. **Resuelve adb y dispositivo**: usa `-Serial` o `E2E_APK_SERIAL`; si no se dio
+   ninguno, exige que haya exactamente un dispositivo `device` en `adb devices`
+   (con 0 sale con código `2`, con varios también sale con `2` indicando los
+   seriales).
+2. **Comprueba pantalla** (`dumpsys power` y `dumpsys window`): exige
+   `mWakefulness=Awake` y que no esté mostrando el bloqueo. **No desbloquea la
+   pantalla ni cambia ajustes del teléfono**: si está apagada o bloqueada termina
+   con código `3` (salvo `-SkipScreenCheck`).
+3. Propaga las variables (`E2E_APK_SERIAL`, `E2E_APK_PACKAGE`, `E2E_APK_PATH`,
+   `E2E_APK_KEEP_DATA`) y lanza `node scripts/e2e-apk-smoke.mjs` en un proceso hijo
+   redirigiendo toda la salida a un archivo de log (por defecto
+   `%TEMP%\e2e-apk-<yyyyMMdd-HHmmss>.log`).
+4. Cada `-HeartbeatSec` (15 s por defecto) imprime un latido con el tiempo
+   transcurrido, cuántos pasos lleva `OK` y cuántos `FAIL`, y la última línea
+   significativa (el paso en curso o el resultado), omitiendo el ruido de
+   `[consola:...]`.
+5. Aplica los **guardianes de suspensión**:
+   - **Primer minuto sin salida**: si a los `-FirstOutputTimeoutSec` (60 s por
+     defecto) el archivo de log sigue en 0 bytes, termina el árbol de procesos
+     (`taskkill /PID <pid> /T /F`, que cierra `cmd`, `node` y sus hijos de
+     Playwright) y sale con código **124** indicando `SUSPENDIDO_SIN_SALIDA_60S`.
+     No reintenta solo.
+   - **Silencio prolongado con avance previo**: si después de haber escrito salida
+     pasan más de `-StallTimeoutSec` (330 s por defecto) sin que el log crezca,
+     suspende igualmente (`SUSPENDIDO_SIN_AVANCE_330S`, código 124). El valor 330
+     se eligió porque las esperas internas más largas del script son las de
+     conexión a la WebView (`forwardDevtools` hasta 180 s y `waitForCdpEndpoint`
+     hasta 120 s): 330 s no corta un reintento legítimo de conexión.
+   - Cualquier guardián se puede desactivar poniéndolo a `0`.
+6. Al final (normal o suspendido) imprime un resumen con todos los pasos
+   `OK`/`FAIL`, dispositivo, paquete, evidencias, Supabase observado, escrituras
+   API, avisos/incidencias de red y la línea `RESULTADO`. Retira además el forward
+   `adb forward tcp:<E2E_CDP_PORT>` salvo que se pase `-KeepForward`.
+7. Devuelve como código de salida **el mismo código del script Node** (`0` si
+   `RESULTADO: OK`, `1` si hay fallos).
+
+### Comandos del lanzador
+
+```powershell
+# Desde la raíz del repositorio
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-e2e-apk.ps1 -Serial 171961563R003168
+
+# Equivalente por npm (admite los parámetros con "--")
+npm run test:e2e:apk:guard -- -Serial 171961563R003168
+
+# Solo detección (no lanza la app ni toca datos)
+npm run test:e2e:apk:guard -- -Serial emulator-5554 -ResolveOnly -SkipScreenCheck
+
+# Guardián solo del primer minuto, sin límite de silencio posterior
+powershell -ExecutionPolicy Bypass -File scripts/run-e2e-apk.ps1 -Serial 171961563R003168 -StallTimeoutSec 0
+```
+
+| Parámetro | Default | Efecto |
+| --- | --- | --- |
+| `-Serial` | `$env:E2E_APK_SERIAL` (o único conectado) | Serial del teléfono/emulador. |
+| `-Package` | `$env:E2E_APK_PACKAGE` (o autodetectado) | `applicationId` a probar. |
+| `-ApkPath` | `$env:E2E_APK_PATH` (o vacío) | Instala antes esa APK (`E2E_APK_PATH`). |
+| `-KeepData` | desactivado | Equivale a `E2E_APK_KEEP_DATA=1` (no hace `pm clear`). |
+| `-ResolveOnly` | desactivado | Solo ejecuta `E2E_RESOLVE_ONLY=1` en primer plano y sale. |
+| `-SkipScreenCheck` | desactivado | No comprueba que la pantalla esté despierta y sin bloqueo (útil en emuladores). |
+| `-KeepForward` | desactivado | Deja abierto el `adb forward tcp:<puerto>` al terminar. |
+| `-FirstOutputTimeoutSec` | `60` | Segundos máximos esperando la primera salida del script; `0` desactiva este guardián. |
+| `-StallTimeoutSec` | `330` | Segundos máximos sin que crezca el log una vez iniciado; `0` desactiva este guardián. |
+| `-HeartbeatSec` | `15` | Intervalo del latido con el paso actual; `0` desactiva los latidos. |
+| `-LogFile` | `%TEMP%\e2e-apk-<timestamp>.log` | Ruta del archivo de log de la corrida. |
+
+Códigos de salida del lanzador:
+
+| Código | Significado |
+| --- | --- |
+| `0` | Corrida terminada con `RESULTADO: OK` (o `-ResolveOnly` OK). |
+| `1` | La corrida terminó con pasos fallidos (`RESULTADO: FALLOS`) o el script lanzó una excepción no controlada. |
+| `2` | Sin dispositivo conectado, varios sin serial o serial inexistente. |
+| `3` | Pantalla apagada o bloqueada (no se lanzó nada). |
+| `124` | Corrida suspendida por uno de los guardianes; no se hace ningún reintento. |
+
+Limitaciones del lanzador: está pensado para **Windows con PowerShell** (usa
+`cmd.exe` para la redirección de salida y `taskkill` para matar el árbol de
+procesos). En Linux/macOS, o en CI Linux, ejecutar directamente `node
+scripts/e2e-apk-smoke.mjs` (o portar el guardián a Node; ver Hallazgos).
+
+## Cómo funciona por dentro
+
+### Conexión a la WebView por CDP
+
+1. Hace `pm clear <pkg>` (salvo `E2E_APK_KEEP_DATA=1`) y lanza la app con `monkey`.
+2. `forwardDevtools()` (hasta 180 s):
+   - obtiene el PID con `pidof <pkg>`;
+   - comprueba en `cat /proc/net/unix` que exista `@webview_devtools_remote_<pid>`;
+   - reenvía el socket al PC: `adb -s <serial> forward tcp:<cdpPort>
+     localabstract:webview_devtools_remote_<pid>`.
+3. `waitForCdpEndpoint()` (hasta 120 s): consulta
+   `http://127.0.0.1:<cdpPort>/json/list` hasta que responda con al menos un target
+   `page`.
+4. `chromium.connectOverCDP('http://127.0.0.1:<cdpPort>')` y toma la primera
+   página del primer contexto (`browser.contexts()[0].pages()[0]`).
+5. Reconexión: `ensurePage()`/`ensureDevice()` vuelven a conectar si la WebView
+   cambió de target o el proceso murió (relanzando la app con `monkey` y repitiendo
+   el forward). `openPage()` reintenta una vez ante `ERR_CONNECTION_RESET`,
+   `ERR_CONNECTION_REFUSED`, `ERR_EMPTY_RESPONSE` o `ERR_ABORTED`, y reconecta si
+   el target se cerró durante la navegación.
+
+Al final de los 40 pasos la prueba cierra el navegador CDP (`context.close()` y
+`browser.close()`), **deja la app abierta en el teléfono** y no cierra el forward
+(salvo que se use el lanzador, que sí lo retira).
+
+### Almacenamiento de la APK vs. navegador
+
+En la web el script lee/escribe `localStorage` directamente. En la APK la app usa
+`StorageService` (`src/app/services/storage.service.ts`), que en nativo reparte
+así:
+
+- **Secure Storage** (`shouldUseSecureStorage`):
+  - claves con prefijo completo `ova-nequi:<namespace>:login` y `ova-nequi:<namespace>:user:*`;
+- **localStorage**:
+  - solo los logs de diagnóstico (`ova-nequi-diagnostic-logs` y
+    `ova-nequi-diagnostic-session`) y el eco de depuración (`ova-nequi-dev-echo`),
+    que ya viven en `localStorage` porque los escribe `LoggingService` sin pasar
+    por el almacenamiento cifrado;
+- **SQLite** (`table storage` de `ova_nequi_db_<namespace>`) para **todo lo demás**:
+  `settings:<email>`, `progress:<email>`, `certificate:<email>`,
+  `pendingSyncQueue`, `syncedOps` (donde viven las huellas `fp:survey:` y
+  `fp:certificate:`), etc.
+
+Cómo lo implementa el adaptador del script:
+
+- **Secure Storage**: llama a los métodos nativos del plugin a través de
+  `window.Capacitor.Plugins.SecureStorage`:
+  - lectura: `internalGetItem({ prefixedKey: 'capacitor-storage_' + clave, sync: false })` → `result.data`;
+  - escritura: `internalSetItem({ prefixedKey: 'capacitor-storage_' + clave, data: String(valor), sync: false, access: 0 })`
+    (`access: 0` es `KeychainAccess.whenUnlocked`, usado en iOS; en Android el
+    plugin ignora ese parámetro y cifra con Android Keystore);
+  - el valor guardado es el **string tal cual**, exactamente como hacen
+    `SecureStorage.setItem`/`getItem` de la app (a diferencia de `set()`/`get()`
+    del plugin, que hacen `JSON.stringify`/`JSON.parse` adicional);
+  - ojo: en nativo `logout()` **borra** la clave (`removeItem`) mientras que en web
+    la deja en `""`. Por eso las comprobaciones aceptan `null`, `''` o `'""'`.
+    Además `StorageService.loadValue` tiene un respaldo histórico: si Secure
+    Storage devuelve `null` busca la clave antigua en SQLite y la migra a Secure
+    Storage.
+- **SQLite**: llama a `window.Capacitor.Plugins.CapacitorSQLite` con consultas SQL
+  sobre la tabla `storage` de la BD del ambiente:
+  - lectura: `query({ database, statement: 'SELECT value FROM storage WHERE key = ?', values: [key], readonly: false })`;
+  - escritura: `run({ database, statement: 'INSERT OR REPLACE INTO storage (key, value) VALUES (?, ?)', values: [key, value], transaction: false, readonly: false })`;
+  - listado de claves (paso 12): `SELECT key FROM storage ORDER BY key`.
+
+Estas llamadas van sobre el plugin nativo de la propia aplicación, sin `sqlite3` en
+el teléfono (los equipos Android normalmente no lo traen) y sin `run-as` (el
+directorio `/data/data/...` no es legible por `adb shell` aunque la app sea debug,
+salvo un puñado de comandos).
+
+**Espera de conexión SQLite (`waitAppDatabase`)**: tras cada carga completa
+(`openPage`), `DatabaseService.initDB()` crea/retoma la conexión y la abre de
+forma asíncrona (`checkConnectionsConsistency` → `createConnection` → `isDBOpen`
+→ `open`) mientras la interfaz ya está renderizando. Si la prueba consulta en ese
+hueco, el plugin responde `Query: database ... not opened`. Por eso cada lectura o
+escritura SQLite de la prueba llama antes a `waitAppDatabase()`, que consulta
+`isDBOpen({ database })` cada 250 ms hasta 20 s y tolera que la WebView esté a mitad
+de una recarga.
+
+### Navegación y modo sin conexión
+
+- `openPage(url)` usa `page.goto`: es una **recarga completa del documento** en la
+  WebView (como pulsar recargar en un navegador), no una navegación interna de
+  Angular. Por eso después de cada `openPage` la app vuelve a inicializarse
+  (`✅ Base de datos inicializada` aparece en el log en cada carga).
+- `navigateInApp(path)` (usado dentro del bloque offline) hace
+  `window.history.pushState` y dispara `PopStateEvent`: Angular Router navega
+  dentro de la SPA **sin pedir recursos por red**, imprescindible mientras
+  `context.setOffline(true)` está activo (si se usara `page.goto` sin conexión, la
+  WebView no podría ni pedir `https://localhost` a su servidor local porque el
+  modo offline de CDP bloquea todo tráfico de red de la página).
+- `context.setOffline(true/false)` usa emulación de red de CDP, que **sí funciona**
+  en la WebView de Android: `@capacitor/network` y el banner `.offline-banner` de
+  la app reflejan el cambio a "Sin conexión" / "En línea".
+
+### Subida de archivo VTT sin ruta compartida
+
+La WebView corre en el teléfono y Playwright en el PC: un `<input type="file">` de
+la WebView no ve el disco del PC con `setInputFiles` (y abrir el selector de
+archivos nativo de Android para un `.vtt` añadiría fragilidad). `chooseFile()`
+construye el archivo en memoria dentro de la página (`new File([content], name,
+{ type: mimeType })`), lo mete en un `DataTransfer`, lo asigna a `input.files` y
+dispara `change`: la aplicación recibe exactamente un `File` del input, sin tocar
+el selector del sistema.
+
+### Paso 29: PDF con el selector nativo de documentos
+
+En Android `CertificateDocumentPlugin.java` no dispara una descarga de navegador:
+abre `ACTION_CREATE_DOCUMENT` para que el usuario elija dónde guardar el PDF. La
+prueba hace lo que haría una persona:
+
+1. Pulsa "Descargar certificado en PDF" en la WebView.
+2. Espera (hasta 60 s) con `dumpsys activity activities` a que
+   `topResumedActivity` sea de `documentsui`.
+3. Lee la jerarquía de la UI del sistema con `uiautomator dump /sdcard/window.xml`
+   (3 intentos por si Android no entrega el primer dump).
+4. Busca el botón Guardar (`resource-id="android:id/button1"` o texto
+   `SAVE`/`Save`/`Guardar`) y toca el centro de sus coordenadas (`bounds`) con
+   `adb shell input tap x y`.
+5. Espera 1,5 s; si aparece un diálogo de "archivo existente", busca
+   `REPLACE`/`Replace`/`OK`/`Reemplazar` y lo toca.
+6. Espera en la app el mensaje `PDF guardado correctamente` (60 s) y verifica que
+   **ni siquiera se hizo un intento de `POST`** a Supabase.
+7. Busca el PDF más reciente en `/sdcard/Download/certificado-nequi*.pdf` (o
+   `/sdcard/Documents/`), comprueba cabecera `%PDF-` (`head -c 5`) y tamaño
+   `> 1000` bytes (`stat -c %s`), y lo copia a las evidencias del PC con
+   `adb exec-out cat`.
+
+### Paso 32: exportación nativa de logs
+
+Al exportar JSON/TXT/CSV la app llama a `LoggingService.saveNative`, que escribe
+con el plugin `Filesystem` en `Documents/OVA-Nequi/<archivo>` (o en caché). La
+prueba pulsa los botones de exportación y lee el archivo generado **desde la
+WebView con el mismo `Filesystem.readFile`** (codificación UTF-8), buscando primero
+`OVA-Nequi/<nombre>` en `DOCUMENTS` y después `<nombre>` en `CACHE`. Comprueba que
+el JSON es válido y trae las entradas esperadas, que el TXT contiene las cabeceras
+esperadas y que el CSV tiene cabecera y filas (`timestamp,level,source,route,message,details`).
+
+## Diferencias de los 40 pasos respecto al E2E web
+
+Los **40 pasos son los mismos**, en el mismo orden y con los mismos títulos salvo el
+29. Solo cambian los mecanismos de lectura/escritura y algunas esperas por la
+asincronía de nativo:
+
+| Paso | En web | En APK |
+| --- | --- | --- |
+| 2, 12, 33, 40 (claves, sesión) | `localStorage` con prefijo del ambiente | Secure Storage (`login`, `user:*`), SQLite (resto de datos) y `localStorage` (logs) según corresponda. |
+| 16 (subtitulos VTT) | `setInputFiles` | `File` + `DataTransfer` dentro de la página. |
+| 27 (modo sin conexión) | Navegación por la app | Igual, navegando con `navigateInApp` dentro del bloque sin red y **esperando** (hasta 15 s) a que Progreso muestre `83 %` cargado desde SQLite. |
+| 28 (certificado duplicado tras recargar) | Huella `fp:certificate:` en `localStorage` | Huella en `syncedOps` dentro de **SQLite** (mismo mecanismo de la app en nativo). |
+| 29 (PDF) | Descarga de navegador (`%PDF-`) | Selector nativo `documentsui` + `uiautomator` + toque SAVE; verifica archivo en el teléfono y lo copia con `exec-out`. Título del paso: `Certificado: PDF nativo (selector de documentos) sin escribir en Supabase`. |
+| 32 (exportar logs) | Descargas de navegador | Lectura con el plugin `Filesystem` de los archivos exportados en el dispositivo. |
+| 33 (reintento de ID) | Escribe en `localStorage` y recarga | Escribe `pendingSyncQueue` en SQLite y recarga esperando la conexión abierta. |
+| 40 (sesión expirada) | Escribe `login` con `expires = Date.now() - 1000` en `localStorage` | Escribe `login` en Secure Storage con `expires = reloj de la WebView - 60 s` (evita el desfase entre el reloj del PC y el del teléfono). |
+
+## Cómo decide `RESULTADO: OK` y qué cuenta como fallo
+
+Como en el E2E web, cada paso se envuelve en `check(nombre, fn)` que captura el
+error y sigue con el siguiente (no se detiene en el primer fallo), y el veredicto
+final se calcula al terminar:
+
+```text
+fallos = pasos con ok=false
+       + pageErrors.length              (excepciones JS no capturadas en la WebView)
+       + unexpectedFailed.length        (peticiones fallidas no clasificadas)
+       + unexpectedHttp.length          (HTTP >= 400 no esperadas)
+       + unexpectedConsole.length       (errores de consola no esperados)
+```
+
+Clasificación de errores de consola/red que **no** cuentan como fallo (se listan
+aparte con su cantidad):
+
+1. **Sondeo de conectividad**: `Failed to load resource: the server responded with
+   a status of 401` (o 504) — la app sondea `https://<proyecto>.supabase.co/rest/v1/?probe=...`
+   sin sesión, por eso devuelve 401; también `httpErrors` con `/rest/v1/?probe=`.
+2. **Cancelaciones por recarga** (`net::ERR_ABORTED` en `failedRequests`): al
+   recargar completa la página (`openPage`) se abortan chunks o imágenes en vuelo.
+3. **Cortes transitorios de conexión** (`ERR_CONNECTION_RESET`,
+   `ERR_CONNECTION_REFUSED`, `ERR_EMPTY_RESPONSE`, `ERR_INTERNET_DISCONNECTED` en
+   peticiones fallidas, y los de consola equivalentes): se reportan como
+   "Incidencias de red transitorias".
+4. **Avisos de portada por defecto de `<video>` en la WebView de Android**
+   (específicos de APK): cuando un `<video>` no tiene `poster`, la WebView pide una
+   imagen interna `android-webview-video-poster:default_video_poster/...` desde
+   el origen `https://localhost` y Chromium la bloquea por CORS. Produce por cada
+   página con video:
+   - el error de consola `Access to image at 'android-webview-video-poster:...' ...
+     has been blocked by CORS policy`;
+   - un `Failed to load resource: net::ERR_FAILED` asociado (por cercanía temporal
+     de ±1 s con el aviso CORS, o por `location.url` igual al esquema
+     `android-webview-video-poster:`);
+   - la petición fallida `GET android-webview-video-poster:... :: net::ERR_FAILED`.
+   Se reportan en la línea `Avisos de la WebView de Android por la portada por
+   defecto de los videos (no cuentan como fallo): N`. Este criterio es una decisión
+   documentada del E2E de APK, está abierto a revisión (ver Hallazgos) y es fácil de
+   cambiar si se prefiere corregir en la app poniendo `poster` en los videos.
+
+## Evidencias generadas
+
+Cada corrida crea `%TEMP%\ova-nequi-e2e-<fecha-iso>\` en el equipo que ejecuta la
+prueba, con las mismas capturas del E2E web (más las del modo offline
+`10-offline-sincronizado.png` y `10a-offline-encolado.png` cuando el paso offline
+completa) y:
+
+- `resumen.json`: los 40 `results` (`name`, `ok`, `detail`), `apiWrites`
+  (respuestas `POST` con su HTTP), `apiRequests` (intentos `POST`), `syncedOps` al
+  final, `skippedSyncLogs` (omisiones por idempotencia con `id`, `tipo`, `usuario`),
+  `logsClearedAfterCapture: true`, consola/errores/peticiones/HTTP y además
+  específicos de APK:
+  - `device`: `serial`, `kind` (`physical`/`emulator`), `manufacturer`, `model`,
+    `android`, `sdk`, `package`, `environment`, `installedVersionName` e
+    `installedVersionCode` (leídos de `dumpsys package` al final);
+  - `database`: nombre de la BD SQLite;
+  - `logcat`: ruta de `logcat.txt`.
+  - Nota: `memory` (`totalMb`/`freeMb`) mide la **RAM del PC** que ejecuta Node
+    (`node:os`), no la memoria del teléfono.
+- `logs-aplicacion.json`: todos los logs internos (`LoggingService`) capturados en
+  el paso 37, **antes** de que el paso 38 ("Limpiar registros") los borre en el
+  dispositivo.
+- `certificado-nequi.pdf`: copia exacta del PDF guardado en el teléfono.
+- Las exportaciones de logs en JSON, TXT y CSV de los pasos 32 se copian también a
+  la carpeta de evidencias cuando se leen desde el dispositivo.
+- `logcat.txt`: volcado reciente de `adb logcat -d -t 4000` filtrado por líneas que
+  mencionan el paquete de la app o `Capacitor`, `chromium`, `FATAL`,
+  `AndroidRuntime` (para descartar crashes nativos).
+
+## Registro de las corridas de validación (24/12/2026)
+
+### Corrida final (verde)
+
+- Dispositivo: **TECNO KN8**, serial `171961563R003168`, tipo `physical`, Android
+  **16** (SDK 36), WebView 159, batería 74 %, pantalla despierta y desbloqueada.
+- APK: `io.github.gustavof16.ovanequi.integration`, `versionName=1.0.293-integration`,
+  `versionCode=293`, compilada desde `Integration` (`eb9cece`), *debuggable*.
+- Duración total de la corrida: **195 s**. Salida: **`RESULTADO: OK`**, código `0`.
+- Pasos: **40 OK / 40** (tabla resumida de lo más representativo):
+
+| Bloque | Resultado obtenido |
+| --- | --- |
+| Ambiente y claves | `ova-nequi:integration:`; Supabase solo `veuiarvqulhtufdedbay.supabase.co`; localStorage solo sesión/logs de diagnóstico; SecureStorage `login, user`; SQLite 1 clave al inicio de sesión. |
+| Guards, registro y login | Las 8 rutas privadas redirigen a `/login` sin sesión; validaciones de registro y login OK; correo en mayúsculas normalizado; sesión persiste tras recargar. |
+| PWA y navegación | Service worker `https://localhost/ngsw-worker.js` activo; manifest con 8 iconos; 6 tarjetas del menú navegan. |
+| Módulos | VTT válido aceptado y no-VTT rechazado; enviar dinero, recibir pagos (3 intentos) y pagar servicios (crucigrama y sopa) completados; progreso del bloque al 100 %. |
+| Simulación, encuesta e idempotencia con red | Simulación válida e historial duplicado permitido; encuesta duplicada omitida sin `POST` y con log `Envío omitido, ya sincronizado`. |
+| Modo sin conexión (paso 27) | Cola de 6 elementos offline → al reconectar insertados `encuesta=1, simulaciones=2, certificado=1` y **2 duplicados omitidos**; banner/chip "Sin conexión" → "En línea" y toast `Conexión restaurada`. |
+| Certificados y PDF | Certificado duplicado tras recargar omitido sin `POST` nuevo; PDF nativo guardado en `/sdcard/Download/certificado-nequi (20).pdf` (**4710 bytes**, `%PDF-`) y copiado al PC, **sin escrituras en Supabase**; certificado con otro nombre/fecha insertado (`certificates 1 → 2`, 2 huellas `fp:certificate`). |
+| Progreso y preferencias | 83 % antes del certificado, 100 % y 7/7 bloques al final. Modo oscuro, tamaños `text-large`/`text-small`/`text-medium` y eco on/off persistidos. Exportados JSON (**980 entradas**), TXT (**213 142 caracteres**) y CSV (**981 filas**). |
+| Reintento de ID | Elemento `be1f87ff…` reintroducido en la cola: omitido sin `POST` nuevo y cola vacía. |
+| Segundo usuario | Preferencias propias, progreso aislado 0 %, vista previa editable, certificado bloqueado sin `POST` ni descarga; otro usuario con el mismo contenido sí se inserta (3 `POST` de surveys acumulados, 3 huellas `fp:survey`). |
+| Logs internos y cierre | Logs internos: **1097 entradas (`info=52`, `debug=1045`), 0 de nivel `error`**. Limpieza de registros OK. Logout con cancelar/confirmar OK. Sesión expirada redirige a `/login` y deja `login` vacío. |
+| Totales finales | Escrituras HTTP 201: **9** (`surveys=3`, `simulations=4`, `certificates=2`); intentos `POST`: **9** (ningún intento desperdiciado en duplicados); `syncedOps`: 18; omisiones por idempotencia: **5**; errores de página: **0**. |
+| Clasificados aparte | Sonda 401: 59 consola / 59 HTTP >= 400. Avisos de la WebView por portada de video: **15** (10 consola + 5 peticiones fallidas). Peticiones fallidas totales: 23 (5 portada + 18 `ERR_ABORTED`). |
+
+Evidencias locales de esa corrida (en la máquina donde se ejecutó):
+`%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-24T19-40-53-471Z` (33 archivos) y
+`%LOCALAPPDATA%\Temp\opencode\e2e-apk-tecno.log`.
+
+### Primera corrida (35/40) y causa de los fallos
+
+La primera corrida completa en el TECNO KN8 terminó con 35/40 pasos OK y
+`RESULTADO: FALLOS (21)`. Conviene documentar qué pasó para no confundir un fallo
+de *harness* con un fallo de la app:
+
+| Paso que falló | Lo que mostró | Causa real (en la prueba, no en la app) | Corrección aplicada al script |
+| --- | --- | --- | --- |
+| 27 Modo sin conexión | `el progreso sin conexión debería ser 83%: 0%` | Leía `.progress-value` inmediatamente; en APK el mapa llega asíncronamente desde SQLite. | Esperar hasta 15 s a que el texto valga `83%` (`waitForCondition`). |
+| 28 Certificado duplicado con red | `se reenvió el certificado duplicado: certificates 0 → 1` | **Fallo en cascada del 27**: al abortar el offline antes de guardar el certificado en cola, no existía el certificado original; el primer guardado del 28 sí era legítimo. | Ninguno específico: quedó corregido al arreglar el 27. |
+| 33 Reintento de un ID ya sincronizado | `page.evaluate: Query: database ova_nequi_db_integration not opened` | Justo tras recargar (`openPage`), `waitForCondition` consultó `pendingSyncQueue` antes de que la app terminara `initDB()`/`open()`. | `waitAppDatabase()` en `readSqlite`, `writeSqlite` y `listSqliteKeys`. |
+| 37 Logs internos sin errores | `errores en el log: Mensaje de consola` | La única entrada `error` del log de la app era el `console.error` que el puente de Capacitor hizo al rechazar la consulta fallida del paso 33 (`{message: Query: database ... not opened}`). El mismo intento fallido de la prueba contaminó el log interno. | Se resolvió con `waitAppDatabase()` (en la corrida verde: 1097 entradas, 0 errores). |
+| 40 Sesión expirada (24 h) | `Timeout 15000ms` esperando `**/login`; URL quedó en `/home` | El reloj del teléfono está **1,54 s atrasado** respecto al PC (medido con `date` del teléfono). La prueba escribió `expires = reloj_PC - 1 s` y la app lo comparó con `Date.now()` **del teléfono**: en el instante de la guarda la sesión seguía "vigente". Más tarde otra llamada a `loadLogin()` (por ejemplo al sincronizar o cargar la bienvenida) sí la vio vencida y la borró, pero sin redirigir. | Calcular `expires` con el `Date.now()` de la WebView menos 60 s. |
+
+Desglose de `FALLOS (21)` de aquella corrida: 5 pasos fallidos + 11 errores de
+consola no excluidos (5 CORS de portada + 5 `ERR_FAILED` de portada + 1 `Query:
+database ... not opened` del paso 33) + 5 peticiones fallidas `ERR_FAILED` de la
+portada de video = **21**.
+
+## Datos y archivos que deja la prueba (y limpieza segura)
+
+Cada corrida escribe **datos ficticios reales en el Supabase del ambiente de la
+APK** (en las corridas citadas, Integration `veuiarvqulhtufdedbay`), con datos
+ficticios y RLS intacto:
+
+- dos usuarios de prueba (`e2e.<marca-de-tiempo>@example.com` y
+  `e2e.<marca-de-tiempo>.b@example.com`, más su perfil local/nativo y registro de
+  usuario asociado);
+- **3 filas en `surveys`** (A `si/si`, A `no/no` y B `si/si`);
+- **4 filas en `simulations`** (dos de `50000` y dos de `25000`: las simulaciones
+  son historial y a propósito no se deduplican por contenido);
+- **2 filas en `certificates`** (original y con nombre/fecha editados).
+
+Nunca se usa ni se guarda en el repo la Secret Key de Supabase: la aplicación usa
+sus credenciales públicas (`anon` / publishable) y las políticas RLS habituales.
+
+En el **teléfono**, además:
+
+- Al empezar cada corrida ejecuta `pm clear <pkg>`: **borra los datos locales de
+  esa APK** (usuarios locales, progreso y sesión de ese `applicationId` en ese
+  dispositivo). No toca otros paquetes (`main` o `laboratory` si están instalados
+  aparte) ni la memoria interna compartida (`Download`, `Documents`).
+- En `/sdcard/Download/` queda cada PDF guardado (`certificado-nequi (N).pdf` con
+  numeración incremental). La prueba no lo borra después porque el archivo lo creó
+  el selector del sistema y puede ser útil como evidencia.
+- En `/sdcard/Documents/OVA-Nequi/` quedan los `.json`, `.txt` y `.csv` exportados
+  (`ova-nequi-logs-<marca>.json|txt|csv`).
+- Queda abierto el `adb forward tcp:9222` (inofensivo; el lanzador lo retira).
+- La app queda abierta en la última pantalla (`/login` tras el paso de sesión
+  expirada).
+
+Para limpiar **solo los archivos de una corrida concreta** del teléfono (ejemplo
+sobre los generados el 24/12/2026 a las 14:31 y 14:43, cuyas marcas UTC empiezan
+por `2026-12-24T19-31` y `2026-12-24T19-43`), sin tocar PDF ni logs anteriores:
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+$s = '171961563R003168'
+& $adb -s $s shell rm -f '/sdcard/Download/certificado-nequi (19).pdf' '/sdcard/Download/certificado-nequi (20).pdf'
+& $adb -s $s shell "rm -f /sdcard/Documents/OVA-Nequi/ova-nequi-logs-2026-12-24T19-31-* /sdcard/Documents/OVA-Nequi/ova-nequi-logs-2026-12-24T19-43-*"
+& $adb -s $s forward --remove tcp:9222
+```
+
+No uses `rm -f /sdcard/Download/certificado-nequi*` a ciegas en un teléfono de
+desarrollo/personal: ahí pueden estar PDF generados manualmente en otras fechas.
+Las filas de prueba de Supabase se pueden borrar desde el **dashboard de Supabase**
+del ambiente (tablas `surveys`, `simulations`, `certificates` y la tabla de
+usuarios/perfiles correspondiente), filtrando por los correos `e2e.*@example.com`
+o las marcas de tiempo de las corridas.
+
+## Solución de problemas
+
+| Síntoma | Causa probable | Qué hacer |
+| --- | --- | --- |
+| `Hay varios dispositivos conectados; define E2E_APK_SERIAL...` (exit 1 del `.mjs`) o `ESTADO=VARIOS_DISPOSITIVOS` (exit 2 del lanzador) | Hay teléfono y emulador encendidos a la vez. | Definir `$env:E2E_APK_SERIAL='...'` o pasar `-Serial`. |
+| `El dispositivo ... no está conectado` / `SERIAL_NO_CONECTADO` (exit 2) | Se desconectó el USB, el teléfono pasó a `unauthorized` o el serial cambió. | `adb devices -l`, reconectar y aceptar el aviso de depuración USB en la pantalla del teléfono. |
+| `No está instalada ninguna APK de OVA Nequi...` | La APK debug no está instalada o se instaló otra flavor. | Instalar con `adb install -r` o `$env:E2E_APK_PATH='...'`; comprobar `E2E_APK_PACKAGE`. |
+| `ESTADO=TELEFONO_BLOQUEADO_O_APAGADO` (exit 3 del lanzador) | Pantalla apagada o lockscreen activo. | Encender y desbloquear el teléfono a mano (el script no lo hace por seguridad); en emuladores, `-SkipScreenCheck`. |
+| `No apareció el socket webview_devtools_remote_... de ...` (tras hasta 180 s) | APK **release** (no debuggable), app que se cierra sola (crash nativo), u otra app en primer plano. | Usar la APK **debug** del ambiente; revisar `logcat` (`adb logcat -d \| Select-String AndroidRuntime`); comprobar que la app abre normalmente a mano. |
+| `El endpoint CDP http://127.0.0.1:9222/json/list no respondió` | Puerto local 9222 ocupado por otro forward o proceso, o target aún no creado. | `$env:E2E_CDP_PORT='9223'` y volver a lanzar; revisar `adb forward --list`. |
+| `La app no abrió la base de datos ... en 20 s` | La WebView no llegó a ejecutar `initDB()` (por ejemplo, app bloqueada en una pantalla nativa o recargándose en bucle). | Revisar qué pantalla tiene el teléfono (o la captura en evidencias); probar `E2E_APK_KEEP_DATA=1` para observar el estado conservado. |
+| Falla el paso 29: `no se encontró el botón Guardar del selector` | El diálogo de Android tiene otro idioma o layout (p. ej. tablet/versión distinta de DocumentsUI). | El mensaje de error ya lista los textos visibles del selector en ese teléfono; ajustar las expresiones de `saveNode` en `scripts/e2e-apk-smoke.mjs`. |
+| Falla el paso 29 por reemplazo de archivo | No apareció el diálogo esperado o el botón tiene otro rótulo. | Revisar `13-final.png`/captura y `logcat`; el paso acepta `REPLACE/Replace/OK/Reemplazar`. |
+| Falla el paso offline por timeout de "Sin conexión" | El dispositivo tardó en propagar el `setOffline` de CDP. | Normalmente es transitorio; comprobar Wi‑Fi/datos del teléfono y repetir la corrida. |
+| Paso 40 falla intermitentemente con URL `/home` | Reloj del teléfono muy desfasado respecto al reloj de la WebView (no debería pasar desde que `expires` usa el reloj de la WebView). | Verificar hora automática en el teléfono (`date`) y que no se haya modificado el cálculo de `deviceNow`. |
+| La corrida queda sin avanzar | Silencio por espera CDP o diálogo nativo inesperado tapando la WebView. | Usar `scripts/run-e2e-apk.ps1`: muestra el paso actual cada 15 s y suspende sola tras 60 s sin salida inicial o 330 s sin avance. |
+
+## Hallazgos y decisiones pendientes (para discutir después)
+
+Ninguno de estos puntos impide hoy que el E2E pase (40/40 en TECNO KN8). Quedan
+registrados aquí y en `docs/17` para decidir más adelante qué hacer con cada uno:
+
+1. **Portada por defecto de `<video>` en la WebView (avisos CORS / `ERR_FAILED`).**
+   Hoy el script los separa y no los cuenta como fallo. Sin embargo, en la
+   aplicación instalada esos mensajes aparecen en la consola de la WebView cada vez
+   que se abre una página con video. Si se quisiera eliminarlos de raíz (no solo
+   ocultarlos en la prueba), habría que poner `poster` en los `<video>` de los
+   módulos (por ejemplo una miniatura del asset o un data URI) y generar/validar
+   una APK nueva. Coste pequeño en el código de la app; requiere nueva compilación
+   para comprobar que el aviso desaparece.
+2. **Comportamiento cuando expira la sesión con la página ya abierta.** El guard
+   (`auth.guard.ts`) redirige a `/login` cuando se **navega** a una ruta protegida,
+   y `StorageService.loadLogin()` cierra la sesión cuando se consulta y está
+   vencida. Pero si `loadLogin()` se ejecuta dentro de una página ya montada (por
+   ejemplo la bienvenida de `HomePage` o el flujo de sincronización) no hay ninguna
+   navegación automática: en `/home` se llegó a ver `login` borrado en Secure
+   Storage y la pantalla quedándose en `/home` mostrando la bienvenida genérica.
+   Decidir si basta con el guard en navegación (comportamiento actual y probado) o
+   se quiere un cierre de sesión reactivo con redirección inmediata.
+3. **Desfase de reloj entre PC y teléfono.** Se midió un retraso de **1,54 s** del
+   reloj del TECNO KN8 respecto al del PC. Para el paso 40 ya se calcula `expires`
+   con el reloj del dispositivo. Si en el futuro se añaden pruebas que comparen
+   marcas de tiempo escritas desde el PC con las del dispositivo, conviene hacer lo
+   mismo (usar `page.evaluate(() => Date.now())`) o margenes holgados.
+4. **Estado inicial durante la apertura de SQLite.** Tras una recarga, la interfaz
+   Angular se pinta antes de que `DatabaseService.initDB()` termine: en el paso 27
+   se llegó a observar un `0 %` transitorio en Progreso antes de pasar a `83 %`.
+   La prueba ya espera al valor estable. Queda como pregunta de UX si en Progreso se
+   prefiere mostrar un indicador de "cargando" hasta leer el progreso guardado en
+   lugar del valor inicial.
+5. **Acumulación de archivos en el teléfono de pruebas.** Cada corrida deja un PDF
+   numerado en `Download` y tres exportaciones en `Documents/OVA-Nequi`. En un
+   teléfono que también se usa a mano puede ensuciar las carpetas. Se podría
+   añadir una opción al lanzador/script (p. ej. `-CleanDeviceExports`) que borre
+   únicamente los archivos cuyo nombre coincida con las marcas de tiempo de esa
+   corrida.
+6. **Validación en emulador todavía no hecha de extremo a extremo.** El script
+   admite emuladores (`kind: emulator` si el serial empieza por `emulator-`) y el
+   lanzador acepta `-SkipScreenCheck`, pero el 40/40 validado es en TECNO KN8
+   físico. El emulador disponible (`emulator-5554`, Android 17/API 37) solo se usó
+   para probar la detección (`-ResolveOnly`, exit 0). En emulador conviene revisar
+   especialmente el diálogo `documentsui` del PDF y el arranque inicial.
+7. **Lanzador multiplataforma y CI.** `scripts/run-e2e-apk.ps1` depende de
+   Windows (`cmd.exe`, `taskkill`). Para llevarlo a CI Linux (Jenkins o GitHub
+   Actions con emulador KVM) lo limpio sería llevar los guardianes de avance al
+   propio `scripts/e2e-apk-smoke.mjs` en Node (temporizador de salida con
+   `setTimeout`/`clearTimeout` y cierre limpio del navegador), de modo que el
+   `.mjs` se autolimite sin depender del sistema operativo.
+8. **Cierre del `adb forward` al acabar.** El `.mjs` deja abierto `tcp:9222`
+   (permite reconexiones y diagnóstico posterior, pero deja un túnel local
+   abierto). El lanzador sí lo retira en su bloque `finally`. Se podría añadir al
+   `.mjs` un cierre en `finally` controlado por una variable.
+9. **Prioridad de paquete cuando conviven varios flavors instalados.** Hoy, sin
+   `E2E_APK_PACKAGE`, elige `integration` antes que `laboratory` o `main`. Está
+   documentado y es predecible, pero puede sorprender en un teléfono con las tres
+   APK: decidir si es preferible fallar también por "varios paquetes de OVA Nequi
+   instalados" en lugar de elegir uno.
+10. **Qué guarda la APK al borrar `login` (Secure Storage vs SQLite).** Al leer
+    `login` en nativo, si Secure Storage no tiene la clave la app consulta la fila
+    histórica en SQLite y la migra. Hoy los datos van directamente a Secure
+    Storage y no hubo `login` residual en SQLite; si algún día se importan datos
+    antiguos conviene recordar ese respaldo al simular logout o expiración.
