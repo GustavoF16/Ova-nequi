@@ -193,7 +193,7 @@ en Supabase, comandos de limpieza y solución de problemas) está en
   de evidencias.
 - En la APK el equivalente nativo de la consola es **logcat**:
   ```powershell
-  adb logcat -v time | Select-String -Pattern 'chromium|Capacitor|console'
+  adb -s <serial> logcat -v time | Select-String -Pattern 'chromium|Capacitor|console'
   ```
   y los logs exportables de la app están en **Configuración → Exportar JSON /
   TXT / CSV** (o "Limpiar registros" para vaciarlos).
@@ -225,8 +225,8 @@ misma estructura y añade:
 - `resumen.json` con `device` (`serial`, `kind`, `manufacturer`, `model`,
   `android`, `sdk`, `package`, `environment`, `installedVersionName` e
   `installedVersionCode`), `database` y la ruta de `logcat`;
-- `logcat.txt`: las últimas 4000 líneas de `adb logcat -d` filtradas por el
-  paquete de la app y por `Capacitor`/`chromium`/`FATAL`/`AndroidRuntime`;
+- `logcat.txt`: las últimas 4000 líneas de `adb -s <serial> logcat -d` filtradas
+  por el paquete de la app y por `Capacitor`/`chromium`/`FATAL`/`AndroidRuntime`;
 - `certificado-nequi.pdf` es la copia (`adb exec-out cat`) del PDF que quedó
   guardado en el teléfono tras el diálogo nativo de Android.
 
@@ -263,7 +263,8 @@ al final de la corrida. Con eso se puede correlacionar una caída con:
 
 - la RAM de la máquina (Chrome + Docker + buildkit corren a la vez);
 - el access log de nginx del contenedor (`docker logs ova-nequi-<ambiente>`);
-- logcat en la APK (`adb logcat`).
+- logcat en la APK (`adb -s <serial> logcat`, porque con teléfono y emulador
+  conectados a la vez `adb logcat` sin `-s` falla por ambigüedad).
 
 Si nginx sirve las peticiones con 200 y el navegador reporta
 `ERR_CONNECTION_RESET`, el corte está en la capa de conexión local (Docker
