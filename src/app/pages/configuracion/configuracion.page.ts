@@ -5,6 +5,14 @@ import { RouterModule } from '@angular/router';
 import { StorageService, AppSettings } from '../../services/storage.service';
 import { LoggingService, LogExportFormat } from '../../services/logging.service';
 
+// El tamaño se guarda en español ('pequeno' | 'medio' | 'grande'), pero las
+// clases CSS de global.scss son text-small | text-medium | text-large.
+const TEXT_SIZE_CLASSES: Record<AppSettings['tamanoTexto'], string> = {
+  pequeno: 'text-small',
+  medio: 'text-medium',
+  grande: 'text-large'
+};
+
 @Component({
   selector: 'app-configuracion',
   templateUrl: 'configuracion.page.html',
@@ -116,7 +124,7 @@ export class ConfiguracionPage implements OnInit {
   private aplicarConfiguracion(settings: AppSettings) {
     document.body.classList.toggle('dark', settings.modoOscuro);
     document.body.classList.remove('text-small', 'text-medium', 'text-large');
-    document.body.classList.add(`text-${settings.tamanoTexto}`);
+    document.body.classList.add(TEXT_SIZE_CLASSES[settings.tamanoTexto] ?? 'text-medium');
   }
 
 }

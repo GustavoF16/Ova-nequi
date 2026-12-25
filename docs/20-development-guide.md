@@ -1,12 +1,12 @@
-\# 20 - Development Guide
+# 20 - Development Guide
 
 
 
-\# Guía de Desarrollo
+# Guía de Desarrollo
 
 
 
-\## Introducción
+## Introducción
 
 
 
@@ -18,15 +18,15 @@ Su objetivo es permitir que cualquier desarrollador pueda comprender rápidament
 
 
 
-\---
+---
 
 
 
-\# Información General
+# Información General
 
 
 
-\## Nombre del Proyecto
+## Nombre del Proyecto
 
 
 
@@ -38,15 +38,15 @@ OVA Nequi
 
 
 
-\---
+---
 
 
 
-\## Tecnologías Principales
+## Tecnologías Principales
 
 
 
-\### Frontend
+### Frontend
 
 
 
@@ -64,11 +64,11 @@ RxJS
 
 
 
-\---
+---
 
 
 
-\### Mobile
+### Mobile
 
 
 
@@ -82,11 +82,11 @@ Android
 
 
 
-\---
+---
 
 
 
-\### Persistencia
+### Persistencia
 
 
 
@@ -100,11 +100,11 @@ LocalStorage
 
 
 
-\---
+---
 
 
 
-\### Infraestructura
+### Infraestructura
 
 
 
@@ -120,15 +120,15 @@ Nginx
 
 
 
-\---
+---
 
 
 
-\# Requisitos Previos
+# Requisitos Previos
 
 
 
-\## Node.js
+## Node.js
 
 
 
@@ -144,11 +144,11 @@ Versión recomendada:
 
 
 
-\---
+---
 
 
 
-\## NPM
+## NPM
 
 
 
@@ -156,11 +156,11 @@ Versión compatible con Angular 22.
 
 
 
-\---
+---
 
 
 
-\## Git
+## Git
 
 
 
@@ -168,11 +168,11 @@ Versión compatible con Angular 22.
 
 
 
-\---
+---
 
 
 
-\## Docker
+## Docker
 
 
 
@@ -188,11 +188,11 @@ Docker Desktop
 
 
 
-\---
+---
 
 
 
-\## Android
+## Android
 
 
 
@@ -212,15 +212,15 @@ Android SDK
 
 
 
-\---
+---
 
 
 
-\# Instalación Inicial
+# Instalación Inicial
 
 
 
-\## Clonar repositorio
+## Clonar repositorio
 
 
 
@@ -232,11 +232,11 @@ git clone <repositorio>
 
 
 
-\---
+---
 
 
 
-\## Entrar al proyecto
+## Entrar al proyecto
 
 
 
@@ -248,11 +248,11 @@ cd Ova-nequi
 
 
 
-\---
+---
 
 
 
-\## Instalar dependencias
+## Instalar dependencias
 
 
 
@@ -264,15 +264,15 @@ npm install
 
 
 
-\---
+---
 
 
 
-\# Ejecución Local
+# Ejecución Local
 
 
 
-\## Desarrollo
+## Desarrollo
 
 
 
@@ -296,11 +296,11 @@ ng serve
 
 
 
-\---
+---
 
 
 
-\## Acceso
+## Acceso
 
 
 
@@ -312,15 +312,15 @@ http://localhost:4200
 
 
 
-\---
+---
 
 
 
-\# Build Producción
+# Build Producción
 
 
 
-\## Angular
+## Angular
 
 
 
@@ -332,11 +332,11 @@ ng build --configuration production
 
 
 
-\---
+---
 
 
 
-\## Resultado
+## Resultado
 
 
 
@@ -348,15 +348,15 @@ www/
 
 
 
-\---
+---
 
 
 
-\# Docker
+# Docker
 
 
 
-\## Construcción
+## Construcción
 
 
 
@@ -368,11 +368,11 @@ docker build -t ova-nequi .
 
 
 
-\---
+---
 
 
 
-\## Ejecución
+## Ejecución
 
 
 
@@ -384,11 +384,11 @@ docker compose up -d
 
 
 
-\---
+---
 
 
 
-\## Acceso
+## Acceso
 
 
 
@@ -402,15 +402,15 @@ http://laboratory.localhost:8083 (Laboratory)
 
 
 
-\---
+---
 
 
 
-\# Android
+# Android
 
 
 
-\## Compilar Frontend
+## Compilar Frontend
 
 
 
@@ -422,11 +422,11 @@ ng build --configuration production
 
 
 
-\---
+---
 
 
 
-\## Copiar Assets
+## Copiar Assets
 
 
 
@@ -438,11 +438,11 @@ npx cap copy android
 
 
 
-\---
+---
 
 
 
-\## Sincronizar Plugins
+## Sincronizar Plugins
 
 
 
@@ -454,11 +454,11 @@ npx cap sync
 
 
 
-\---
+---
 
 
 
-\## Abrir Android Studio
+## Abrir Android Studio
 
 
 
@@ -470,11 +470,11 @@ npx cap open android
 
 
 
-\---
+---
 
 
 
-\# Estructura Recomendada para Desarrollo
+# Estructura Recomendada para Desarrollo
 
 
 
@@ -506,11 +506,11 @@ src/
 
 
 
-\---
+---
 
 
 
-\# Modificar Páginas
+# Modificar Páginas
 
 
 
@@ -546,15 +546,15 @@ login.page.scss
 
 
 
-\---
+---
 
 
 
-\# Crear Nuevas Páginas
+# Crear Nuevas Páginas
 
 
 
-\## Recomendado
+## Recomendado
 
 
 
@@ -582,11 +582,11 @@ según la necesidad.
 
 
 
-\---
+---
 
 
 
-\# Registro de Nuevas Rutas
+# Registro de Nuevas Rutas
 
 
 
@@ -602,11 +602,11 @@ app.routes.ts
 
 
 
-\---
+---
 
 
 
-\## Patrón utilizado
+## Patrón utilizado
 
 
 
@@ -620,15 +620,15 @@ loadComponent: () =>
 
 
 
-\---
+---
 
 
 
-\# Trabajar con Persistencia
+# Trabajar con Persistencia
 
 
 
-\## Regla Principal
+## Regla Principal
 
 
 
@@ -644,11 +644,11 @@ StorageService
 
 
 
-\---
+---
 
 
 
-\## No recomendado
+## No recomendado
 
 
 
@@ -670,11 +670,11 @@ desde componentes.
 
 
 
-\---
+---
 
 
 
-\## Recomendado
+## Recomendado
 
 
 
@@ -690,11 +690,11 @@ StorageService
 
 
 
-\---
+---
 
 
 
-\# Trabajar con SQLite
+# Trabajar con SQLite
 
 
 
@@ -710,11 +710,11 @@ DatabaseService
 
 
 
-\---
+---
 
 
 
-\# Progreso Académico
+# Progreso Académico
 
 
 
@@ -730,11 +730,11 @@ saveModuleProgressForCurrentUser()
 
 
 
-\---
+---
 
 
 
-\## Módulos existentes
+## Módulos existentes
 
 
 
@@ -756,15 +756,15 @@ certificate
 
 
 
-\---
+---
 
 
 
-\# Offline First
+# Offline First
 
 
 
-\## Regla
+## Regla
 
 
 
@@ -782,11 +782,11 @@ Sincronizar después
 
 
 
-\---
+---
 
 
 
-\## Si requiere sincronización
+## Si requiere sincronización
 
 
 
@@ -802,15 +802,15 @@ pendingSyncQueue
 
 
 
-\---
+---
 
 
 
-\# Seguridad
+# Seguridad
 
 
 
-\## Contraseñas
+## Contraseñas
 
 
 
@@ -826,11 +826,11 @@ Texto plano
 
 
 
-\---
+---
 
 
 
-\## Utilizar
+## Utilizar
 
 
 
@@ -844,15 +844,15 @@ verifyPassword()
 
 
 
-\---
+---
 
 
 
-\# Android
+# Android
 
 
 
-\## Identificador Actual
+## Identificador Actual
 
 
 
@@ -864,11 +864,11 @@ io.github.gustavof16.ovanequi
 
 
 
-\---
+---
 
 
 
-\## Antes de publicar
+## Antes de publicar
 
 
 
@@ -888,15 +888,15 @@ Package Name
 
 
 
-\---
+---
 
 
 
-\# Estándares de Código
+# Estándares de Código
 
 
 
-\## TypeScript
+## TypeScript
 
 
 
@@ -912,11 +912,11 @@ Strict Mode
 
 
 
-\---
+---
 
 
 
-\## Angular
+## Angular
 
 
 
@@ -932,11 +932,11 @@ Standalone Components
 
 
 
-\---
+---
 
 
 
-\## Servicios
+## Servicios
 
 
 
@@ -944,11 +944,11 @@ Responsabilidad única.
 
 
 
-\---
+---
 
 
 
-\## Componentes
+## Componentes
 
 
 
@@ -968,15 +968,15 @@ SCSS
 
 
 
-\---
+---
 
 
 
-\# Testing
+# Testing
 
 
 
-\## Ejecutar pruebas
+## Ejecutar pruebas
 
 
 
@@ -988,11 +988,11 @@ npm test
 
 
 
-\---
+---
 
 
 
-\## Ejecutar lint
+## Ejecutar lint
 
 
 
@@ -1004,15 +1004,15 @@ npm run lint
 
 
 
-\---
+---
 
 
 
-\# Flujo de Trabajo Git
+# Flujo de Trabajo Git
 
 
 
-\## Crear rama
+## Crear rama
 
 
 
@@ -1024,11 +1024,11 @@ git checkout -b feature/nueva-funcionalidad
 
 
 
-\---
+---
 
 
 
-\## Confirmar cambios
+## Confirmar cambios
 
 
 
@@ -1048,11 +1048,11 @@ git commit -m "feat: descripcion del cambio"
 
 
 
-\---
+---
 
 
 
-\## Subir cambios
+## Subir cambios
 
 
 
@@ -1064,15 +1064,15 @@ git push origin nombre-rama
 
 
 
-\---
+---
 
 
 
-\# Buenas Prácticas
+# Buenas Prácticas
 
 
 
-\## Recomendadas
+## Recomendadas
 
 
 
@@ -1100,11 +1100,11 @@ git push origin nombre-rama
 
 
 
-\---
+---
 
 
 
-\## Evitar
+## Evitar
 
 
 
@@ -1124,37 +1124,37 @@ git push origin nombre-rama
 
 
 
-\---
+---
 
 
 
-\# Checklist Antes de Liberar Cambios
+# Checklist Antes de Liberar Cambios
 
 
 
-\- \[ ] Compila correctamente.
+- [ ] Compila correctamente.
 
-\- \[ ] Ejecuta pruebas.
+- [ ] Ejecuta pruebas.
 
-\- \[ ] No rompe módulos existentes.
+- [ ] No rompe módulos existentes.
 
-\- \[ ] Actualiza documentación.
+- [ ] Actualiza documentación.
 
-\- \[ ] Verifica Android.
+- [ ] Verifica Android.
 
-\- \[ ] Verifica Docker.
+- [ ] Verifica Docker.
 
-\- \[ ] Verifica persistencia.
+- [ ] Verifica persistencia.
 
-\- \[ ] Verifica Offline First.
-
-
-
-\---
+- [ ] Verifica Offline First.
 
 
 
-\# Conclusión
+---
+
+
+
+# Conclusión
 
 
 
@@ -1166,17 +1166,17 @@ La estrategia de desarrollo debe respetar:
 
 
 
-\- Angular Standalone.
+- Angular Standalone.
 
-\- Offline First.
+- Offline First.
 
-\- Persistencia centralizada.
+- Persistencia centralizada.
 
-\- Seguridad basada en PBKDF2.
+- Seguridad basada en PBKDF2.
 
-\- Compatibilidad Android.
+- Compatibilidad Android.
 
-\- Despliegue mediante Docker.
+- Despliegue mediante Docker.
 
 
 

@@ -1,12 +1,12 @@
-\# 14 - Android Platform
+# 14 - Android Platform
 
 
 
-\# Plataforma Android
+# Plataforma Android
 
 
 
-\## Introducción
+## Introducción
 
 
 
@@ -18,15 +18,15 @@ La plataforma Android reutiliza la aplicación Angular/Ionic y la empaqueta dent
 
 
 
-\---
+---
 
 
 
-\# Arquitectura Android
+# Arquitectura Android
 
 
 
-\## Arquitectura General
+## Arquitectura General
 
 
 
@@ -62,15 +62,15 @@ Angular + Ionic
 
 
 
-\---
+---
 
 
 
-\# Tecnologías Android
+# Tecnologías Android
 
 
 
-\## Plataforma
+## Plataforma
 
 
 
@@ -82,11 +82,11 @@ Android
 
 
 
-\---
+---
 
 
 
-\## Framework Móvil
+## Framework Móvil
 
 
 
@@ -98,11 +98,11 @@ Capacitor 9
 
 
 
-\---
+---
 
 
 
-\## Lenguaje Nativo
+## Lenguaje Nativo
 
 
 
@@ -114,11 +114,11 @@ Java
 
 
 
-\---
+---
 
 
 
-\## MainActivity
+## MainActivity
 
 
 
@@ -146,15 +146,15 @@ public class MainActivity extends BridgeActivity {}
 
 
 
-\---
+---
 
 
 
-\# Capacitor
+# Capacitor
 
 
 
-\## Archivo
+## Archivo
 
 
 
@@ -166,11 +166,11 @@ capacitor.config.ts
 
 
 
-\---
+---
 
 
 
-\## Configuración Actual
+## Configuración Actual
 
 
 
@@ -186,11 +186,11 @@ webDir: 'www'
 
 
 
-\---
+---
 
 
 
-\# Observación Técnica
+# Observación Técnica
 
 
 
@@ -210,11 +210,11 @@ como identificador heredado del template inicial.
 
 
 
-\---
+---
 
 
 
-\## Recomendación Futura
+## Recomendación Futura
 
 
 
@@ -246,11 +246,11 @@ según la estrategia de publicación.
 
 
 
-\---
+---
 
 
 
-\# AndroidManifest
+# AndroidManifest
 
 
 
@@ -266,11 +266,11 @@ AndroidManifest.xml
 
 
 
-\---
+---
 
 
 
-\## Permisos
+## Permisos
 
 
 
@@ -286,11 +286,11 @@ android.permission.INTERNET
 
 
 
-\---
+---
 
 
 
-\## Función
+## Función
 
 
 
@@ -298,19 +298,19 @@ Permitir:
 
 
 
-\- APIs remotas.
+- APIs remotas.
 
-\- Sincronización.
+- Sincronización.
 
-\- Descarga de recursos.
-
-
-
-\---
+- Descarga de recursos.
 
 
 
-\# File Provider
+---
+
+
+
+# File Provider
 
 
 
@@ -326,11 +326,11 @@ androidx.core.content.FileProvider
 
 
 
-\---
+---
 
 
 
-\## Función
+## Función
 
 
 
@@ -348,11 +348,11 @@ Almacenamiento de archivos
 
 
 
-\---
+---
 
 
 
-\# Certificados PDF
+# Certificados PDF
 
 
 
@@ -367,11 +367,11 @@ vuelve a abrir la aplicación si todavía muestra el comportamiento anterior.
 
 
 
-\---
+---
 
 
 
-\# Configuración SDK
+# Configuración SDK
 
 
 
@@ -387,15 +387,15 @@ android/variables.gradle
 
 
 
-\---
+---
 
 
 
-\## Versiones
+## Versiones
 
 
 
-\### minSdkVersion
+### minSdkVersion
 
 
 
@@ -411,11 +411,11 @@ Android 8.0
 
 
 
-\---
+---
 
 
 
-\### targetSdkVersion
+### targetSdkVersion
 
 
 
@@ -431,11 +431,11 @@ Android 17 (API 37)
 
 
 
-\---
+---
 
 
 
-\### compileSdkVersion
+### compileSdkVersion
 
 
 
@@ -447,11 +447,11 @@ Android 17 (API 37)
 
 
 
-\---
+---
 
 
 
-\# Compatibilidad Android
+# Compatibilidad Android
 
 
 
@@ -467,15 +467,15 @@ Android 7+
 
 
 
-\---
+---
 
 
 
-\# Dependencias Android
+# Dependencias Android
 
 
 
-\## AndroidX
+## AndroidX
 
 
 
@@ -491,15 +491,15 @@ android.useAndroidX=true
 
 
 
-\---
+---
 
 
 
-\## Librerías
+## Librerías
 
 
 
-\### AppCompat
+### AppCompat
 
 
 
@@ -511,11 +511,11 @@ android.useAndroidX=true
 
 
 
-\---
+---
 
 
 
-\### Activity
+### Activity
 
 
 
@@ -527,11 +527,11 @@ android.useAndroidX=true
 
 
 
-\---
+---
 
 
 
-\### Fragment
+### Fragment
 
 
 
@@ -543,11 +543,11 @@ android.useAndroidX=true
 
 
 
-\---
+---
 
 
 
-\### Core
+### Core
 
 
 
@@ -559,15 +559,15 @@ android.useAndroidX=true
 
 
 
-\---
+---
 
 
 
-\# SQLite
+# SQLite
 
 
 
-\## Plugin
+## Plugin
 
 
 
@@ -579,11 +579,11 @@ android.useAndroidX=true
 
 
 
-\---
+---
 
 
 
-\## Función
+## Función
 
 
 
@@ -591,11 +591,11 @@ Persistencia local Android.
 
 
 
-\---
+---
 
 
 
-\# Packaging Options
+# Packaging Options
 
 
 
@@ -625,11 +625,11 @@ META-INF/NOTICE
 
 
 
-\---
+---
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
@@ -649,11 +649,11 @@ relacionados con SQLite.
 
 
 
-\---
+---
 
 
 
-\# Splash Screen
+# Splash Screen
 
 
 
@@ -663,17 +663,17 @@ Ubicación:
 
 ```text
 
-android/app/src/main/res/drawable\*
+android/app/src/main/res/drawable*
 
 ```
 
 
 
-\---
+---
 
 
 
-\## Recursos
+## Recursos
 
 
 
@@ -685,11 +685,11 @@ splash.png
 
 
 
-\---
+---
 
 
 
-\## Resoluciones
+## Resoluciones
 
 
 
@@ -705,15 +705,15 @@ Múltiples tamaños Android
 
 
 
-\---
+---
 
 
 
-\# Recursos Android
+# Recursos Android
 
 
 
-\## Strings
+## Strings
 
 
 
@@ -729,27 +729,11 @@ strings.xml
 
 
 
-\---
+---
 
 
 
-\## Nombre Aplicación
-
-
-
-```text
-
-ova-nequi
-
-```
-
-
-
-\---
-
-
-
-\## Actividad Principal
+## Nombre Aplicación
 
 
 
@@ -761,11 +745,27 @@ ova-nequi
 
 
 
-\---
+---
 
 
 
-\## Package Name
+## Actividad Principal
+
+
+
+```text
+
+ova-nequi
+
+```
+
+
+
+---
+
+
+
+## Package Name
 
 
 
@@ -781,15 +781,15 @@ io.github.gustavof16.ovanequi
 
 
 
-\---
+---
 
 
 
-\# Build Android
+# Build Android
 
 
 
-\## Compilar Angular
+## Compilar Angular
 
 
 
@@ -801,11 +801,11 @@ npx ng build --configuration production
 
 
 
-\---
+---
 
 
 
-\## Copiar Assets
+## Copiar Assets
 
 
 
@@ -817,11 +817,11 @@ npx cap copy android
 
 
 
-\---
+---
 
 
 
-\## Sincronizar Plugins
+## Sincronizar Plugins
 
 
 
@@ -833,11 +833,11 @@ npx cap sync
 
 
 
-\---
+---
 
 
 
-\## Abrir Android Studio
+## Abrir Android Studio
 
 
 
@@ -849,11 +849,11 @@ npx cap open android
 
 
 
-\---
+---
 
 
 
-\# Testing Android
+# Testing Android
 
 
 
@@ -861,7 +861,7 @@ Infraestructura disponible:
 
 
 
-\## JUnit
+## JUnit
 
 
 
@@ -873,11 +873,11 @@ Infraestructura disponible:
 
 
 
-\---
+---
 
 
 
-\## Espresso
+## Espresso
 
 
 
@@ -889,11 +889,11 @@ Infraestructura disponible:
 
 
 
-\---
+---
 
 
 
-\## Android JUnit
+## Android JUnit
 
 
 
@@ -905,11 +905,11 @@ Infraestructura disponible:
 
 
 
-\---
+---
 
 
 
-\# Pruebas Existentes
+# Pruebas Existentes
 
 
 
@@ -927,11 +927,11 @@ ExampleUnitTest.java
 
 
 
-\---
+---
 
 
 
-\# Secure Storage
+# Secure Storage
 
 > **Estado actualizado:** el plugin nativo ya está instalado y sincronizado.
 > Las notas que indiquen “preparado” o “no operativo” corresponden a una
@@ -940,18 +940,18 @@ ExampleUnitTest.java
 
 
 
-\## Estado
+## Estado
 
 Operativo mediante `@aparajita/capacitor-secure-storage` 8.0.1.
 La APK debug fue compilada correctamente después de `npx cap sync android`.
 
 
 
-\---
+---
 
 
 
-\# Offline First en Android
+# Offline First en Android
 
 
 
@@ -971,11 +971,11 @@ Pending Sync Queue
 
 
 
-\---
+---
 
 
 
-\# Integraciones Capacitor
+# Integraciones Capacitor
 
 
 
@@ -1001,15 +1001,15 @@ Actualmente instaladas:
 
 
 
-\---
+---
 
 
 
-\# Estado Actual
+# Estado Actual
 
 
 
-\## Implementado
+## Implementado
 
 
 
@@ -1037,11 +1037,11 @@ Actualmente instaladas:
 
 
 
-\---
+---
 
 
 
-\## Pendiente
+## Pendiente
 
 
 
@@ -1053,11 +1053,11 @@ Actualmente instaladas:
 
 
 
-\---
+---
 
 
 
-\# Conclusión
+# Conclusión
 
 
 

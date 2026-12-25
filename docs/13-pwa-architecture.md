@@ -1,12 +1,12 @@
-\# 13 - PWA Architecture
+# 13 - PWA Architecture
 
 
 
-\# Arquitectura PWA
+# Arquitectura PWA
 
 
 
-\## Introducción
+## Introducción
 
 
 
@@ -22,11 +22,11 @@ Sin embargo, durante la auditoría del proyecto se identificó que la implementa
 
 
 
-\---
+---
 
 
 
-\# ¿Qué es una PWA?
+# ¿Qué es una PWA?
 
 
 
@@ -46,23 +46,23 @@ Una PWA permite que una aplicación web:
 
 
 
-\- Se instale como aplicación.
+- Se instale como aplicación.
 
-\- Funcione parcialmente sin conexión.
+- Funcione parcialmente sin conexión.
 
-\- Utilice Service Workers.
+- Utilice Service Workers.
 
-\- Utilice caché local.
+- Utilice caché local.
 
-\- Sea ejecutada desde dispositivos móviles.
-
-
-
-\---
+- Sea ejecutada desde dispositivos móviles.
 
 
 
-\# Componentes PWA Implementados
+---
+
+
+
+# Componentes PWA Implementados
 
 
 
@@ -70,7 +70,7 @@ Actualmente existen los siguientes componentes.
 
 
 
-\## Service Worker
+## Service Worker
 
 
 
@@ -106,19 +106,19 @@ Objetivo:
 
 
 
-\- Controlar caché.
+- Controlar caché.
 
-\- Mejorar disponibilidad.
+- Mejorar disponibilidad.
 
-\- Soportar operación offline.
-
-
-
-\---
+- Soportar operación offline.
 
 
 
-\## Configuración Service Worker
+---
+
+
+
+## Configuración Service Worker
 
 
 
@@ -142,11 +142,11 @@ Definir los recursos almacenados por Angular Service Worker.
 
 
 
-\---
+---
 
 
 
-\## Manifiesto
+## Manifiesto
 
 
 
@@ -170,21 +170,21 @@ Definir:
 
 
 
-\- Nombre.
+- Nombre.
 
-\- Iconos.
+- Iconos.
 
-\- Modo de instalación.
+- Modo de instalación.
 
-\- Inicio de aplicación.
-
-
-
-\---
+- Inicio de aplicación.
 
 
 
-\## Iconos
+---
+
+
+
+## Iconos
 
 
 
@@ -200,11 +200,11 @@ public/icons/
 
 
 
-\---
+---
 
 
 
-\### Tamaños configurados
+### Tamaños configurados
 
 
 
@@ -230,11 +230,11 @@ public/icons/
 
 
 
-\---
+---
 
 
 
-\# Arquitectura Actual
+# Arquitectura Actual
 
 
 
@@ -270,11 +270,11 @@ Cache Storage
 
 
 
-\---
+---
 
 
 
-\# Configuración NGSW
+# Configuración NGSW
 
 
 
@@ -290,11 +290,11 @@ ngsw-config.json
 
 
 
-\---
+---
 
 
 
-\## Grupo App
+## Grupo App
 
 
 
@@ -334,11 +334,11 @@ manifest
 
 
 
-\---
+---
 
 
 
-\## Grupo Assets
+## Grupo Assets
 
 
 
@@ -364,11 +364,11 @@ Descargar recursos únicamente cuando sean necesarios.
 
 
 
-\---
+---
 
 
 
-\## Recursos Incluidos
+## Recursos Incluidos
 
 
 
@@ -390,11 +390,11 @@ woff2
 
 
 
-\---
+---
 
 
 
-\# Manifest Actual
+# Manifest Actual
 
 
 
@@ -410,11 +410,11 @@ public/manifest.webmanifest
 
 
 
-\---
+---
 
 
 
-\## Nombre
+## Nombre
 
 
 
@@ -430,11 +430,11 @@ Actual:
 
 
 
-\---
+---
 
 
 
-\## Nombre Corto
+## Nombre Corto
 
 
 
@@ -444,17 +444,17 @@ Actual:
 
 ```json
 
-"short\_name": "app"
+"short_name": "app"
 
 ```
 
 
 
-\---
+---
 
 
 
-\## Modo
+## Modo
 
 
 
@@ -466,27 +466,27 @@ Actual:
 
 
 
-\---
+---
 
 
 
-\## Inicio
+## Inicio
 
 
 
 ```json
 
-"start\_url": "./"
+"start_url": "./"
 
 ```
 
 
 
-\---
+---
 
 
 
-\# Hallazgos de Auditoría
+# Hallazgos de Auditoría
 
 
 
@@ -494,7 +494,7 @@ Durante la revisión completa del sistema se encontró:
 
 
 
-\## Existe configuración PWA
+## Existe configuración PWA
 
 
 
@@ -514,11 +514,11 @@ Durante la revisión completa del sistema se encontró:
 
 
 
-\---
+---
 
 
 
-\## Existe documentación PWA
+## Existe documentación PWA
 
 
 
@@ -534,11 +534,11 @@ PWA con service worker y manifiesto web
 
 
 
-\---
+---
 
 
 
-\## Existe código de activación
+## Existe código de activación
 
 
 
@@ -566,11 +566,11 @@ provideServiceWorker()
 
 
 
-\---
+---
 
 
 
-\# Problema Identificado
+# Problema Identificado
 
 
 
@@ -602,11 +602,11 @@ en producción.
 
 
 
-\---
+---
 
 
 
-\# Consecuencia
+# Consecuencia
 
 
 
@@ -623,11 +623,11 @@ instalación desde un origen HTTPS real.
 
 
 
-\---
+---
 
 
 
-\# Estado Actual
+# Estado Actual
 
 
 
@@ -649,11 +649,11 @@ instalación desde un origen HTTPS real.
 
 
 
-\---
+---
 
 
 
-\# Beneficios Esperados
+# Beneficios Esperados
 
 
 
@@ -661,7 +661,7 @@ Al completar la configuración:
 
 
 
-\## Instalación
+## Instalación
 
 
 
@@ -681,11 +681,11 @@ directamente desde navegador.
 
 
 
-\---
+---
 
 
 
-\## Caché
+## Caché
 
 
 
@@ -693,11 +693,11 @@ Recursos permanecerán disponibles.
 
 
 
-\---
+---
 
 
 
-\## Rendimiento
+## Rendimiento
 
 
 
@@ -705,11 +705,11 @@ Menor transferencia de datos.
 
 
 
-\---
+---
 
 
 
-\## Disponibilidad
+## Disponibilidad
 
 
 
@@ -717,11 +717,11 @@ Mayor soporte offline.
 
 
 
-\---
+---
 
 
 
-\# Relación con Offline First
+# Relación con Offline First
 
 
 
@@ -745,15 +745,15 @@ por lo que una PWA funcional complementaría perfectamente la estrategia Offline
 
 
 
-\---
+---
 
 
 
-\# Recomendaciones Futuras
+# Recomendaciones Futuras
 
 
 
-\## Validar despliegue PWA
+## Validar despliegue PWA
 
 
 
@@ -763,11 +763,11 @@ es instalar y actualizar la aplicación desde un origen HTTPS real.
 
 
 
-\---
+---
 
 
 
-\## Personalizar Manifest
+## Personalizar Manifest
 
 
 
@@ -795,11 +795,11 @@ Recomendado:
 
 
 
-\---
+---
 
 
 
-\## Personalizar Short Name
+## Personalizar Short Name
 
 
 
@@ -809,7 +809,7 @@ Actual:
 
 ```json
 
-"short\_name": "app"
+"short_name": "app"
 
 ```
 
@@ -821,17 +821,17 @@ Recomendado:
 
 ```json
 
-"short\_name": "OVA Nequi"
+"short_name": "OVA Nequi"
 
 ```
 
 
 
-\---
+---
 
 
 
-\## Verificar Instalación
+## Verificar Instalación
 
 
 
@@ -851,11 +851,11 @@ Android
 
 
 
-\---
+---
 
 
 
-\# Conclusión
+# Conclusión
 
 
 
@@ -868,13 +868,13 @@ La base técnica necesaria ya existe:
 
 
 
-\- Manifest.
+- Manifest.
 
-\- Service Worker.
+- Service Worker.
 
-\- NGSW.
+- NGSW.
 
-\- Iconos.
+- Iconos.
 
 
 

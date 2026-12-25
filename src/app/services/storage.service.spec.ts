@@ -148,6 +148,8 @@ describe('StorageService', () => {
     });
 
     it('rechaza una sesión expirada', async () => {
+        const expired = vi.fn();
+        service.sessionExpired$.subscribe(expired);
         localStorage.setItem(storageKey('login'), JSON.stringify({
             email: 'ana@example.com',
             token: 'expired',
@@ -156,6 +158,7 @@ describe('StorageService', () => {
 
         expect(await service.loadLogin()).toBeNull();
         expect(localStorage.getItem(storageKey('login'))).toBe('');
+        expect(expired).toHaveBeenCalledTimes(1);
     });
 
     it('guarda y lee los ajustes por usuario', async () => {
@@ -351,6 +354,32 @@ describe('StorageService', () => {
         expect(database.getItem).toHaveBeenCalled();
     });
 
+    it('espera la inicialización nativa en curso antes de consultar SQLite', async () => {
+        vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+        const database = TestBed.inject(DatabaseService) as unknown as {
+            initDB: Mock; getItem: Mock; setItem: Mock; removeItem: Mock;
+        };
+        let resolveInit!: () => void;
+        database.initDB = vi.fn().mockImplementation(() => new Promise<void>(resolve => {
+            resolveInit = resolve;
+        }));
+        database.getItem = vi.fn().mockResolvedValue(null);
+        database.setItem = vi.fn().mockResolvedValue(undefined);
+        database.removeItem = vi.fn().mockResolvedValue(undefined);
+
+        const first = service.loadSettings();
+        const second = service.loadSettings();
+        await Promise.resolve();
+
+        expect(database.getItem).not.toHaveBeenCalled();
+
+        resolveInit();
+        expect(await first).toBeNull();
+        expect(await second).toBeNull();
+        expect(database.initDB).toHaveBeenCalledTimes(1);
+        expect(database.getItem).toHaveBeenCalledWith(storageKey('settings'));
+    });
+
     it('reintenta la inicialización nativa si la primera vez falló', async () => {
         vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
         const database = TestBed.inject(DatabaseService) as unknown as {
@@ -484,5 +513,90 @@ describe('StorageService', () => {
             .retryPendingSync('prueba manual');
 
         expect(api.saveSurvey).toHaveBeenCalled();
+    });
+
+    describe('idempotencia de sincronización', () => {
+        it('omite el reenvío de un elemento confirmado que reaparece en la cola', async () => {
+            await service.saveLogin({ email: 'ana@example.com' });
+            network.setOnline(false);
+            await service.saveSurvey(survey);
+            const [item] = await service.loadPendingSyncQueue();
+
+            network.setOnline(true);
+            expect(await service.flushPendingSyncQueue()).toBe(1);
+            expect(api.saveSurvey).toHaveBeenCalledTimes(1);
+
+            // Simula un corte entre el 201 y limpiar la cola: el mismo ítem
+            // (mismo ID) vuelve a estar pendiente.
+            localStorage.setItem(storageKey('pendingSyncQueue'), JSON.stringify([item]));
+            api.saveSurvey.mockClear();
+
+            expect(await service.flushPendingSyncQueue()).toBe(1);
+            expect(api.saveSurvey).not.toHaveBeenCalled();
+            expect(await service.loadPendingSyncQueue()).toEqual([]);
+        });
+
+        it('no vuelve a enviar una encuesta idéntica ya confirmada', async () => {
+            await service.saveLogin({ email: 'ana@example.com' });
+            await service.saveSurvey(survey);
+            expect(api.saveSurvey).toHaveBeenCalledTimes(1);
+
+            // Mismo contenido y usuario con un ID nuevo: no debe insertar otra fila.
+            await service.saveSurvey(survey);
+
+            expect(api.saveSurvey).toHaveBeenCalledTimes(1);
+            expect(await service.loadPendingSyncQueue()).toEqual([]);
+        });
+
+        it('sí envía la encuesta cuando el contenido cambia', async () => {
+            await service.saveLogin({ email: 'ana@example.com' });
+            await service.saveSurvey(survey);
+            await service.saveSurvey({ respuesta1: 'no', respuesta2: 'si' });
+
+            expect(api.saveSurvey).toHaveBeenCalledTimes(2);
+        });
+
+        it('conserva cada simulación idéntica como historial', async () => {
+            await service.saveLogin({ email: 'ana@example.com' });
+            const simulation = { numero: '3001234567', monto: 50000 };
+
+            await service.saveSimulation(simulation);
+            await service.saveSimulation(simulation);
+
+            expect(api.saveSimulation).toHaveBeenCalledTimes(2);
+        });
+
+        it('el registro sobrevive a una recarga y la cola de una instancia nueva lo respeta', async () => {
+            await service.saveLogin({ email: 'ana@example.com' });
+            await service.saveSurvey(survey);
+            expect(api.saveSurvey).toHaveBeenCalledTimes(1);
+            expect(localStorage.getItem(storageKey('syncedOps'))).toContain('fp:survey:');
+
+            // Cola pendiente con el mismo contenido pero ID distinto, como si la
+            // app se hubiera cerrado antes de vaciarla.
+            localStorage.setItem(storageKey('pendingSyncQueue'), JSON.stringify([{
+                id: 'tras-recarga',
+                userEmail: 'ana@example.com',
+                type: 'survey',
+                data: survey,
+                timestamp: Date.now()
+            }]));
+
+            // "Recarga": instancia nueva con el mismo almacenamiento.
+            TestBed.resetTestingModule();
+            TestBed.configureTestingModule({
+                providers: [
+                    StorageService,
+                    { provide: ApiService, useValue: api },
+                    { provide: DatabaseService, useValue: {} },
+                    { provide: NetworkService, useValue: network }
+                ]
+            });
+            const reloaded = TestBed.inject(StorageService);
+
+            expect(await reloaded.flushPendingSyncQueue()).toBe(1);
+            expect(api.saveSurvey).toHaveBeenCalledTimes(1);
+            expect(await reloaded.loadPendingSyncQueue()).toEqual([]);
+        });
     });
 });

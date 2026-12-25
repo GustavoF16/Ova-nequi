@@ -34,6 +34,20 @@ export class DatabaseService {
       if (alreadyExists) {
         this.db = await this.sqlite.retrieveConnection(this.databaseName, false);
       } else {
+        // Tras una recarga de la WebView (p. ej. al actualizar la APK y
+        // confirmar la actualización de la PWA) la conexión anterior sigue
+        // abierta solo en el lado nativo: el diccionario JS se perdió y
+        // createConnection fallaría con "Connection <base> already exists".
+        // checkConnectionsConsistency deriva sus claves del diccionario JS
+        // (vacío aquí), por lo que el nativo cierra en silencio las conexiones
+        // huérfanas antes de crear la nueva. Best-effort: si el plugin no lo
+        // soporta, el bloque de abajo se recupera como hasta ahora.
+        try {
+          await this.sqlite.checkConnectionsConsistency();
+        } catch {
+          // Se continúa con el flujo normal de creación.
+        }
+
         try {
           this.db = await this.sqlite.createConnection(
             this.databaseName,
@@ -44,9 +58,8 @@ export class DatabaseService {
           );
         } catch (error) {
           // isConnection/retrieveConnection solo miran el diccionario del lado
-          // JS: tras recargar la WebView (p. ej. al actualizar la APK) la
-          // conexión vive solo en el lado nativo. Se cierra la nativa (el
-          // archivo y sus datos se conservan) y se vuelve a crear.
+          // JS: si la conexión nativa sobrevive a la recarga, se cierra (los
+          // datos del archivo se conservan) y se vuelve a crear.
           try {
             await this.sqlite.closeConnection(this.databaseName, false);
             this.db = await this.sqlite.createConnection(

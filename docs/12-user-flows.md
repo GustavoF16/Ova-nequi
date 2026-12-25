@@ -1,12 +1,12 @@
-\# 12 - User Flows
+# 12 - User Flows
 
 
 
-\# Flujos de Usuario
+# Flujos de Usuario
 
 
 
-\## Introducción
+## Introducción
 
 
 
@@ -18,31 +18,31 @@ Incluye:
 
 
 
-\- Registro
+- Registro
 
-\- Login
+- Login
 
-\- Configuración
+- Configuración
 
-\- Módulos
+- Módulos
 
-\- Simulación
+- Simulación
 
-\- Encuesta
+- Encuesta
 
-\- Progreso
+- Progreso
 
-\- Certificados
+- Certificados
 
-\- Operación Offline
-
-
-
-\---
+- Operación Offline
 
 
 
-\# Flujo Completo del Usuario
+---
+
+
+
+# Flujo Completo del Usuario
 
 
 
@@ -104,15 +104,15 @@ Certificado
 
 
 
-\---
+---
 
 
 
-\# Flujo de Registro
+# Flujo de Registro
 
 
 
-\## Ruta
+## Ruta
 
 
 
@@ -124,11 +124,11 @@ Certificado
 
 
 
-\---
+---
 
 
 
-\## Datos Solicitud
+## Datos Solicitud
 
 
 
@@ -152,11 +152,11 @@ Contraseña
 
 
 
-\---
+---
 
 
 
-\## Configuración Inicial
+## Configuración Inicial
 
 
 
@@ -174,27 +174,15 @@ Tamaño de texto
 
 
 
-\---
+---
 
 
 
-\## Validaciones
+## Validaciones
 
 
 
-\### Nombre
-
-
-
-Obligatorio.
-
-
-
-\---
-
-
-
-\### Apellido
+### Nombre
 
 
 
@@ -202,11 +190,23 @@ Obligatorio.
 
 
 
-\---
+---
 
 
 
-\### Cédula
+### Apellido
+
+
+
+Obligatorio.
+
+
+
+---
+
+
+
+### Cédula
 
 
 
@@ -214,11 +214,11 @@ Obligatoria.
 
 
 
-\---
+---
 
 
 
-\### Email
+### Email
 
 
 
@@ -226,11 +226,11 @@ Obligatorio.
 
 
 
-\---
+---
 
 
 
-\### Contraseña
+### Contraseña
 
 
 
@@ -246,11 +246,11 @@ Mínimo:
 
 
 
-\---
+---
 
 
 
-\## Flujo
+## Flujo
 
 
 
@@ -298,15 +298,15 @@ Redirección Login
 
 
 
-\---
+---
 
 
 
-\# Flujo de Login
+# Flujo de Login
 
 
 
-\## Ruta
+## Ruta
 
 
 
@@ -318,11 +318,11 @@ Redirección Login
 
 
 
-\---
+---
 
 
 
-\## Proceso
+## Proceso
 
 
 
@@ -336,11 +336,11 @@ Ingresar Contraseña
 
 
 
-\---
+---
 
 
 
-\## Validación
+## Validación
 
 
 
@@ -362,11 +362,11 @@ Compara Hash
 
 
 
-\---
+---
 
 
 
-\## Login Exitoso
+## Login Exitoso
 
 
 
@@ -386,11 +386,11 @@ expires
 
 
 
-\---
+---
 
 
 
-\## Duración Sesión
+## Duración Sesión
 
 
 
@@ -402,11 +402,11 @@ expires
 
 
 
-\---
+---
 
 
 
-\## Resultado
+## Resultado
 
 
 
@@ -418,15 +418,15 @@ Redirección Home
 
 
 
-\---
+---
 
 
 
-\# Flujo Home
+# Flujo Home
 
 
 
-\## Ruta
+## Ruta
 
 
 
@@ -438,15 +438,15 @@ Redirección Home
 
 
 
-\---
+---
 
 
 
-\## Funciones
+## Funciones
 
 
 
-\### Mostrar Bienvenida
+### Mostrar Bienvenida
 
 
 
@@ -458,11 +458,11 @@ Bienvenido usuario@email.com
 
 
 
-\---
+---
 
 
 
-\### Cargar Configuración
+### Cargar Configuración
 
 
 
@@ -476,11 +476,11 @@ Tamaño Texto
 
 
 
-\---
+---
 
 
 
-\### Mostrar Accesos
+### Mostrar Accesos
 
 
 
@@ -500,15 +500,15 @@ Certificados
 
 
 
-\---
+---
 
 
 
-\# Flujo Configuración
+# Flujo Configuración
 
 
 
-\## Ruta
+## Ruta
 
 
 
@@ -520,11 +520,11 @@ Certificados
 
 
 
-\---
+---
 
 
 
-\## Cambiar Tema
+## Cambiar Tema
 
 
 
@@ -538,11 +538,11 @@ Oscuro
 
 
 
-\---
+---
 
 
 
-\## Cambiar Fuente
+## Cambiar Fuente
 
 
 
@@ -558,11 +558,11 @@ Grande
 
 
 
-\---
+---
 
 
 
-\## Persistencia
+## Persistencia
 
 
 
@@ -574,15 +574,15 @@ settings:<email>
 
 
 
-\---
+---
 
 
 
-\# Flujo Módulos
+# Flujo Módulos
 
 
 
-\## Ruta
+## Ruta
 
 
 
@@ -594,39 +594,39 @@ settings:<email>
 
 
 
-\---
+---
 
 
 
-\## Funciones
+## Funciones
 
 
 
-\### Video Educativo
+### Video Educativo
 
 
 
-\### Subtítulos
+### Subtítulos
 
 
 
-\### Guías
+### Guías
 
 
 
-\### Acceso a módulos
+### Acceso a módulos
 
 
 
-\---
+---
 
 
 
-\# Flujo Enviar Dinero
+# Flujo Enviar Dinero
 
 
 
-\## Ruta
+## Ruta
 
 
 
@@ -638,11 +638,11 @@ settings:<email>
 
 
 
-\---
+---
 
 
 
-\## Lectura
+## Lectura
 
 
 
@@ -658,11 +658,11 @@ Usuario revisa:
 
 
 
-\---
+---
 
 
 
-\## Evaluación
+## Evaluación
 
 
 
@@ -678,11 +678,11 @@ Pregunta 3
 
 
 
-\---
+---
 
 
 
-\## Resultado
+## Resultado
 
 
 
@@ -698,11 +698,11 @@ puntaje
 
 
 
-\---
+---
 
 
 
-\## Persistencia
+## Persistencia
 
 
 
@@ -714,11 +714,11 @@ send-money-lesson
 
 
 
-\---
+---
 
 
 
-\## Actualización
+## Actualización
 
 
 
@@ -730,15 +730,15 @@ sendMoney
 
 
 
-\---
+---
 
 
 
-\# Flujo Recibir Pagos
+# Flujo Recibir Pagos
 
 
 
-\## Ruta
+## Ruta
 
 
 
@@ -750,23 +750,23 @@ sendMoney
 
 
 
-\---
+---
 
 
 
-\## Actividad
+## Actividad
 
 
 
-Drag \& Drop
+Drag & Drop
 
 
 
-\---
+---
 
 
 
-\## Selección
+## Selección
 
 
 
@@ -774,11 +774,11 @@ Usuario arrastra opción.
 
 
 
-\---
+---
 
 
 
-\## Validación
+## Validación
 
 
 
@@ -796,11 +796,11 @@ incorrecta
 
 
 
-\---
+---
 
 
 
-\## Persistencia
+## Persistencia
 
 
 
@@ -812,11 +812,11 @@ receive-payments-history:<email>
 
 
 
-\---
+---
 
 
 
-\## Actualización
+## Actualización
 
 
 
@@ -828,15 +828,15 @@ receivePayments
 
 
 
-\---
+---
 
 
 
-\# Flujo Pagar Servicios
+# Flujo Pagar Servicios
 
 
 
-\## Ruta
+## Ruta
 
 
 
@@ -848,11 +848,11 @@ receivePayments
 
 
 
-\---
+---
 
 
 
-\## Actividad 1
+## Actividad 1
 
 
 
@@ -860,11 +860,11 @@ Crucigrama
 
 
 
-\---
+---
 
 
 
-\## Actividad 2
+## Actividad 2
 
 
 
@@ -872,11 +872,11 @@ Sopa de Letras
 
 
 
-\---
+---
 
 
 
-\## Resultado
+## Resultado
 
 
 
@@ -892,11 +892,11 @@ score
 
 
 
-\---
+---
 
 
 
-\## Persistencia
+## Persistencia
 
 
 
@@ -908,11 +908,11 @@ pay-services-history:<email>
 
 
 
-\---
+---
 
 
 
-\## Actualización
+## Actualización
 
 
 
@@ -924,15 +924,15 @@ payServices
 
 
 
-\---
+---
 
 
 
-\# Flujo Simulación
+# Flujo Simulación
 
 
 
-\## Ruta
+## Ruta
 
 
 
@@ -944,11 +944,11 @@ payServices
 
 
 
-\---
+---
 
 
 
-\## Datos
+## Datos
 
 
 
@@ -962,27 +962,11 @@ Monto
 
 
 
-\---
+---
 
 
 
-\## Persistencia
-
-
-
-```text
-
-simulation
-
-```
-
-
-
-\---
-
-
-
-\## Actualización
+## Persistencia
 
 
 
@@ -994,15 +978,31 @@ simulation
 
 
 
-\---
+---
 
 
 
-\# Flujo Encuesta
+## Actualización
 
 
 
-\## Ruta
+```text
+
+simulation
+
+```
+
+
+
+---
+
+
+
+# Flujo Encuesta
+
+
+
+## Ruta
 
 
 
@@ -1014,11 +1014,11 @@ simulation
 
 
 
-\---
+---
 
 
 
-\## Preguntas
+## Preguntas
 
 
 
@@ -1032,27 +1032,11 @@ respuesta2
 
 
 
-\---
+---
 
 
 
-\## Persistencia
-
-
-
-```text
-
-survey
-
-```
-
-
-
-\---
-
-
-
-\## Actualización
+## Persistencia
 
 
 
@@ -1064,15 +1048,31 @@ survey
 
 
 
-\---
+---
 
 
 
-\# Flujo Progreso
+## Actualización
 
 
 
-\## Ruta
+```text
+
+survey
+
+```
+
+
+
+---
+
+
+
+# Flujo Progreso
+
+
+
+## Ruta
 
 
 
@@ -1084,11 +1084,11 @@ survey
 
 
 
-\---
+---
 
 
 
-\## Consulta
+## Consulta
 
 
 
@@ -1114,11 +1114,11 @@ certificate
 
 
 
-\---
+---
 
 
 
-\## Calcula
+## Calcula
 
 
 
@@ -1130,11 +1130,11 @@ overall
 
 
 
-\---
+---
 
 
 
-\## Presenta
+## Presenta
 
 
 
@@ -1150,15 +1150,15 @@ Completado
 
 
 
-\---
+---
 
 
 
-\# Flujo Certificados
+# Flujo Certificados
 
 
 
-\## Ruta
+## Ruta
 
 
 
@@ -1170,11 +1170,11 @@ Completado
 
 
 
-\---
+---
 
 
 
-\## Prevalidación
+## Prevalidación
 
 
 
@@ -1198,11 +1198,11 @@ survey = 100%
 
 
 
-\---
+---
 
 
 
-\## Generación
+## Generación
 
 
 
@@ -1226,27 +1226,11 @@ Generar PDF
 
 
 
-\---
+---
 
 
 
-\## Persistencia
-
-
-
-```text
-
-certificate
-
-```
-
-
-
-\---
-
-
-
-\## Actualización
+## Persistencia
 
 
 
@@ -1258,15 +1242,31 @@ certificate
 
 
 
-\---
+---
 
 
 
-\# Flujo Logout
+## Actualización
 
 
 
-\## Ubicación
+```text
+
+certificate
+
+```
+
+
+
+---
+
+
+
+# Flujo Logout
+
+
+
+## Ubicación
 
 
 
@@ -1274,11 +1274,11 @@ Header global.
 
 
 
-\---
+---
 
 
 
-\## Proceso
+## Proceso
 
 
 
@@ -1308,15 +1308,15 @@ Login
 
 
 
-\---
+---
 
 
 
-\# Flujo Offline
+# Flujo Offline
 
 
 
-\## Usuario sin Internet
+## Usuario sin Internet
 
 
 
@@ -1336,11 +1336,11 @@ continúan disponibles.
 
 
 
-\---
+---
 
 
 
-\## Persistencia
+## Persistencia
 
 
 
@@ -1352,11 +1352,11 @@ pendingSyncQueue
 
 
 
-\---
+---
 
 
 
-\## Reconexion
+## Reconexion
 
 
 
@@ -1368,11 +1368,11 @@ online$
 
 
 
-\---
+---
 
 
 
-\## Sincronización
+## Sincronización
 
 
 
@@ -1384,15 +1384,15 @@ flushPendingSyncQueue()
 
 
 
-\---
+---
 
 
 
-\# Escenarios de Error
+# Escenarios de Error
 
 
 
-\## Contraseña Incorrecta
+## Contraseña Incorrecta
 
 
 
@@ -1404,11 +1404,11 @@ Contraseña incorrecta
 
 
 
-\---
+---
 
 
 
-\## Usuario No Existe
+## Usuario No Existe
 
 
 
@@ -1420,11 +1420,11 @@ Regístrate primero
 
 
 
-\---
+---
 
 
 
-\## Campos Vacíos
+## Campos Vacíos
 
 
 
@@ -1436,11 +1436,11 @@ Complete todos los campos
 
 
 
-\---
+---
 
 
 
-\## Certificado sin completar curso
+## Certificado sin completar curso
 
 
 
@@ -1452,11 +1452,11 @@ Debe completar todas las actividades
 
 
 
-\---
+---
 
 
 
-\# Conclusiones
+# Conclusiones
 
 
 
@@ -1464,15 +1464,15 @@ La experiencia de usuario de OVA Nequi fue diseñada para:
 
 
 
-\- Aprender.
+- Aprender.
 
-\- Practicar.
+- Practicar.
 
-\- Evaluar.
+- Evaluar.
 
-\- Medir progreso.
+- Medir progreso.
 
-\- Certificar conocimientos.
+- Certificar conocimientos.
 
 
 

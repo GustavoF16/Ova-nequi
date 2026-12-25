@@ -62,6 +62,25 @@ describe('ProgresoPage', () => {
     await vi.waitFor(() => expect(component.mensaje()).toBe('🚀 Comienza a aprender con los módulos.'));
   });
 
+  it('muestra cargando hasta leer el progreso guardado', async () => {
+    let resolveProgress!: (value: number) => void;
+    storageService.loadOverallProgressForCurrentUser.mockReturnValue(new Promise(resolve => {
+      resolveProgress = resolve;
+    }));
+
+    fixture.detectChanges();
+
+    expect(component.cargando()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Cargando tu progreso…');
+
+    resolveProgress(0.83);
+    await vi.waitFor(() => expect(component.cargando()).toBe(false));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('83%');
+    expect(fixture.nativeElement.textContent).not.toContain('Cargando tu progreso…');
+  });
+
   it('devuelve 0 para un módulo sin progreso', () => {
     expect(component.getModuleProgress('survey')).toBe(0);
 
