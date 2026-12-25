@@ -1858,19 +1858,42 @@ await check('Cerrar sesión: cancelar mantiene la sesión y confirmar redirige a
 });
 
 await check('Sesión expirada (24 h): se cierra y se pide login', async () => {
+  const waitForExpiredToast = () => waitForCondition('toast de sesión expirada', async () => {
+    const message = await page.locator('ion-toast').first().evaluate(el => String(el.message || '')).catch(() => '');
+    return message.includes('Sesión expirada');
+  }, 10000);
+  const expireStoredLogin = async () => {
+    const storedLogin = await readJsonLocal(`${expectedPrefix}login`);
+    // La app compara `expires` con el reloj del dispositivo: el teléfono puede tener
+    // una hora distinta a la del equipo que ejecuta la prueba, así que el vencimiento
+    // se calcula con el reloj de la propia WebView.
+    const deviceNow = await page.evaluate(() => Date.now());
+    const expiredLogin = { ...(storedLogin || {}), expires: deviceNow - 60 * 1000 };
+    await writeLocal(`${expectedPrefix}login`, JSON.stringify(expiredLogin));
+  };
+
+  // 1) Sesión vencida al recargar una ruta privada: la guarda redirige al login
   await loginFromUi(testEmailB);
-  const storedLogin = await readJsonLocal(`${expectedPrefix}login`);
-  // La app compara `expires` con el reloj del dispositivo: el teléfono puede tener
-  // una hora distinta a la del equipo que ejecuta la prueba, así que el vencimiento
-  // se calcula con el reloj de la propia WebView.
-  const deviceNow = await page.evaluate(() => Date.now());
-  const expiredLogin = { ...(storedLogin || {}), expires: deviceNow - 60 * 1000 };
-  await writeLocal(`${expectedPrefix}login`, JSON.stringify(expiredLogin));
+  await expireStoredLogin();
   await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded' });
   await page.waitForURL('**/login', { timeout: 15000 });
   const loginAfter = await readLocal(loginKey);
   assert(!loginAfter || loginAfter === '' || loginAfter === '""', `la clave login debería quedar vacía tras expirar: ${loginAfter}`);
-  return 'sesión con expires vencido → login vacío y redirección a /login';
+  await waitForExpiredToast();
+
+  // 2) Con la página ya abierta (sin navegar): un interruptor de Configuración consulta
+  //    la sesión, la app la cierra y debe volver sola al login con el aviso.
+  await loginFromUi(testEmailB);
+  await openPage(`${baseUrl}/configuracion`, { waitUntil: 'domcontentloaded' });
+  await page.locator('app-configuracion').getByRole('heading', { name: 'Opciones de accesibilidad' }).waitFor({ timeout: 15000 });
+  await expireStoredLogin();
+  await page.locator('ion-toggle[aria-label="Activar modo oscuro"]').click();
+  await page.waitForURL('**/login', { timeout: 15000 });
+  const loginAfterOpenPage = await readLocal(loginKey);
+  assert(!loginAfterOpenPage || loginAfterOpenPage === '' || loginAfterOpenPage === '""', `la clave login debería quedar vacía tras expirar con la página abierta: ${loginAfterOpenPage}`);
+  await waitForExpiredToast();
+
+  return 'sesión con expires vencido → login vacío y redirección a /login (también en página abierta) con aviso "Sesión expirada"';
 });
 
 await page.screenshot({ path: join(evidenceDir, '13-final.png') });
