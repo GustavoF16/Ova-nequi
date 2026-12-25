@@ -1,4 +1,4 @@
-# 33 - Prueba E2E del curso con navegador visible
+# 33 - Prueba E2E del curso (navegador visible y APK Android)
 
 ## Objetivo
 
@@ -11,6 +11,18 @@ Incluye escenarios de duplicados con y sin conexión para comprobar la
 idempotencia de la sincronización: encuesta y certificado no se insertan dos
 veces, las simulaciones sí (son historial) y un elemento ya sincronizado no se
 reenvía ni en petición HTTP.
+
+Existen dos ejecutores que comparten los **mismos 40 pasos** y los mismos
+criterios funcionales:
+
+- `scripts/e2e-web-smoke.mjs` (`npm run test:e2e`): contra la **aplicación web
+  desplegada** en Chrome/Chromium visible (`http://<ambiente>.localhost:<puerto>`).
+  Es el que describe el cuerpo principal de este documento.
+- `scripts/e2e-apk-smoke.mjs` (`npm run test:e2e:apk`): contra la **APK Android
+  instalada** en un teléfono físico o emulador conectado por `adb`, controlando la
+  WebView por CDP y validando SQLite, Secure Storage, el selector nativo del PDF
+  y la exportación nativa de logs. Resumen en [E2E sobre la APK Android](#e2e-sobre-la-apk-android)
+  y documentación completa en [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md).
 
 A diferencia de las pruebas unitarias (`npm test`, Vitest), esta prueba:
 
@@ -28,9 +40,16 @@ A diferencia de las pruebas unitarias (`npm test`, Vitest), esta prueba:
 npm run test:e2e
 # o directamente
 node scripts/e2e-web-smoke.mjs
+
+# para la APK instalada en un teléfono o emulador (ver sección siguiente):
+$env:E2E_APK_SERIAL='171961563R003168'
+npm run test:e2e:apk
 ```
 
-Requisitos: la aplicación del ambiente desplegada y Chrome instalado.
+Requisitos del E2E web: la aplicación del ambiente desplegada y Chrome instalado.
+Para el E2E de la APK no hace falta ambiente desplegado (usa el servidor local de
+Capacitor `https://localhost`), solo `adb`, una APK **debug** instalada y el
+teléfono con la depuración USB autorizada y la pantalla desbloqueada.
 
 No hace falta recordar variables al promover: si Integration está desplegado
 prueba Integration, si está Laboratory prueba Laboratory, y si está main prueba
@@ -57,6 +76,56 @@ que la misma prueba sirva en los tres ambientes sin textos fijos.
 
 Las variables de URL/prefijo/host son opcionales: solo para forzar un valor
 concreto (por ejemplo, probar un puerto distinto).
+
+## E2E sobre la APK Android
+
+Además del E2E web existe `scripts/e2e-apk-smoke.mjs` (`npm run test:e2e:apk`),
+que recorre los **mismos 40 pasos** en la **APK debug instalada** (teléfono físico
+o emulador conectado por `adb`) en lugar de en Chrome.
+
+- Cómo se controla: lanza la app con `monkey` (tras un `pm clear` salvo
+  `E2E_APK_KEEP_DATA=1`) y se conecta a la **WebView por CDP**
+  (`adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>` +
+  `chromium.connectOverCDP`, reconectando si cambia el target).
+- Qué almacenamiento toca: en la APK los datos de la app no están en
+  `localStorage`, sino en **SQLite** (`CapacitorSQLite`, tabla `storage` de
+  `ova_nequi_db_<namespace>`) y **Secure Storage** (`login` y `user:*`). La
+  prueba lee y escribe con los propios plugins de la app desde la página
+  (`Capacitor.Plugins.CapacitorSQLite` y `Capacitor.Plugins.SecureStorage`) y
+  solo usa `localStorage` para los logs de diagnóstico y el eco de depuración.
+- Qué es distinto al verlo correr: el PDF del certificado abre el **selector de
+  documentos de Android** (`documentsui`); la prueba hace `uiautomator dump`,
+  toca **Guardar** (y Reemplazar si aplica) con `input tap` y verifica el archivo
+  real (`%PDF-` y tamaño) copiándolo del teléfono a las evidencias. La exportación
+  de logs de Configuración lee los archivos generados con el plugin `Filesystem`.
+- Ambiente: se deduce del **paquete instalado** (`.integration` → Integration,
+  `.laboratory` → Laboratory, `io.github.gustavof16.ovanequi` → main); `baseUrl`
+  es `https://localhost` (no hacen falta los contenedores Docker encendidos).
+  Requiere `E2E_APK_SERIAL` cuando hay más de un dispositivo conectado y la
+  pantalla del teléfono encendida y desbloqueada.
+
+Uso rápido y lanzador supervisado:
+
+```powershell
+# Corrida directa (mismo formato de salida y evidencias que el E2E web)
+$env:E2E_APK_SERIAL='171961563R003168'
+npm run test:e2e:apk
+
+# Solo ver qué dispositivo, paquete y ambiente resolvería (no toca nada)
+$env:E2E_RESOLVE_ONLY='1'
+npm run test:e2e:apk
+Remove-Item Env:E2E_RESOLVE_ONLY
+
+# Lanzador con latido cada 15 s y guardián: suspende solo (exit 124) si en el
+# primer minuto no hay salida o si pasa >330 s sin avance. Retira el forward al salir.
+npm run test:e2e:apk:guard -- -Serial 171961563R003168
+```
+
+La documentación completa de este ejecutor (variables, variables que NO aplican
+respecto al E2E web, detalles de cada paso, criterio exacto de `RESULTADO: OK` con
+los avisos de portada de `<video>` de la WebView, datos que deja en el teléfono y
+en Supabase, comandos de limpieza y solución de problemas) está en
+[35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md).
 
 ## Qué valida
 
@@ -101,6 +170,19 @@ concreto (por ejemplo, probar un puerto distinto).
 39. Cerrar sesión: cancelar mantiene la sesión; confirmar deja `login` vacío, muestra "Sesión cerrada" y redirige a `/login`; el guard vuelve a proteger `/home`.
 40. Sesión expirada (24 h): con `expires` vencido la app cierra la sesión y redirige a `/login`.
 
+> Diferencias de estos pasos al ejecutarlos en la APK (`scripts/e2e-apk-smoke.mjs`):
+> los pasos 2 y 12 verifican las claves en su destino real (SQLite / Secure
+> Storage / `localStorage`); en el 16 el archivo `.vtt` se inyecta como `File`
+> sobre el `<input>`; en el 27 la navegación entre secciones sin red se hace dentro
+> de la SPA (`history.pushState` + `popstate`) y el `83 %` se espera porque se
+> lee de SQLite de forma asíncrona; en el 28 (y 35) las huellas `fp:*` viven en
+> `syncedOps` dentro de SQLite; el 29 se titula **"Certificado: PDF nativo
+> (selector de documentos) sin escribir en Supabase"**; en el 32 los ficheros de
+> exportación se leen con `Filesystem` en vez de descargarse en Chrome; en el 33 y
+> el 40 se escribe en SQLite / Secure Storage y el `expires` vencido del 40 se
+> calcula con el reloj de la WebView del dispositivo (el teléfono puede tener una
+> hora distinta al PC).
+
 ## Logs que muestra
 
 - **Consola del navegador en vivo**: cada mensaje de la página se imprime
@@ -136,6 +218,23 @@ Cada ejecución crea una carpeta en `%TEMP%\ova-nequi-e2e-<fecha>` con:
 - `logs-aplicacion.json` (todos los logs internos hasta antes de la prueba de
   "Limpiar registros");
 - `certificado-nequi.pdf`.
+
+En la ejecución sobre la **APK** (`scripts/e2e-apk-smoke.mjs`) la carpeta tiene la
+misma estructura y añade:
+
+- `resumen.json` con `device` (`serial`, `kind`, `manufacturer`, `model`,
+  `android`, `sdk`, `package`, `environment`, `installedVersionName` e
+  `installedVersionCode`), `database` y la ruta de `logcat`;
+- `logcat.txt`: las últimas 4000 líneas de `adb logcat -d` filtradas por el
+  paquete de la app y por `Capacitor`/`chromium`/`FATAL`/`AndroidRuntime`;
+- `certificado-nequi.pdf` es la copia (`adb exec-out cat`) del PDF que quedó
+  guardado en el teléfono tras el diálogo nativo de Android.
+
+Además de las evidencias en el PC, en el teléfono quedan el PDF guardado en
+`Download` (`certificado-nequi (N).pdf`) y las exportaciones en
+`Documents/OVA-Nequi`. La prueba no los borra para no tocar archivos generados
+manualmente; en [35](./35-e2e-apk-smoke.md#datos-y-archivos-que-deja-la-prueba-y-limpieza-segura)
+está cómo borrar de forma selectiva solo los de una corrida concreta.
 
 ## Validación contra un build local
 
@@ -203,3 +302,14 @@ Desktop/WSL2 o reutilización de keep-alive), no en la aplicación.
 - El script está pensado para ejecutarse manualmente o desde Jenkins con
   `E2E_HEADLESS=1`; no se ejecuta en cada build para no escribir filas de
   prueba en cada corrida.
+- Para la **APK** (`npm run test:e2e:apk`) se aplican las mismas exclusiones del
+  sondeo (`401` en `?probe=`) y de los `ERR_ABORTED` al recargar, y además se
+  reportan aparte sin contar como fallo los avisos de la WebView por la portada
+  por defecto de los `<video>` (`android-webview-video-poster:`): 15 avisos en la
+  corrida validada. El criterio y su justificación están en
+  [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md#cómo-decide-resultado-ok-y-qué-cuenta-como-fallo).
+- La corrida completa de la APK en TECNO KN8 (24/12/2026, APK Integration
+  `1.0.293-integration` de `eb9cece`) cerró **40/40 pasos OK** (`RESULTADO: OK`,
+  exit `0`) en 195 s, con 9 `POST` HTTP 201, 9 intentos `POST` y 5 omisiones de
+  idempotencia. Detalle completo en
+  [35](./35-e2e-apk-smoke.md#registro-de-las-corridas-de-validación-24122026).

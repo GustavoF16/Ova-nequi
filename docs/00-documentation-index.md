@@ -905,7 +905,7 @@ mismo `OVA_ENVIRONMENT`, y asigna un puerto local a cada contenedor (8080
 `main`, 8082 `Integration`, 8083 `Laboratory`) manteniendo un solo ambiente
 encendido a la vez.
 
-### 33 - Prueba E2E del curso con navegador visible
+### 33 - Prueba E2E del curso (navegador visible y APK Android)
 
 ```text
 
@@ -916,6 +916,7 @@ docs/33-e2e-web-smoke.md
 Prueba de extremo a extremo contra la aplicación desplegada: recorre el curso
 completo en Chrome visible, valida el almacenamiento local por ambiente,
 muestra los logs de la aplicación y verifica las escrituras en Supabase.
+Incluye el resumen del E2E de la APK, que comparte los mismos 40 pasos.
 
 ### 34 - applicationId por ambiente (flavors de Android)
 
@@ -928,6 +929,21 @@ docs/34-android-application-id.md
 Define un applicationId distinto por ambiente para que las APK coexistan en el
 dispositivo con datos aislados, y documenta el flavor que compila el workflow de
 APK según la rama.
+
+### 35 - Prueba E2E de la APK Android
+
+```text
+
+docs/35-e2e-apk-smoke.md
+
+```
+
+Detalle completo del E2E sobre la APK debug instalada (teléfono físico o emulador):
+conexión CDP a la WebView, lectura de SQLite y Secure Storage con los plugins de
+la app, PDF con el selector nativo de documentos, exportación de logs con
+Filesystem, lanzador supervisado `scripts/run-e2e-apk.ps1`, variables de entorno,
+criterio de `RESULTADO: OK`, evidencias, corrida validada 40/40 en TECNO KN8 y
+hallazgos pendientes de decisión.
 
 ### Evidencias SonarQube local
 
