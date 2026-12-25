@@ -693,6 +693,19 @@ columna `user_email` con los correos `e2e.*@example.com` de las corridas.
 | Paso 40 falla intermitentemente con URL `/home` | Reloj del teléfono muy desfasado respecto al reloj de la WebView (no debería pasar desde que `expires` usa el reloj de la WebView). | Verificar hora automática en el teléfono (`date`) y que no se haya modificado el cálculo de `deviceNow`. |
 | La corrida queda sin avanzar | Silencio por espera CDP o diálogo nativo inesperado tapando la WebView. | Usar `scripts/run-e2e-apk.ps1`: muestra el paso actual cada 15 s y suspende sola tras 60 s sin salida inicial o 330 s sin avance. |
 
+## Análisis estático (SonarQube)
+
+`sonar-project.properties` analiza únicamente `src` (`sonar.sources=src`,
+`sonar.tests=src`). Los scripts de prueba de este documento
+(`scripts/e2e-apk-smoke.mjs`), el E2E web (`scripts/e2e-web-smoke.mjs`) y el
+lanzador (`scripts/run-e2e-apk.ps1`) no forman parte del bundle que se despliega y
+quedan fuera del análisis de SonarQube; se validan con `node --check`, la ejecución
+real de la suite y las corridas E2E en web, teléfono y emulador.
+
+En el último análisis de Integration (`95a887a`, build Jenkins #55) el Quality Gate
+quedó en **OK** con 0 incidencias abiertas: el export contiene 37 incidencias y las
+37 están `CLOSED/FIXED`, ninguna en los scripts nuevos.
+
 ## Hallazgos y decisiones pendientes (para discutir después)
 
 Ninguno de estos puntos impide que el E2E pase (40/40 en TECNO KN8 y 40/40 en
