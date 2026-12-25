@@ -1975,28 +1975,18 @@ const unexpectedHttp = httpErrors.filter(entry => !expectedHttp(entry));
 // ERR_INTERNET_DISCONNECTED es esperado mientras la prueba se pone en modo sin conexión.
 const transientNet = /net::ERR_CONNECTION_RESET|net::ERR_CONNECTION_REFUSED|net::ERR_EMPTY_RESPONSE|net::ERR_INTERNET_DISCONNECTED/;
 const environmentNetIssues = failedRequests.filter(entry => transientNet.test(entry));
-// La WebView de Android pide la portada por defecto de cada <video> con un esquema
-// propio (android-webview-video-poster:) y el propio navegador la bloquea por CORS:
-// deja un aviso de CORS y un "Failed to load resource" por cada página con video.
-// No es un recurso de la app (ver docs/17); se reportan aparte y no cuentan como fallo.
-const webViewNotice = /android-webview-video-poster/;
-const entryTime = entry => Date.parse((entry.match(/@ (\d{4}-\d{2}-\d{2}T[\d:.]+Z)\s*$/) || [])[1] || '') || 0;
-const webViewConsoleCors = consoleErrors.filter(entry => webViewNotice.test(entry));
-// El aviso de CORS va seguido, en el mismo instante, de un "Failed to load resource:
-// net::ERR_FAILED" que no incluye la URL; se asocia por cercanía temporal.
-const isWebViewConsoleNotice = entry => webViewNotice.test(entry)
-  || (/Failed to load resource: net::ERR_FAILED/.test(entry)
-    && webViewConsoleCors.some(cors => Math.abs(entryTime(cors) - entryTime(entry)) <= 1000));
-const webViewConsole = consoleErrors.filter(entry => isWebViewConsoleNotice(entry));
-const webViewFailed = failedRequests.filter(entry => webViewNotice.test(entry));
+// La WebView de Android pedía la portada por defecto de los <video> sin `poster`
+// (android-webview-video-poster:) y la bloqueaba por CORS. Desde que la app define
+// `poster="assets/video-poster.svg"` esos avisos ya no deben aparecer: si
+// reaparecen cuentan como fallo (error de consola y petición fallida no exentos).
 const transientConsole = consoleErrors.filter(entry => /Failed to load resource: net::ERR_CONNECTION_RESET|Failed to load resource: net::ERR_INTERNET_DISCONNECTED/.test(entry));
 const unexpectedFailed = failedRequests.filter(entry =>
-  !entry.includes('net::ERR_ABORTED') && !transientNet.test(entry) && !webViewNotice.test(entry)
+  !entry.includes('net::ERR_ABORTED') && !transientNet.test(entry)
 );
-// El sondeo de conectividad usa la raíz de Supabase, que responde 401/504 según el gateway.
+// El sondeo de conectividad actual usa /storage/v1/version (200); las APK anteriores
+// usaban /rest/v1/ (401/504 según el gateway) y esos códigos siguen clasificados.
 const probeConsole = consoleErrors.filter(entry => /Failed to load resource: the server responded with a status of (401|504)/.test(entry));
 const unexpectedConsole = consoleErrors.filter(entry =>
-  !isWebViewConsoleNotice(entry) &&
   !/Failed to load resource: the server responded with a status of (401|504)/.test(entry) &&
   !/Failed to load resource: net::ERR_CONNECTION_RESET/.test(entry) &&
   !/Failed to load resource: net::ERR_INTERNET_DISCONNECTED/.test(entry)
@@ -2004,7 +1994,6 @@ const unexpectedConsole = consoleErrors.filter(entry =>
 
 console.log(`\nIncidencias de red transitorias (no cuentan como fallo): ${environmentNetIssues.length + transientConsole.length}.`);
 console.log(`Mensajes de consola del sondeo de conectividad (esperados): ${probeConsole.length}.`);
-console.log(`Avisos de la WebView de Android por la portada por defecto de los videos (no cuentan como fallo): ${webViewConsole.length + webViewFailed.length}.`);
 
 const failures =
   results.filter(result => !result.ok).length +
