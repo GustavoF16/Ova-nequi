@@ -1,4 +1,4 @@
-\# 17 - Known Issues and Technical Debt
+# 17 - Known Issues and Technical Debt
 
 > **Estado CI/CD y calidad (23 de diciembre de 2026, con la rama
 > `chore/tech-debt-batch`):** la cadena Integration → Laboratory → main se
@@ -173,7 +173,7 @@
 
 
 
-\# Problemas Conocidos y Deuda Técnica
+# Problemas Conocidos y Deuda Técnica
 
 > Este inventario conserva hallazgos históricos. Los estados de los hallazgos
 > deben contrastarse con [`26-current-state-baseline.md`](./26-current-state-baseline.md).
@@ -184,7 +184,7 @@
 
 
 
-\## Introducción
+## Introducción
 
 
 
@@ -196,25 +196,25 @@ Incluye:
 
 
 
-\- Errores funcionales.
+- Errores funcionales.
 
-\- Inconsistencias.
+- Inconsistencias.
 
-\- Componentes incompletos.
+- Componentes incompletos.
 
-\- Riesgos técnicos.
+- Riesgos técnicos.
 
-\- Funcionalidades pendientes.
+- Funcionalidades pendientes.
 
-\- Mejoras recomendadas.
-
-
-
-\---
+- Mejoras recomendadas.
 
 
 
-\# Clasificación
+---
+
+
+
+# Clasificación
 
 
 
@@ -222,7 +222,7 @@ Las observaciones se clasifican según prioridad:
 
 
 
-\## Crítica
+## Crítica
 
 
 
@@ -230,11 +230,11 @@ Impacta funcionalidad o seguridad.
 
 
 
-\---
+---
 
 
 
-\## Alta
+## Alta
 
 
 
@@ -242,11 +242,11 @@ Impacta escalabilidad o mantenibilidad.
 
 
 
-\---
+---
 
 
 
-\## Media
+## Media
 
 
 
@@ -254,11 +254,11 @@ Mejoras importantes.
 
 
 
-\---
+---
 
 
 
-\## Baja
+## Baja
 
 
 
@@ -266,19 +266,19 @@ Mejoras estéticas o menores.
 
 
 
-\---
+---
 
 
 
-\# Incidencia 01
+# Incidencia 01
 
 
 
-\## Configuración apunta a Encuestas
+## Configuración apunta a Encuestas
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -286,11 +286,11 @@ Alta
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 Resuelto y verificado. La tarjeta de configuración navega a
 `/configuracion`; la navegación a encuestas permanece en la tarjeta de
@@ -298,11 +298,11 @@ encuestas correspondiente.
 
 
 
-\---
+---
 
 
 
-\### Ubicación
+### Ubicación
 
 
 
@@ -314,11 +314,11 @@ home.page.html
 
 
 
-\---
+---
 
 
 
-\### Observación
+### Observación
 
 
 
@@ -360,11 +360,11 @@ en lugar de:
 
 
 
-\---
+---
 
 
 
-\### Impacto
+### Impacto
 
 
 
@@ -372,11 +372,11 @@ Confusión del usuario.
 
 
 
-\---
+---
 
 
 
-\### Recomendación
+### Recomendación
 
 
 
@@ -392,19 +392,19 @@ routerLink="/configuracion"
 
 
 
-\---
+---
 
 
 
-\# Incidencia 02
+# Incidencia 02
 
 
 
-\## API Real No Implementada
+## API Real No Implementada
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -412,11 +412,11 @@ Alta
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -424,11 +424,11 @@ Pendiente.
 
 
 
-\---
+---
 
 
 
-\### Archivos
+### Archivos
 
 
 
@@ -442,11 +442,11 @@ environment.prod.ts
 
 
 
-\---
+---
 
 
 
-\### Situación Actual
+### Situación Actual
 
 
 
@@ -463,11 +463,11 @@ remota y la autorización por identidad siguen pendientes
 
 
 
-\---
+---
 
 
 
-\### Consecuencia
+### Consecuencia
 
 
 
@@ -477,11 +477,11 @@ multiusuario completo.
 
 
 
-\---
+---
 
 
 
-\### Impacto
+### Impacto
 
 
 
@@ -505,11 +505,11 @@ se envían a las tablas `surveys`, `simulations` y `certificates`.
 
 
 
-\---
+---
 
 
 
-\### Recomendación
+### Recomendación
 
 
 
@@ -533,19 +533,19 @@ Supabase
 
 
 
-\---
+---
 
 
 
-\# Incidencia 03
+# Incidencia 03
 
 
 
-\## Secure Storage No Operativo
+## Secure Storage No Operativo
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -553,11 +553,11 @@ Alta
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -568,11 +568,11 @@ APK del 23/12/2026.
 
 
 
-\---
+---
 
 
 
-\### Servicio
+### Servicio
 
 
 
@@ -584,11 +584,11 @@ StorageService
 
 
 
-\---
+---
 
 
 
-\### Métodos
+### Métodos
 
 
 
@@ -602,11 +602,11 @@ secureGet()
 
 
 
-\---
+---
 
 
 
-\### Problema
+### Problema
 
 
 
@@ -614,11 +614,11 @@ No existe plugin instalado.
 
 
 
-\---
+---
 
 
 
-\### Riesgo
+### Riesgo
 
 
 
@@ -626,11 +626,11 @@ Información sensible almacenada fuera del Keystore.
 
 
 
-\---
+---
 
 
 
-\### Recomendación
+### Recomendación
 
 
 
@@ -648,19 +648,19 @@ iOS Keychain
 
 
 
-\---
+---
 
 
 
-\# Incidencia 04
+# Incidencia 04
 
 
 
-\## PWA Parcialmente Configurada
+## PWA Parcialmente Configurada
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -668,11 +668,11 @@ Alta
 
 
 
-\---
+---
 
 
 
-\### Situación
+### Situación
 
 
 
@@ -692,11 +692,11 @@ provideServiceWorker()
 
 
 
-\---
+---
 
 
 
-\### Problema
+### Problema
 
 
 
@@ -712,11 +712,11 @@ serviceWorker: false
 
 
 
-\---
+---
 
 
 
-\### Consecuencia
+### Consecuencia
 
 
 
@@ -724,11 +724,11 @@ La PWA no se encuentra completamente habilitada.
 
 
 
-\---
+---
 
 
 
-\### Recomendación
+### Recomendación
 
 
 
@@ -736,19 +736,19 @@ Validar estrategia final de Service Worker.
 
 
 
-\---
+---
 
 
 
-\# Incidencia 05
+# Incidencia 05
 
 
 
-\## Package Android Genérico
+## Package Android Genérico
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -756,11 +756,11 @@ Media
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -771,11 +771,11 @@ namespace y applicationId de producción, con flavors
 
 
 
-\---
+---
 
 
 
-\### Valor Actual
+### Valor Actual
 
 
 
@@ -787,11 +787,11 @@ io.github.gustavof16.ovanequi
 
 
 
-\---
+---
 
 
 
-\### Ubicaciones
+### Ubicaciones
 
 
 
@@ -809,11 +809,11 @@ MainActivity
 
 
 
-\---
+---
 
 
 
-\### Riesgo
+### Riesgo
 
 
 
@@ -821,11 +821,11 @@ Problemas durante publicación.
 
 
 
-\---
+---
 
 
 
-\### Recomendación
+### Recomendación
 
 
 
@@ -833,19 +833,19 @@ Definir App ID definitivo.
 
 
 
-\---
+---
 
 
 
-\# Incidencia 06
+# Incidencia 06
 
 
 
-\## Testing Funcional Insuficiente
+## Testing Funcional Insuficiente
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -853,11 +853,11 @@ Alta
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -873,33 +873,33 @@ añadió la prueba de reemplazo de clase de tamaño de texto en Configuración.
 
 
 
-\---
+---
 
 
 
-\### Cobertura incorporada
+### Cobertura incorporada
 
 
 
-\- Login: validación, normalización, usuario inexistente, verificación de hash
+- Login: validación, normalización, usuario inexistente, verificación de hash
   y migración de contraseñas heredadas.
 
-\- Certificados: carga de datos del usuario, requisito de completar actividades
+- Certificados: carga de datos del usuario, requisito de completar actividades
   y persistencia del certificado y su progreso.
 
-\- SQLite: inicialización de tablas, consultas parametrizadas y progreso vacío,
+- SQLite: inicialización de tablas, consultas parametrizadas y progreso vacío,
   con el plugin nativo aislado mediante mocks.
 
-\- Registro, almacenamiento seguro de sesión, aislamiento por usuario y cola
+- Registro, almacenamiento seguro de sesión, aislamiento por usuario y cola
   de sincronización offline: cubiertos por las suites existentes.
 
 
 
-\---
+---
 
 
 
-\### Límite de validación
+### Límite de validación
 
 
 
@@ -911,19 +911,19 @@ pruebas manuales de la APK (23/12/2026).
 
 
 
-\---
+---
 
 
 
-\# Incidencia 07
+# Incidencia 07
 
 
 
-\## Falta de Pruebas End To End
+## Falta de Pruebas End To End
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -931,11 +931,11 @@ Media
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -1064,11 +1064,11 @@ está detallado en [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md).
 
 
 
-\---
+---
 
 
 
-\### Herramientas Recomendadas
+### Herramientas Recomendadas
 
 
 
@@ -1082,19 +1082,19 @@ Cypress
 
 
 
-\---
+---
 
 
 
-\# Incidencia 08
+# Incidencia 08
 
 
 
-\## Sin CI/CD
+## Sin CI/CD
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -1102,11 +1102,11 @@ Media
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -1118,11 +1118,11 @@ son solo por PR manuales.
 
 
 
-\---
+---
 
 
 
-\### Confirmado
+### Confirmado
 
 
 
@@ -1142,11 +1142,11 @@ Pipeline
 
 
 
-\---
+---
 
 
 
-\### Recomendación
+### Recomendación
 
 
 
@@ -1166,19 +1166,19 @@ Docker Registry
 
 
 
-\---
+---
 
 
 
-\# Incidencia 09
+# Incidencia 09
 
 
 
-\## Confirmación Logout
+## Confirmación Logout
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -1186,11 +1186,11 @@ Baja
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -1202,11 +1202,11 @@ pruebas porque ChromeHeadless no completa su conexión con Karma en este entorno
 
 
 
-\---
+---
 
 
 
-\### Situación
+### Situación
 
 
 
@@ -1214,11 +1214,11 @@ La acción de cerrar sesión estaba conectada directamente al botón global.
 
 
 
-\---
+---
 
 
 
-\### Resolución
+### Resolución
 
 
 
@@ -1234,19 +1234,19 @@ Se agregó un diálogo de confirmación de Ionic:
 
 
 
-\---
+---
 
 
 
-\# Incidencia 10
+# Incidencia 10
 
 
 
-\## Gestión de Contraseñas
+## Gestión de Contraseñas
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -1254,11 +1254,11 @@ Media
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -1266,53 +1266,53 @@ Parcial.
 
 
 
-\---
+---
 
 
 
-\### Implementado
+### Implementado
 
 
 
-\- PBKDF2.
+- PBKDF2.
 
-\- SHA-256.
+- SHA-256.
 
-\- Salt.
-
-
-
-\---
+- Salt.
 
 
 
-\### Pendiente
+---
 
 
 
-\- Confirmación contraseña.
-
-\- Recuperación contraseña.
-
-\- Cambio contraseña.
-
-\- Requisitos de complejidad.
+### Pendiente
 
 
 
-\---
+- Confirmación contraseña.
+
+- Recuperación contraseña.
+
+- Cambio contraseña.
+
+- Requisitos de complejidad.
 
 
 
-\# Incidencia 11
+---
 
 
 
-\## Gestión de Tokens
+# Incidencia 11
 
 
 
-\### Prioridad
+## Gestión de Tokens
+
+
+
+### Prioridad
 
 
 
@@ -1320,11 +1320,11 @@ Alta
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -1332,11 +1332,11 @@ No implementado.
 
 
 
-\---
+---
 
 
 
-\### Situación
+### Situación
 
 
 
@@ -1344,11 +1344,11 @@ Autenticación completamente local.
 
 
 
-\---
+---
 
 
 
-\### Ausente
+### Ausente
 
 
 
@@ -1366,19 +1366,19 @@ Backend Auth
 
 
 
-\---
+---
 
 
 
-\# Incidencia 12
+# Incidencia 12
 
 
 
-\## Resolución de Conflictos Offline
+## Resolución de Conflictos Offline
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -1386,11 +1386,11 @@ Media
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -1398,11 +1398,11 @@ No implementado.
 
 
 
-\---
+---
 
 
 
-\### Situación
+### Situación
 
 
 
@@ -1426,11 +1426,11 @@ duplicate detection
 
 
 
-\---
+---
 
 
 
-\### Riesgo
+### Riesgo
 
 
 
@@ -1438,15 +1438,15 @@ Inconsistencias futuras.
 
 
 
-\---
+---
 
 
 
-\# Riesgos Técnicos
+# Riesgos Técnicos
 
 
 
-\## Riesgo 01
+## Riesgo 01
 
 
 
@@ -1454,11 +1454,11 @@ Pérdida de dispositivo.
 
 
 
-\---
+---
 
 
 
-\## Riesgo 02
+## Riesgo 02
 
 
 
@@ -1466,11 +1466,11 @@ Acceso físico al almacenamiento local.
 
 
 
-\---
+---
 
 
 
-\## Riesgo 03
+## Riesgo 03
 
 
 
@@ -1478,11 +1478,11 @@ Dependencia de autenticación local.
 
 
 
-\---
+---
 
 
 
-\## Riesgo 04
+## Riesgo 04
 
 
 
@@ -1490,11 +1490,11 @@ Backend inexistente.
 
 
 
-\---
+---
 
 
 
-\## Riesgo 05
+## Riesgo 05
 
 
 
@@ -1502,27 +1502,15 @@ PWA incompleta.
 
 
 
-\---
+---
 
 
 
-\# Deuda Técnica General
+# Deuda Técnica General
 
 
 
-\## Backend
-
-
-
-Pendiente.
-
-
-
-\---
-
-
-
-\## Secure Storage
+## Backend
 
 
 
@@ -1530,23 +1518,11 @@ Pendiente.
 
 
 
-\---
+---
 
 
 
-\## CI/CD
-
-
-
-Pendiente.
-
-
-
-\---
-
-
-
-\## SonarQube
+## Secure Storage
 
 
 
@@ -1554,11 +1530,35 @@ Pendiente.
 
 
 
-\---
+---
 
 
 
-\## E2E
+## CI/CD
+
+
+
+Pendiente.
+
+
+
+---
+
+
+
+## SonarQube
+
+
+
+Pendiente.
+
+
+
+---
+
+
+
+## E2E
 
 
 
@@ -1569,11 +1569,11 @@ abiertos de la APK listados en Incidencia 07.
 
 
 
-\---
+---
 
 
 
-\## PWA Completa
+## PWA Completa
 
 
 
@@ -1581,15 +1581,15 @@ Pendiente.
 
 
 
-\---
+---
 
 
 
-\# Prioridades Futuras
+# Prioridades Futuras
 
 
 
-\## Prioridad 1
+## Prioridad 1
 
 
 
@@ -1601,11 +1601,11 @@ Secure Storage.
 
 
 
-\---
+---
 
 
 
-\## Prioridad 2
+## Prioridad 2
 
 
 
@@ -1617,11 +1617,11 @@ CI/CD.
 
 
 
-\---
+---
 
 
 
-\## Prioridad 3
+## Prioridad 3
 
 
 
@@ -1633,15 +1633,15 @@ Play Store.
 
 
 
-\---
+---
 
 
 
-\# Estado General
+# Estado General
 
 
 
-\## Implementado
+## Implementado
 
 
 
@@ -1669,11 +1669,11 @@ Play Store.
 
 
 
-\---
+---
 
 
 
-\## Pendiente
+## Pendiente
 
 
 
@@ -1697,11 +1697,11 @@ Play Store.
 
 
 
-\---
+---
 
 
 
-\# Conclusión
+# Conclusión
 
 
 

@@ -1,12 +1,12 @@
-\# 11 - Functional Modules Detailed Documentation
+# 11 - Functional Modules Detailed Documentation
 
 
 
-\# Módulos Funcionales de OVA Nequi
+# Módulos Funcionales de OVA Nequi
 
 
 
-\## Introducción
+## Introducción
 
 
 
@@ -18,27 +18,27 @@ Se documentan:
 
 
 
-\- Objetivos
+- Objetivos
 
-\- Responsabilidades
+- Responsabilidades
 
-\- Archivos involucrados
+- Archivos involucrados
 
-\- Persistencia
+- Persistencia
 
-\- Integración con progreso académico
+- Integración con progreso académico
 
-\- Flujo de usuario
+- Flujo de usuario
 
-\- Validaciones
-
-
-
-\---
+- Validaciones
 
 
 
-\# Flujo Académico Completo
+---
+
+
+
+# Flujo Académico Completo
 
 
 
@@ -100,15 +100,15 @@ Generación de Certificado
 
 
 
-\---
+---
 
 
 
-\# Login
+# Login
 
 
 
-\## Ruta
+## Ruta
 
 
 
@@ -120,7 +120,7 @@ Generación de Certificado
 
 
 
-\## Archivos
+## Archivos
 
 
 
@@ -136,7 +136,7 @@ login.page.scss
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
@@ -144,21 +144,21 @@ Permitir la autenticación de usuarios registrados.
 
 
 
-\## Funcionalidades
+## Funcionalidades
 
 
 
-\- Validación de usuario.
+- Validación de usuario.
 
-\- Verificación de hash.
+- Verificación de hash.
 
-\- Sesión persistente.
+- Sesión persistente.
 
-\- Migración de contraseñas heredadas.
+- Migración de contraseñas heredadas.
 
 
 
-\## Persistencia utilizada
+## Persistencia utilizada
 
 
 
@@ -170,7 +170,7 @@ StorageService
 
 
 
-\## Flujo
+## Flujo
 
 
 
@@ -192,15 +192,15 @@ Redirigir a Home
 
 
 
-\---
+---
 
 
 
-\# Registro
+# Registro
 
 
 
-\## Ruta
+## Ruta
 
 
 
@@ -212,7 +212,7 @@ Redirigir a Home
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
@@ -220,33 +220,33 @@ Crear nuevos usuarios.
 
 
 
-\## Datos Solicitados
+## Datos Solicitados
 
 
 
-\- Nombre
+- Nombre
 
-\- Apellido
+- Apellido
 
-\- Cédula
+- Cédula
 
-\- Correo
+- Correo
 
-\- Contraseña
-
-
-
-\## Configuración Inicial
+- Contraseña
 
 
 
-\- Modo oscuro
-
-\- Tamaño de texto
+## Configuración Inicial
 
 
 
-\## Seguridad
+- Modo oscuro
+
+- Tamaño de texto
+
+
+
+## Seguridad
 
 
 
@@ -280,15 +280,15 @@ Persistencia
 
 
 
-\---
+---
 
 
 
-\# Home
+# Home
 
 
 
-\## Ruta
+## Ruta
 
 
 
@@ -300,7 +300,7 @@ Persistencia
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
@@ -308,41 +308,41 @@ Actuar como dashboard principal.
 
 
 
-\## Características
+## Características
 
 
 
-\- Bienvenida personalizada.
+- Bienvenida personalizada.
 
-\- Acceso a módulos.
+- Acceso a módulos.
 
-\- Acceso a progreso.
+- Acceso a progreso.
 
-\- Acceso a certificados.
+- Acceso a certificados.
 
-\- Acceso a configuración.
-
-
-
-\## Configuración aplicada
+- Acceso a configuración.
 
 
 
-\- Tamaño texto.
-
-\- Modo oscuro.
+## Configuración aplicada
 
 
 
-\---
+- Tamaño texto.
+
+- Modo oscuro.
 
 
 
-\# Configuración
+---
 
 
 
-\## Ruta
+# Configuración
+
+
+
+## Ruta
 
 
 
@@ -354,7 +354,7 @@ Actuar como dashboard principal.
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
@@ -362,11 +362,11 @@ Gestionar accesibilidad y personalización.
 
 
 
-\## Funcionalidades
+## Funcionalidades
 
 
 
-\### Modo Oscuro
+### Modo Oscuro
 
 
 
@@ -384,7 +384,7 @@ Modo Oscuro
 
 
 
-\### Tamaño de Texto
+### Tamaño de Texto
 
 
 
@@ -404,7 +404,7 @@ Grande
 
 
 
-\## Persistencia
+## Persistencia
 
 
 
@@ -416,15 +416,15 @@ settings:<email>
 
 
 
-\---
+---
 
 
 
-\# Módulos Educativos
+# Módulos Educativos
 
 
 
-\## Ruta
+## Ruta
 
 
 
@@ -436,7 +436,7 @@ settings:<email>
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
@@ -444,21 +444,21 @@ Servir como centro educativo principal.
 
 
 
-\## Funcionalidades
+## Funcionalidades
 
 
 
-\- Presentación de módulos.
+- Presentación de módulos.
 
-\- Video educativo.
+- Video educativo.
 
-\- Subtítulos VTT.
+- Subtítulos VTT.
 
-\- Acceso a actividades.
+- Acceso a actividades.
 
 
 
-\## Recursos
+## Recursos
 
 
 
@@ -470,15 +470,15 @@ spanish-subtitles.vtt
 
 
 
-\---
+---
 
 
 
-\# Enviar Dinero
+# Enviar Dinero
 
 
 
-\## Ruta
+## Ruta
 
 
 
@@ -490,7 +490,7 @@ spanish-subtitles.vtt
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
@@ -498,11 +498,11 @@ Enseñar el proceso seguro de envío de dinero.
 
 
 
-\## Contenido
+## Contenido
 
 
 
-\### Guía
+### Guía
 
 
 
@@ -510,17 +510,17 @@ Enseñar el proceso seguro de envío de dinero.
 
 
 
-1\. Verificar destinatario.
+1. Verificar destinatario.
 
-2\. Revisar número.
+2. Revisar número.
 
-3\. Validar monto.
+3. Validar monto.
 
-4\. Guardar comprobante.
+4. Guardar comprobante.
 
 
 
-\## Evaluación
+## Evaluación
 
 
 
@@ -536,7 +536,7 @@ Pregunta 3
 
 
 
-\## Calificación
+## Calificación
 
 
 
@@ -554,7 +554,7 @@ Pregunta 3
 
 
 
-\## Persistencia
+## Persistencia
 
 
 
@@ -566,7 +566,7 @@ send-money-lesson
 
 
 
-\## Actualización de Progreso
+## Actualización de Progreso
 
 
 
@@ -578,15 +578,15 @@ sendMoney
 
 
 
-\---
+---
 
 
 
-\# Recibir Pagos
+# Recibir Pagos
 
 
 
-\## Ruta
+## Ruta
 
 
 
@@ -598,7 +598,7 @@ sendMoney
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
@@ -606,15 +606,15 @@ Enseñar la recepción segura de pagos.
 
 
 
-\## Actividad
+## Actividad
 
 
 
-Drag \& Drop.
+Drag & Drop.
 
 
 
-\## Opción Correcta
+## Opción Correcta
 
 
 
@@ -626,7 +626,7 @@ Verificar nombre y referencia del remitente
 
 
 
-\## Persistencia
+## Persistencia
 
 
 
@@ -638,7 +638,7 @@ receive-payments-history:<email>
 
 
 
-\## Historial
+## Historial
 
 
 
@@ -646,15 +646,15 @@ Se almacenan:
 
 
 
-\- Intentos.
+- Intentos.
 
-\- Fecha.
+- Fecha.
 
-\- Resultado.
+- Resultado.
 
 
 
-\## Actualización de Progreso
+## Actualización de Progreso
 
 
 
@@ -666,15 +666,15 @@ receivePayments
 
 
 
-\---
+---
 
 
 
-\# Pagar Servicios
+# Pagar Servicios
 
 
 
-\## Ruta
+## Ruta
 
 
 
@@ -686,7 +686,7 @@ receivePayments
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
@@ -694,11 +694,11 @@ Enseñar el proceso de pago digital de servicios.
 
 
 
-\## Actividad 1
+## Actividad 1
 
 
 
-\### Crucigrama
+### Crucigrama
 
 
 
@@ -720,15 +720,15 @@ PAGO
 
 
 
-\---
+---
 
 
 
-\## Actividad 2
+## Actividad 2
 
 
 
-\### Sopa de Letras
+### Sopa de Letras
 
 
 
@@ -750,11 +750,11 @@ SALDO
 
 
 
-\---
+---
 
 
 
-\## Calificación
+## Calificación
 
 
 
@@ -766,7 +766,7 @@ Promedio de:
 
 Crucigrama
 
-\+
++
 
 Sopa de letras
 
@@ -774,7 +774,7 @@ Sopa de letras
 
 
 
-\## Persistencia
+## Persistencia
 
 
 
@@ -786,7 +786,7 @@ pay-services-history:<email>
 
 
 
-\## Actualización Progreso
+## Actualización Progreso
 
 
 
@@ -798,15 +798,15 @@ payServices
 
 
 
-\---
+---
 
 
 
-\# Simulaciones
+# Simulaciones
 
 
 
-\## Ruta
+## Ruta
 
 
 
@@ -818,7 +818,7 @@ payServices
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
@@ -826,29 +826,17 @@ Permitir práctica controlada de envíos.
 
 
 
-\## Datos
+## Datos
 
 
 
-\- Número celular.
+- Número celular.
 
-\- Monto.
-
-
-
-\## Persistencia
+- Monto.
 
 
 
-```text
-
-simulation
-
-```
-
-
-
-\## Actualización de Progreso
+## Persistencia
 
 
 
@@ -860,15 +848,27 @@ simulation
 
 
 
-\---
+## Actualización de Progreso
 
 
 
-\# Encuestas
+```text
+
+simulation
+
+```
 
 
 
-\## Ruta
+---
+
+
+
+# Encuestas
+
+
+
+## Ruta
 
 
 
@@ -880,7 +880,7 @@ simulation
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
@@ -888,11 +888,11 @@ Recopilar percepción del usuario.
 
 
 
-\## Preguntas
+## Preguntas
 
 
 
-\### Pregunta 1
+### Pregunta 1
 
 
 
@@ -904,7 +904,7 @@ Recopilar percepción del usuario.
 
 
 
-\### Pregunta 2
+### Pregunta 2
 
 
 
@@ -916,7 +916,7 @@ Recopilar percepción del usuario.
 
 
 
-\## Persistencia
+## Persistencia
 
 
 
@@ -928,7 +928,7 @@ survey
 
 
 
-\## Actualización de Progreso
+## Actualización de Progreso
 
 
 
@@ -940,15 +940,15 @@ survey
 
 
 
-\---
+---
 
 
 
-\# Progreso
+# Progreso
 
 
 
-\## Ruta
+## Ruta
 
 
 
@@ -960,7 +960,7 @@ survey
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
@@ -968,7 +968,7 @@ Consolidar estado académico.
 
 
 
-\## Módulos Controlados
+## Módulos Controlados
 
 
 
@@ -992,11 +992,11 @@ certificate
 
 
 
-\## Estados
+## Estados
 
 
 
-\### No iniciado
+### No iniciado
 
 
 
@@ -1008,7 +1008,7 @@ certificate
 
 
 
-\### En progreso
+### En progreso
 
 
 
@@ -1020,7 +1020,7 @@ certificate
 
 
 
-\### Completado
+### Completado
 
 
 
@@ -1032,27 +1032,27 @@ certificate
 
 
 
-\## Mensajes
+## Mensajes
 
 
 
-\- Comienza a aprender.
+- Comienza a aprender.
 
-\- Vas muy bien.
+- Vas muy bien.
 
-\- Curso completado.
-
-
-
-\---
+- Curso completado.
 
 
 
-\# Certificados
+---
 
 
 
-\## Ruta
+# Certificados
+
+
+
+## Ruta
 
 
 
@@ -1064,7 +1064,7 @@ certificate
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
@@ -1072,7 +1072,7 @@ Emitir certificado de finalización.
 
 
 
-\## Requisitos
+## Requisitos
 
 
 
@@ -1096,39 +1096,27 @@ survey
 
 
 
-\## Funcionalidades
+## Funcionalidades
 
 
 
-\### Generar Certificado
+### Generar Certificado
 
 
 
-\### Descargar PDF
+### Descargar PDF
 
 
 
-\### Guardar Certificado
+### Guardar Certificado
 
 
 
-\### Imprimir Certificado
+### Imprimir Certificado
 
 
 
-\## Persistencia
-
-
-
-```text
-
-certificate
-
-```
-
-
-
-\## Actualización Progreso
+## Persistencia
 
 
 
@@ -1140,11 +1128,23 @@ certificate
 
 
 
-\---
+## Actualización Progreso
 
 
 
-\# Integración Académica
+```text
+
+certificate
+
+```
+
+
+
+---
+
+
+
+# Integración Académica
 
 
 
@@ -1160,11 +1160,11 @@ UserProgressMap
 
 
 
-\---
+---
 
 
 
-\# Cálculo de Progreso Global
+# Cálculo de Progreso Global
 
 
 
@@ -1206,11 +1206,11 @@ para evitar doble conteo.
 
 
 
-\---
+---
 
 
 
-\# Persistencia Utilizada
+# Persistencia Utilizada
 
 
 
@@ -1230,11 +1230,11 @@ como punto central de almacenamiento.
 
 
 
-\---
+---
 
 
 
-\# Conclusiones
+# Conclusiones
 
 
 
@@ -1246,13 +1246,13 @@ Cada módulo:
 
 
 
-\- Posee persistencia propia.
+- Posee persistencia propia.
 
-\- Actualiza progreso académico.
+- Actualiza progreso académico.
 
-\- Permite operación offline.
+- Permite operación offline.
 
-\- Mantiene historial de actividad.
+- Mantiene historial de actividad.
 
 
 

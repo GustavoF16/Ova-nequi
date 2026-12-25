@@ -1,8 +1,8 @@
-\# 19 - Change History
+# 19 - Change History
 
 
 
-\# Historial de Cambios
+# Historial de Cambios
 
 ## Actualización 25 de diciembre de 2026 (15) — Hallazgos del E2E de la APK: correcciones en la app y en el script
 
@@ -166,6 +166,12 @@ ni de Docker; solo código de la app, pruebas, scripts y documentación.
     (`/assets/video-poster.svg` 200 `image/svg+xml`), video local
     (`/assets/video/video-educativo.mp4`, `readyState=4`, 0 peticiones externas) y
     redirección reactiva por sesión vencida en página abierta (toast + `/login`).
+- **Escape Markdown de la base documental:** se corrigió el escapado preexistente
+  de `docs/` (desde el commit `9df8531` de la base documental): encabezados `\#`,
+  listas `\-`, separadores `\---`, numeraciones `1\.`, checkboxes/`\[`, `\_`, `\&`,
+  backticks `\`` y caracteres reemplazados por `\*` en `docs/14`,
+  `docs/15` y `docs/16` (reconstruidos por contexto). Se conservaron los escapes
+  intencionales: `\|` en tablas y `\<`/`\.` en rutas de Windows.
 - Documentación actualizada:
   [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md),
   [17 - Known Issues and Technical Debt](./17-known-issues-and-tech-debt.md) y este
@@ -806,7 +812,7 @@ permanecen como trabajo futuro.
 
 
 
-\## Introducción
+## Introducción
 
 
 
@@ -826,31 +832,31 @@ Su propósito es permitir comprender:
 
 
 
-\- Decisiones tomadas.
+- Decisiones tomadas.
 
-\- Cambios implementados.
+- Cambios implementados.
 
-\- Evolución de arquitectura.
+- Evolución de arquitectura.
 
-\- Incorporación de nuevas funcionalidades.
+- Incorporación de nuevas funcionalidades.
 
-\- Deuda técnica pendiente.
-
-
-
-\---
+- Deuda técnica pendiente.
 
 
 
-\# Fase 0
+---
 
 
 
-\## Proyecto Inicial
+# Fase 0
 
 
 
-\### Estado
+## Proyecto Inicial
+
+
+
+### Estado
 
 
 
@@ -858,7 +864,7 @@ Aplicación Ionic básica generada desde plantilla estándar.
 
 
 
-\### Tecnologías Iniciales
+### Tecnologías Iniciales
 
 
 
@@ -874,7 +880,7 @@ Capacitor
 
 
 
-\### Identificadores Iniciales
+### Identificadores Iniciales
 
 
 
@@ -886,19 +892,19 @@ io.ionic.starter
 
 
 
-\---
+---
 
 
 
-\# Fase 1
+# Fase 1
 
 
 
-\## Construcción Académica Inicial
+## Construcción Académica Inicial
 
 
 
-\### Objetivo
+### Objetivo
 
 
 
@@ -906,15 +912,15 @@ Crear una plataforma educativa basada en Nequi.
 
 
 
-\---
+---
 
 
 
-\## Implementaciones
+## Implementaciones
 
 
 
-\### Login
+### Login
 
 
 
@@ -922,11 +928,11 @@ Primer sistema de autenticación local.
 
 
 
-\---
+---
 
 
 
-\### Registro
+### Registro
 
 
 
@@ -934,11 +940,11 @@ Primer flujo de usuarios.
 
 
 
-\---
+---
 
 
 
-\### Home
+### Home
 
 
 
@@ -946,11 +952,11 @@ Creación del dashboard principal.
 
 
 
-\---
+---
 
 
 
-\### Rutas Angular
+### Rutas Angular
 
 
 
@@ -966,19 +972,19 @@ app.routes.ts
 
 
 
-\---
+---
 
 
 
-\# Fase 2
+# Fase 2
 
 
 
-\## Módulos Educativos
+## Módulos Educativos
 
 
 
-\### Objetivo
+### Objetivo
 
 
 
@@ -986,33 +992,11 @@ Transformar la aplicación en un OVA.
 
 
 
-\---
+---
 
 
 
-\## Módulo Enviar Dinero
-
-
-
-Implementado:
-
-
-
-\- Guía educativa.
-
-\- Evaluación.
-
-\- Puntaje.
-
-\- Persistencia.
-
-
-
-\---
-
-
-
-\## Módulo Recibir Pagos
+## Módulo Enviar Dinero
 
 
 
@@ -1020,19 +1004,21 @@ Implementado:
 
 
 
-\- Actividad Drag \& Drop.
+- Guía educativa.
 
-\- Historial.
+- Evaluación.
 
-\- Evaluación.
+- Puntaje.
 
-
-
-\---
+- Persistencia.
 
 
 
-\## Módulo Pagar Servicios
+---
+
+
+
+## Módulo Recibir Pagos
 
 
 
@@ -1040,27 +1026,47 @@ Implementado:
 
 
 
-\- Crucigrama.
+- Actividad Drag & Drop.
 
-\- Sopa de letras.
+- Historial.
 
-\- Sistema de puntuación.
-
-
-
-\---
+- Evaluación.
 
 
 
-\# Fase 3
+---
 
 
 
-\## Persistencia Local
+## Módulo Pagar Servicios
 
 
 
-\### Objetivo
+Implementado:
+
+
+
+- Crucigrama.
+
+- Sopa de letras.
+
+- Sistema de puntuación.
+
+
+
+---
+
+
+
+# Fase 3
+
+
+
+## Persistencia Local
+
+
+
+### Objetivo
 
 
 
@@ -1068,11 +1074,11 @@ Permitir continuidad de uso.
 
 
 
-\---
+---
 
 
 
-\## StorageService
+## StorageService
 
 
 
@@ -1092,11 +1098,11 @@ como núcleo de persistencia.
 
 
 
-\---
+---
 
 
 
-\## LocalStorage
+## LocalStorage
 
 
 
@@ -1104,11 +1110,11 @@ Soporte para entorno Web.
 
 
 
-\---
+---
 
 
 
-\## SQLite
+## SQLite
 
 
 
@@ -1124,19 +1130,19 @@ Integración mediante:
 
 
 
-\---
+---
 
 
 
-\# Fase 4
+# Fase 4
 
 
 
-\## Android
+## Android
 
 
 
-\### Objetivo
+### Objetivo
 
 
 
@@ -1144,11 +1150,11 @@ Convertir OVA Nequi en aplicación móvil.
 
 
 
-\---
+---
 
 
 
-\## Capacitor
+## Capacitor
 
 
 
@@ -1156,11 +1162,11 @@ Integración Android.
 
 
 
-\---
+---
 
 
 
-\## MainActivity
+## MainActivity
 
 
 
@@ -1176,11 +1182,11 @@ BridgeActivity
 
 
 
-\---
+---
 
 
 
-\## Android Build
+## Android Build
 
 
 
@@ -1200,19 +1206,19 @@ targetSdkVersion 36
 
 
 
-\---
+---
 
 
 
-\# Fase 5
+# Fase 5
 
 
 
-\## Progreso Académico
+## Progreso Académico
 
 
 
-\### Objetivo
+### Objetivo
 
 
 
@@ -1220,11 +1226,11 @@ Medir el aprendizaje.
 
 
 
-\---
+---
 
 
 
-\## UserProgressMap
+## UserProgressMap
 
 
 
@@ -1232,11 +1238,11 @@ Implementado.
 
 
 
-\---
+---
 
 
 
-\## Progreso por módulo
+## Progreso por módulo
 
 
 
@@ -1262,11 +1268,11 @@ certificate
 
 
 
-\---
+---
 
 
 
-\## Progreso Global
+## Progreso Global
 
 
 
@@ -1274,19 +1280,19 @@ Implementado.
 
 
 
-\---
+---
 
 
 
-\# Fase 6
+# Fase 6
 
 
 
-\## Seguridad
+## Seguridad
 
 
 
-\### Objetivo
+### Objetivo
 
 
 
@@ -1294,23 +1300,11 @@ Eliminar almacenamiento inseguro.
 
 
 
-\---
+---
 
 
 
-\## PBKDF2
-
-
-
-Implementado.
-
-
-
-\---
-
-
-
-\## SHA-256
+## PBKDF2
 
 
 
@@ -1318,11 +1312,11 @@ Implementado.
 
 
 
-\---
+---
 
 
 
-\## Salt Aleatorio
+## SHA-256
 
 
 
@@ -1330,11 +1324,23 @@ Implementado.
 
 
 
-\---
+---
 
 
 
-\## Migración Legacy
+## Salt Aleatorio
+
+
+
+Implementado.
+
+
+
+---
+
+
+
+## Migración Legacy
 
 
 
@@ -1346,11 +1352,11 @@ Usuarios antiguos pueden migrarse automáticamente.
 
 
 
-\---
+---
 
 
 
-\## Expiración de Sesión
+## Expiración de Sesión
 
 
 
@@ -1370,19 +1376,19 @@ Duración:
 
 
 
-\---
+---
 
 
 
-\# Fase 7
+# Fase 7
 
 
 
-\## Offline First
+## Offline First
 
 
 
-\### Objetivo
+### Objetivo
 
 
 
@@ -1390,11 +1396,11 @@ Permitir funcionamiento sin Internet.
 
 
 
-\---
+---
 
 
 
-\## NetworkService
+## NetworkService
 
 
 
@@ -1402,11 +1408,11 @@ Creado.
 
 
 
-\---
+---
 
 
 
-\## Offline Queue
+## Offline Queue
 
 
 
@@ -1422,11 +1428,11 @@ pendingSyncQueue
 
 
 
-\---
+---
 
 
 
-\## Sincronización
+## Sincronización
 
 
 
@@ -1442,11 +1448,11 @@ flushPendingSyncQueue()
 
 
 
-\---
+---
 
 
 
-\## Operaciones soportadas
+## Operaciones soportadas
 
 
 
@@ -1462,19 +1468,19 @@ certificate
 
 
 
-\---
+---
 
 
 
-\# Fase 8
+# Fase 8
 
 
 
-\## Certificados PDF
+## Certificados PDF
 
 
 
-\### Objetivo
+### Objetivo
 
 
 
@@ -1482,23 +1488,11 @@ Generar evidencia de aprendizaje.
 
 
 
-\---
+---
 
 
 
-\## jsPDF
-
-
-
-Integrado.
-
-
-
-\---
-
-
-
-\## Filesystem Android
+## jsPDF
 
 
 
@@ -1506,11 +1500,23 @@ Integrado.
 
 
 
-\---
+---
 
 
 
-\## Impresión
+## Filesystem Android
+
+
+
+Integrado.
+
+
+
+---
+
+
+
+## Impresión
 
 
 
@@ -1518,11 +1524,11 @@ Soporte añadido.
 
 
 
-\---
+---
 
 
 
-\## Vista previa
+## Vista previa
 
 
 
@@ -1530,19 +1536,19 @@ Implementada.
 
 
 
-\---
+---
 
 
 
-\# Fase 9
+# Fase 9
 
 
 
-\## Configuración de Usuario
+## Configuración de Usuario
 
 
 
-\### Objetivo
+### Objetivo
 
 
 
@@ -1550,23 +1556,11 @@ Mejorar accesibilidad.
 
 
 
-\---
+---
 
 
 
-\## Modo Oscuro
-
-
-
-Implementado.
-
-
-
-\---
-
-
-
-\## Tamaño de Texto
+## Modo Oscuro
 
 
 
@@ -1574,11 +1568,23 @@ Implementado.
 
 
 
-\---
+---
 
 
 
-\## Persistencia por Usuario
+## Tamaño de Texto
+
+
+
+Implementado.
+
+
+
+---
+
+
+
+## Persistencia por Usuario
 
 
 
@@ -1586,19 +1592,19 @@ Implementada.
 
 
 
-\---
+---
 
 
 
-\# Fase 10
+# Fase 10
 
 
 
-\## Dockerización
+## Dockerización
 
 
 
-\### Objetivo
+### Objetivo
 
 
 
@@ -1606,11 +1612,11 @@ Portabilidad y despliegue.
 
 
 
-\---
+---
 
 
 
-\## Dockerfile
+## Dockerfile
 
 
 
@@ -1618,11 +1624,11 @@ Implementación Multi Stage.
 
 
 
-\---
+---
 
 
 
-\## Docker Compose
+## Docker Compose
 
 
 
@@ -1630,11 +1636,11 @@ Implementado.
 
 
 
-\---
+---
 
 
 
-\## Nginx
+## Nginx
 
 
 
@@ -1642,11 +1648,11 @@ Configurado para SPA Routing.
 
 
 
-\---
+---
 
 
 
-\## Exposición
+## Exposición
 
 
 
@@ -1658,37 +1664,37 @@ Configurado para SPA Routing.
 
 
 
-\---
+---
 
 
 
-\# Fase 11
+# Fase 11
 
 
 
-\## PWA
+## PWA
 
 
 
-\### Componentes Implementados
+### Componentes Implementados
 
 
 
-\- Manifest.
+- Manifest.
 
-\- Iconos.
+- Iconos.
 
-\- Service Worker.
+- Service Worker.
 
-\- NGSW Config.
-
-
-
-\---
+- NGSW Config.
 
 
 
-\### Estado
+---
+
+
+
+### Estado
 
 
 
@@ -1696,31 +1702,19 @@ Parcialmente configurada.
 
 
 
-\---
+---
 
 
 
-\# Fase 12
+# Fase 12
 
 
 
-\## Testing
+## Testing
 
 
 
-\### Jasmine
-
-
-
-Implementado.
-
-
-
-\---
-
-
-
-\### Karma
+### Jasmine
 
 
 
@@ -1728,11 +1722,11 @@ Implementado.
 
 
 
-\---
+---
 
 
 
-\### Angular TestBed
+### Karma
 
 
 
@@ -1740,11 +1734,23 @@ Implementado.
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Angular TestBed
+
+
+
+Implementado.
+
+
+
+---
+
+
+
+### Estado
 
 
 
@@ -1756,19 +1762,19 @@ No existen pruebas funcionales completas.
 
 
 
-\---
+---
 
 
 
-\# Fase 13
+# Fase 13
 
 
 
-\## Auditoría Técnica Completa
+## Auditoría Técnica Completa
 
 
 
-\### Rama
+### Rama
 
 
 
@@ -1780,11 +1786,11 @@ feature/entrega-semana3-docker
 
 
 
-\---
+---
 
 
 
-\### Alcance
+### Alcance
 
 
 
@@ -1792,39 +1798,39 @@ Auditoría de:
 
 
 
-\- Angular.
+- Angular.
 
-\- Ionic.
+- Ionic.
 
-\- Capacitor.
+- Capacitor.
 
-\- Android.
+- Android.
 
-\- Docker.
+- Docker.
 
-\- Servicios.
+- Servicios.
 
-\- Persistencia.
+- Persistencia.
 
-\- Seguridad.
+- Seguridad.
 
-\- Assets.
+- Assets.
 
-\- Testing.
+- Testing.
 
-\- Documentación.
-
-
-
-\---
+- Documentación.
 
 
 
-\### Documentación Generada
+---
 
 
 
-\#### Executive Summary
+### Documentación Generada
+
+
+
+#### Executive Summary
 
 
 
@@ -1836,11 +1842,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Arquitectura
+#### Arquitectura
 
 
 
@@ -1852,11 +1858,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Inventario
+#### Inventario
 
 
 
@@ -1868,11 +1874,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Frontend
+#### Frontend
 
 
 
@@ -1884,11 +1890,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Servicios
+#### Servicios
 
 
 
@@ -1900,11 +1906,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Persistencia
+#### Persistencia
 
 
 
@@ -1916,11 +1922,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Offline First
+#### Offline First
 
 
 
@@ -1932,11 +1938,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Seguridad
+#### Seguridad
 
 
 
@@ -1948,11 +1954,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Módulos
+#### Módulos
 
 
 
@@ -1964,11 +1970,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Flujos
+#### Flujos
 
 
 
@@ -1980,11 +1986,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### PWA
+#### PWA
 
 
 
@@ -1996,11 +2002,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Android
+#### Android
 
 
 
@@ -2012,11 +2018,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Docker
+#### Docker
 
 
 
@@ -2028,11 +2034,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Testing
+#### Testing
 
 
 
@@ -2044,11 +2050,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Deuda Técnica
+#### Deuda Técnica
 
 
 
@@ -2060,11 +2066,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Roadmap
+#### Roadmap
 
 
 
@@ -2076,15 +2082,15 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\# Hallazgos Relevantes
+# Hallazgos Relevantes
 
 
 
-\## Backend
+## Backend
 
 
 
@@ -2092,11 +2098,11 @@ Pendiente implementación.
 
 
 
-\---
+---
 
 
 
-\## Secure Storage
+## Secure Storage
 
 
 
@@ -2104,11 +2110,11 @@ Preparado pero no instalado.
 
 
 
-\---
+---
 
 
 
-\## PWA
+## PWA
 
 
 
@@ -2116,23 +2122,11 @@ Parcial.
 
 
 
-\---
+---
 
 
 
-\## Jenkins
-
-
-
-No implementado.
-
-
-
-\---
-
-
-
-\## SonarQube
+## Jenkins
 
 
 
@@ -2140,15 +2134,27 @@ No implementado.
 
 
 
-\---
+---
 
 
 
-\# Estado Actual
+## SonarQube
 
 
 
-\## Componentes Completos
+No implementado.
+
+
+
+---
+
+
+
+# Estado Actual
+
+
+
+## Componentes Completos
 
 
 
@@ -2192,11 +2198,11 @@ No implementado.
 
 
 
-\---
+---
 
 
 
-\## Componentes Pendientes
+## Componentes Pendientes
 
 
 
@@ -2220,11 +2226,11 @@ No implementado.
 
 
 
-\---
+---
 
 
 
-\# Conclusión
+# Conclusión
 
 
 

@@ -1,8 +1,8 @@
-\# 18 - Roadmap
+# 18 - Roadmap
 
 
 
-\# Roadmap de Evolución
+# Roadmap de Evolución
 
 > **Revisión:** 5 de diciembre de 2026. Las fases históricas descritas más
 > abajo no deben interpretarse como pendientes actuales sin consultar
@@ -67,7 +67,7 @@ release son fases posteriores.
 
 
 
-\## Introducción
+## Introducción
 
 
 
@@ -79,15 +79,15 @@ El roadmap fue construido a partir de:
 
 
 
-\- Auditoría completa del proyecto.
+- Auditoría completa del proyecto.
 
-\- Estado actual del repositorio.
+- Estado actual del repositorio.
 
-\- Deuda técnica identificada.
+- Deuda técnica identificada.
 
-\- Funcionalidades pendientes.
+- Funcionalidades pendientes.
 
-\- Recomendaciones de arquitectura.
+- Recomendaciones de arquitectura.
 
 
 
@@ -95,15 +95,15 @@ Su propósito es proporcionar una guía clara para la evolución futura de la ap
 
 
 
-\---
+---
 
 
 
-\# Estado Actual
+# Estado Actual
 
 
 
-\## Nivel de Madurez
+## Nivel de Madurez
 
 
 
@@ -147,11 +147,11 @@ Actualmente OVA Nequi dispone de:
 
 
 
-\---
+---
 
 
 
-\# Visión Futura
+# Visión Futura
 
 
 
@@ -159,35 +159,35 @@ La visión de largo plazo contempla una plataforma educativa financiera capaz de
 
 
 
-\- Operar en web.
+- Operar en web.
 
-\- Operar en Android.
+- Operar en Android.
 
-\- Operar como PWA completa.
+- Operar como PWA completa.
 
-\- Sincronizar información con backend central.
+- Sincronizar información con backend central.
 
-\- Gestionar usuarios remotos.
+- Gestionar usuarios remotos.
 
-\- Utilizar almacenamiento seguro.
+- Utilizar almacenamiento seguro.
 
-\- Integrarse con CI/CD.
-
-
-
-\---
+- Integrarse con CI/CD.
 
 
 
-\# Fase 1
+---
 
 
 
-\## Estabilización
+# Fase 1
 
 
 
-\### Estado
+## Estabilización
+
+
+
+### Estado
 
 
 
@@ -195,7 +195,7 @@ Pendiente.
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -203,11 +203,11 @@ Muy Alta.
 
 
 
-\---
+---
 
 
 
-\# Objetivos
+# Objetivos
 
 
 
@@ -215,15 +215,15 @@ Corregir inconsistencias detectadas durante la auditoría.
 
 
 
-\---
+---
 
 
 
-\## Actividad 1
+## Actividad 1
 
 
 
-\### Corregir navegación Home
+### Corregir navegación Home
 
 
 
@@ -263,15 +263,15 @@ Debe validar:
 
 
 
-\---
+---
 
 
 
-\## Actividad 2
+## Actividad 2
 
 
 
-\### Revisar PWA
+### Revisar PWA
 
 
 
@@ -307,15 +307,15 @@ en producción.
 
 
 
-\---
+---
 
 
 
-\## Actividad 3
+## Actividad 3
 
 
 
-\### Validar UI Android
+### Validar UI Android
 
 
 
@@ -323,21 +323,21 @@ Confirmar:
 
 
 
-\- Inputs.
+- Inputs.
 
-\- Certificados.
+- Certificados.
 
-\- Simulaciones.
+- Simulaciones.
 
-\- Configuración.
-
-
-
-\---
+- Configuración.
 
 
 
-\# Resultado Esperado
+---
+
+
+
+# Resultado Esperado
 
 
 
@@ -345,19 +345,19 @@ Arquitectura consistente.
 
 
 
-\---
+---
 
 
 
-\# Fase 2
+# Fase 2
 
 
 
-\## Seguridad
+## Seguridad
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -365,7 +365,7 @@ Pendiente.
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -373,11 +373,11 @@ Muy Alta.
 
 
 
-\---
+---
 
 
 
-\# Objetivos
+# Objetivos
 
 
 
@@ -385,15 +385,15 @@ Fortalecer protección de credenciales.
 
 
 
-\---
+---
 
 
 
-\## Actividad 1
+## Actividad 1
 
 
 
-\### Secure Storage
+### Secure Storage
 
 
 
@@ -411,31 +411,31 @@ iOS Keychain
 
 
 
-\---
+---
 
 
 
-\### Opciones
+### Opciones
 
 
 
-\- Capacitor Secure Storage.
+- Capacitor Secure Storage.
 
-\- Cordova Secure Storage Echo.
+- Cordova Secure Storage Echo.
 
-\- Plugin equivalente compatible con Capacitor.
-
-
-
-\---
+- Plugin equivalente compatible con Capacitor.
 
 
 
-\## Actividad 2
+---
 
 
 
-\### Confirmación Contraseña
+## Actividad 2
+
+
+
+### Confirmación Contraseña
 
 
 
@@ -455,15 +455,15 @@ durante registro.
 
 
 
-\---
+---
 
 
 
-\## Actividad 3
+## Actividad 3
 
 
 
-\### Cambio Contraseña
+### Cambio Contraseña
 
 
 
@@ -471,15 +471,15 @@ Agregar módulo.
 
 
 
-\---
+---
 
 
 
-\## Actividad 4
+## Actividad 4
 
 
 
-\### Recuperación Contraseña
+### Recuperación Contraseña
 
 
 
@@ -487,11 +487,11 @@ Diseñar flujo.
 
 
 
-\---
+---
 
 
 
-\# Resultado Esperado
+# Resultado Esperado
 
 
 
@@ -499,19 +499,19 @@ Protección avanzada de usuarios.
 
 
 
-\---
+---
 
 
 
-\# Fase 3
+# Fase 3
 
 
 
-\## Backend
+## Backend
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -519,7 +519,7 @@ Pendiente.
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -527,11 +527,11 @@ Muy Alta.
 
 
 
-\---
+---
 
 
 
-\# Objetivos
+# Objetivos
 
 
 
@@ -539,15 +539,15 @@ Migrar de autenticación local hacia autenticación centralizada.
 
 
 
-\---
+---
 
 
 
-\## Opciones Tecnológicas
+## Opciones Tecnológicas
 
 
 
-\### Node.js
+### Node.js
 
 
 
@@ -561,11 +561,11 @@ NestJS
 
 
 
-\---
+---
 
 
 
-\### Java
+### Java
 
 
 
@@ -577,11 +577,11 @@ Spring Boot
 
 
 
-\---
+---
 
 
 
-\### Backend Serverless
+### Backend Serverless
 
 
 
@@ -595,15 +595,15 @@ Supabase
 
 
 
-\---
+---
 
 
 
-\# Endpoints Propuestos
+# Endpoints Propuestos
 
 
 
-\## Autenticación
+## Autenticación
 
 
 
@@ -621,11 +621,11 @@ Supabase
 
 
 
-\---
+---
 
 
 
-\## Encuestas
+## Encuestas
 
 
 
@@ -637,11 +637,11 @@ Supabase
 
 
 
-\---
+---
 
 
 
-\## Simulaciones
+## Simulaciones
 
 
 
@@ -653,11 +653,11 @@ Supabase
 
 
 
-\---
+---
 
 
 
-\## Certificados
+## Certificados
 
 
 
@@ -669,11 +669,11 @@ Supabase
 
 
 
-\---
+---
 
 
 
-\## Progreso
+## Progreso
 
 
 
@@ -685,11 +685,11 @@ Supabase
 
 
 
-\---
+---
 
 
 
-\# Resultado Esperado
+# Resultado Esperado
 
 
 
@@ -697,19 +697,19 @@ Datos centralizados.
 
 
 
-\---
+---
 
 
 
-\# Fase 4
+# Fase 4
 
 
 
-\## Offline First Avanzado
+## Offline First Avanzado
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -717,7 +717,7 @@ Parcial.
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -725,11 +725,11 @@ Alta.
 
 
 
-\---
+---
 
 
 
-\# Objetivos
+# Objetivos
 
 
 
@@ -737,15 +737,15 @@ Robustecer sincronización.
 
 
 
-\---
+---
 
 
 
-\## Actividad 1
+## Actividad 1
 
 
 
-\### Reintentos Automáticos
+### Reintentos Automáticos
 
 
 
@@ -765,15 +765,15 @@ Reintentos programados
 
 
 
-\---
+---
 
 
 
-\## Actividad 2
+## Actividad 2
 
 
 
-\### Resolución de Conflictos
+### Resolución de Conflictos
 
 
 
@@ -793,15 +793,15 @@ Detección duplicados
 
 
 
-\---
+---
 
 
 
-\## Actividad 3
+## Actividad 3
 
 
 
-\### Métricas
+### Métricas
 
 
 
@@ -817,11 +817,11 @@ Pending Queue
 
 
 
-\---
+---
 
 
 
-\# Resultado Esperado
+# Resultado Esperado
 
 
 
@@ -829,19 +829,19 @@ Sincronización robusta.
 
 
 
-\---
+---
 
 
 
-\# Fase 5
+# Fase 5
 
 
 
-\## Testing
+## Testing
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -849,7 +849,7 @@ Parcial.
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -857,11 +857,11 @@ Alta.
 
 
 
-\---
+---
 
 
 
-\# Objetivos
+# Objetivos
 
 
 
@@ -869,11 +869,11 @@ Aumentar confiabilidad.
 
 
 
-\---
+---
 
 
 
-\## Unit Testing
+## Unit Testing
 
 
 
@@ -895,11 +895,11 @@ ApiService
 
 
 
-\---
+---
 
 
 
-\## Functional Testing
+## Functional Testing
 
 
 
@@ -921,11 +921,11 @@ Certificados
 
 
 
-\---
+---
 
 
 
-\## End To End
+## End To End
 
 
 
@@ -943,11 +943,11 @@ Cypress
 
 
 
-\---
+---
 
 
 
-\# Resultado Esperado
+# Resultado Esperado
 
 
 
@@ -955,19 +955,19 @@ Cobertura superior al 80%.
 
 
 
-\---
+---
 
 
 
-\# Fase 6
+# Fase 6
 
 
 
-\## CI/CD
+## CI/CD
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -975,7 +975,7 @@ No implementado.
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -983,11 +983,11 @@ Media.
 
 
 
-\---
+---
 
 
 
-\# Objetivos
+# Objetivos
 
 
 
@@ -995,11 +995,11 @@ Automatizar calidad y despliegue.
 
 
 
-\---
+---
 
 
 
-\## Jenkins
+## Jenkins
 
 
 
@@ -1015,11 +1015,11 @@ Jenkinsfile
 
 
 
-\---
+---
 
 
 
-\## Pipeline Propuesto
+## Pipeline Propuesto
 
 
 
@@ -1051,11 +1051,11 @@ Jenkins
 
 
 
-\---
+---
 
 
 
-\## SonarQube
+## SonarQube
 
 
 
@@ -1077,11 +1077,11 @@ Security
 
 
 
-\---
+---
 
 
 
-\# Resultado Esperado
+# Resultado Esperado
 
 
 
@@ -1089,11 +1089,11 @@ Integración Continua completa.
 
 
 
-\---
+---
 
 
 
-\# Iniciativa futura: contenido 3D educativo
+# Iniciativa futura: contenido 3D educativo
 
 ## Contenido 3D educativo
 
@@ -1161,11 +1161,11 @@ First y sin degradar los módulos existentes.
 
 
 
-\## Android Productivo
+## Android Productivo
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -1173,7 +1173,7 @@ Pendiente.
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -1181,11 +1181,11 @@ Media.
 
 
 
-\---
+---
 
 
 
-\## Actividad 1
+## Actividad 1
 
 
 
@@ -1205,11 +1205,11 @@ por identificador definitivo.
 
 
 
-\---
+---
 
 
 
-\## Actividad 2
+## Actividad 2
 
 
 
@@ -1217,11 +1217,11 @@ Preparar firma APK.
 
 
 
-\---
+---
 
 
 
-\## Actividad 3
+## Actividad 3
 
 
 
@@ -1229,11 +1229,11 @@ Optimizar recursos Android.
 
 
 
-\---
+---
 
 
 
-\## Actividad 4
+## Actividad 4
 
 
 
@@ -1241,11 +1241,11 @@ Publicación Play Store.
 
 
 
-\---
+---
 
 
 
-\# Resultado Esperado
+# Resultado Esperado
 
 
 
@@ -1253,19 +1253,19 @@ Aplicación lista para distribución.
 
 
 
-\---
+---
 
 
 
-\# Fase 8
+# Fase 8
 
 
 
-\## PWA Completa
+## PWA Completa
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -1273,7 +1273,7 @@ Parcial.
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -1281,11 +1281,11 @@ Media.
 
 
 
-\---
+---
 
 
 
-\# Objetivos
+# Objetivos
 
 
 
@@ -1293,35 +1293,35 @@ Convertir OVA Nequi en PWA funcional.
 
 
 
-\---
+---
 
 
 
-\## Actividades
+## Actividades
 
 
 
-\### Activar Service Worker
+### Activar Service Worker
 
 
 
-\### Personalizar Manifest
+### Personalizar Manifest
 
 
 
-\### Verificar instalación
+### Verificar instalación
 
 
 
-\### Optimizar caches
+### Optimizar caches
 
 
 
-\---
+---
 
 
 
-\# Resultado Esperado
+# Resultado Esperado
 
 
 
@@ -1329,15 +1329,15 @@ Instalable desde navegador.
 
 
 
-\---
+---
 
 
 
-\# Prioridades Globales
+# Prioridades Globales
 
 
 
-\## Prioridad 1
+## Prioridad 1
 
 
 
@@ -1349,11 +1349,11 @@ Secure Storage.
 
 
 
-\---
+---
 
 
 
-\## Prioridad 2
+## Prioridad 2
 
 
 
@@ -1365,11 +1365,11 @@ Offline avanzado.
 
 
 
-\---
+---
 
 
 
-\## Prioridad 3
+## Prioridad 3
 
 
 
@@ -1381,11 +1381,11 @@ SonarQube.
 
 
 
-\---
+---
 
 
 
-\## Prioridad 4
+## Prioridad 4
 
 
 
@@ -1397,11 +1397,11 @@ Play Store.
 
 
 
-\---
+---
 
 
 
-\# Visión Final
+# Visión Final
 
 
 
@@ -1409,29 +1409,29 @@ La evolución esperada de OVA Nequi es pasar de una plataforma educativa local y
 
 
 
-\- Backend.
+- Backend.
 
-\- Sincronización centralizada.
+- Sincronización centralizada.
 
-\- Seguridad avanzada.
+- Seguridad avanzada.
 
-\- CI/CD.
+- CI/CD.
 
-\- PWA.
+- PWA.
 
-\- Android productivo.
+- Android productivo.
 
-\- Observabilidad.
+- Observabilidad.
 
-\- Alta mantenibilidad.
-
-
-
-\---
+- Alta mantenibilidad.
 
 
 
-\# Conclusión
+---
+
+
+
+# Conclusión
 
 
 

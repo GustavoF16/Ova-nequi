@@ -1,12 +1,12 @@
-\# 10 - Security Architecture
+# 10 - Security Architecture
 
 
 
-\# Arquitectura de Seguridad
+# Arquitectura de Seguridad
 
 
 
-\## Introducción
+## Introducción
 
 
 
@@ -18,15 +18,15 @@ La aplicación incorpora mecanismos de protección orientados a:
 
 
 
-\- Protección de credenciales.
+- Protección de credenciales.
 
-\- Persistencia segura.
+- Persistencia segura.
 
-\- Gestión de sesiones.
+- Gestión de sesiones.
 
-\- Mitigación de acceso no autorizado.
+- Mitigación de acceso no autorizado.
 
-\- Protección básica de información sensible.
+- Protección básica de información sensible.
 
 
 
@@ -34,11 +34,11 @@ La arquitectura actual está diseñada para un entorno educativo con autenticaci
 
 
 
-\---
+---
 
 
 
-\# Objetivos de Seguridad
+# Objetivos de Seguridad
 
 
 
@@ -46,23 +46,23 @@ La arquitectura actual busca:
 
 
 
-\- Evitar almacenamiento de contraseñas en texto plano.
+- Evitar almacenamiento de contraseñas en texto plano.
 
-\- Minimizar exposición de credenciales.
+- Minimizar exposición de credenciales.
 
-\- Gestionar sesiones temporales.
+- Gestionar sesiones temporales.
 
-\- Mantener compatibilidad Web y Android.
+- Mantener compatibilidad Web y Android.
 
-\- Usar almacenamiento seguro nativo para credenciales y sesiones móviles.
-
-
-
-\---
+- Usar almacenamiento seguro nativo para credenciales y sesiones móviles.
 
 
 
-\# Arquitectura General
+---
+
+
+
+# Arquitectura General
 
 
 
@@ -104,15 +104,15 @@ Persistencia
 
 
 
-\---
+---
 
 
 
-\# Gestión de Credenciales
+# Gestión de Credenciales
 
 
 
-\## Registro
+## Registro
 
 
 
@@ -146,11 +146,11 @@ Persistencia
 
 
 
-\---
+---
 
 
 
-\# Algoritmo Criptográfico
+# Algoritmo Criptográfico
 
 
 
@@ -190,15 +190,15 @@ Web Crypto API
 
 
 
-\---
+---
 
 
 
-\# Configuración de Hashing
+# Configuración de Hashing
 
 
 
-\## Iteraciones
+## Iteraciones
 
 
 
@@ -210,11 +210,11 @@ Web Crypto API
 
 
 
-\---
+---
 
 
 
-\## Longitud
+## Longitud
 
 
 
@@ -226,11 +226,11 @@ Web Crypto API
 
 
 
-\---
+---
 
 
 
-\## Salt
+## Salt
 
 
 
@@ -250,11 +250,11 @@ generados aleatoriamente.
 
 
 
-\---
+---
 
 
 
-\# Flujo de Hashing
+# Flujo de Hashing
 
 
 
@@ -284,15 +284,15 @@ Hash
 
 
 
-\---
+---
 
 
 
-\# Salt Aleatorio
+# Salt Aleatorio
 
 
 
-\## Propósito
+## Propósito
 
 
 
@@ -312,11 +312,11 @@ Ataques precomputados
 
 
 
-\---
+---
 
 
 
-\## Generación
+## Generación
 
 
 
@@ -332,15 +332,15 @@ crypto.getRandomValues()
 
 
 
-\---
+---
 
 
 
-\# Datos Persistidos
+# Datos Persistidos
 
 
 
-\## Usuario
+## Usuario
 
 
 
@@ -364,11 +364,11 @@ Se almacena:
 
 
 
-\---
+---
 
 
 
-\## Lo que NO se almacena
+## Lo que NO se almacena
 
 
 
@@ -376,15 +376,15 @@ La contraseña en texto plano no permanece como mecanismo principal de autentica
 
 
 
-\---
+---
 
 
 
-\# Migración de Contraseñas Legadas
+# Migración de Contraseñas Legadas
 
 
 
-\## Problema
+## Problema
 
 
 
@@ -404,11 +404,11 @@ Versiones antiguas podían contener:
 
 
 
-\---
+---
 
 
 
-\## Solución Implementada
+## Solución Implementada
 
 
 
@@ -442,11 +442,11 @@ Actualización perfil
 
 
 
-\---
+---
 
 
 
-\# Verificación de Credenciales
+# Verificación de Credenciales
 
 
 
@@ -462,11 +462,11 @@ verifyPassword()
 
 
 
-\---
+---
 
 
 
-\## Flujo
+## Flujo
 
 
 
@@ -496,15 +496,15 @@ Acceso permitido
 
 
 
-\---
+---
 
 
 
-\# Gestión de Sesiones
+# Gestión de Sesiones
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
@@ -512,11 +512,11 @@ Evitar sesiones permanentes.
 
 
 
-\---
+---
 
 
 
-\## Persistencia
+## Persistencia
 
 
 
@@ -532,11 +532,11 @@ login
 
 
 
-\---
+---
 
 
 
-\## Contenido
+## Contenido
 
 
 
@@ -556,11 +556,11 @@ login
 
 
 
-\---
+---
 
 
 
-\# Expiración
+# Expiración
 
 
 
@@ -576,11 +576,11 @@ Duración:
 
 
 
-\---
+---
 
 
 
-\# Flujo
+# Flujo
 
 
 
@@ -610,11 +610,11 @@ Persistir sesión
 
 
 
-\---
+---
 
 
 
-\# Validación de Sesión
+# Validación de Sesión
 
 
 
@@ -654,11 +654,11 @@ expires
 
 
 
-\---
+---
 
 
 
-\# Resultado
+# Resultado
 
 
 
@@ -678,11 +678,11 @@ se ejecuta automáticamente.
 
 
 
-\---
+---
 
 
 
-\# Logout
+# Logout
 
 
 
@@ -698,11 +698,11 @@ logout()
 
 
 
-\---
+---
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
@@ -710,11 +710,11 @@ Eliminar sesión activa.
 
 
 
-\---
+---
 
 
 
-\## Resultado
+## Resultado
 
 
 
@@ -726,15 +726,15 @@ Redirección a Login
 
 
 
-\---
+---
 
 
 
-\# Protección de Datos
+# Protección de Datos
 
 
 
-\## Web
+## Web
 
 
 
@@ -750,11 +750,11 @@ LocalStorage
 
 
 
-\---
+---
 
 
 
-\## Android
+## Android
 
 
 
@@ -770,15 +770,15 @@ SQLite
 
 
 
-\---
+---
 
 
 
-\# Secure Storage
+# Secure Storage
 
 
 
-\## Estado
+## Estado
 
 
 
@@ -791,11 +791,11 @@ no dispone de Keychain/Keystore nativos.
 
 
 
-\---
+---
 
 
 
-\## Métodos Disponibles
+## Métodos Disponibles
 
 
 
@@ -813,11 +813,11 @@ SecureStorage.getItem()
 
 
 
-\---
+---
 
 
 
-\## Objetivo Futuro
+## Objetivo Futuro
 
 
 
@@ -851,11 +851,11 @@ iOS Keychain
 
 
 
-\---
+---
 
 
 
-\# Datos Sensibles
+# Datos Sensibles
 
 
 
@@ -875,15 +875,15 @@ token
 
 
 
-\---
+---
 
 
 
-\# Riesgos Actuales
+# Riesgos Actuales
 
 
 
-\## LocalStorage
+## LocalStorage
 
 
 
@@ -899,11 +899,11 @@ XSS podría acceder a información persistida.
 
 
 
-\---
+---
 
 
 
-\## SQLite
+## SQLite
 
 
 
@@ -911,11 +911,11 @@ Las bases locales pueden ser inspeccionadas por usuarios con acceso físico al d
 
 
 
-\---
+---
 
 
 
-\## Backend
+## Backend
 
 
 
@@ -931,11 +931,11 @@ Autenticación centralizada
 
 
 
-\---
+---
 
 
 
-\## Revocación
+## Revocación
 
 
 
@@ -951,15 +951,15 @@ Revocación remota de sesiones
 
 
 
-\---
+---
 
 
 
-\# Riesgos Conocidos
+# Riesgos Conocidos
 
 
 
-\## Secure Storage
+## Secure Storage
 
 El almacenamiento seguro nativo está operativo con
 `@aparajita/capacitor-secure-storage` 8.0.1. El riesgo restante es que la
@@ -967,11 +967,11 @@ autenticación continúa siendo local y no existe revocación remota.
 
 
 
-\---
+---
 
 
 
-\## Tokens
+## Tokens
 
 
 
@@ -979,11 +979,11 @@ Persistencia local únicamente.
 
 
 
-\---
+---
 
 
 
-\## Backend
+## Backend
 
 Supabase REST recibe encuestas, simulaciones y certificados. La autenticación
 y autorización remotas, la gestión de tokens y la revocación remota siguen
@@ -992,15 +992,15 @@ por identidad.
 
 
 
-\---
+---
 
 
 
-\# Recomendaciones Futuras
+# Recomendaciones Futuras
 
 
 
-\## Backend
+## Backend
 
 
 
@@ -1020,11 +1020,11 @@ Implementar:
 
 
 
-\---
+---
 
 
 
-\## JWT
+## JWT
 
 
 
@@ -1042,11 +1042,11 @@ Refresh Token
 
 
 
-\---
+---
 
 
 
-\## Secure Storage
+## Secure Storage
 
 La integración nativa ya está implementada mediante
 `@aparajita/capacitor-secure-storage` 8.0.1. Mantener la validación de
@@ -1061,11 +1061,11 @@ iOS Keychain
 
 
 
-\---
+---
 
 
 
-\## CSP
+## CSP
 
 
 
@@ -1081,11 +1081,11 @@ Content Security Policy
 
 
 
-\---
+---
 
 
 
-\## Cookies
+## Cookies
 
 
 
@@ -1101,15 +1101,15 @@ HttpOnly Cookies
 
 
 
-\---
+---
 
 
 
-\# Nivel de Madurez Actual
+# Nivel de Madurez Actual
 
 
 
-\## Implementado
+## Implementado
 
 
 
@@ -1137,11 +1137,11 @@ HttpOnly Cookies
 
 
 
-\---
+---
 
 
 
-\## Pendiente
+## Pendiente
 
 
 
@@ -1161,11 +1161,11 @@ HttpOnly Cookies
 
 
 
-\---
+---
 
 
 
-\# Conclusión
+# Conclusión
 
 
 

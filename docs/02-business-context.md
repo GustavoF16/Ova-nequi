@@ -1,12 +1,12 @@
-\# 02 - Business Context
+# 02 - Business Context
 
 
 
-\# Contexto del Negocio
+# Contexto del Negocio
 
 
 
-\## Introducción
+## Introducción
 
 
 
@@ -22,11 +22,11 @@ La solución se plantea como un Objeto Virtual de Aprendizaje (OVA) accesible, i
 
 
 
-\---
+---
 
 
 
-\# Problema Identificado
+# Problema Identificado
 
 
 
@@ -34,15 +34,15 @@ Actualmente muchas personas adultas mayores con discapacidad auditiva enfrentan 
 
 
 
-\- Escasa alfabetización digital.
+- Escasa alfabetización digital.
 
-\- Dependencia de terceros para realizar transacciones.
+- Dependencia de terceros para realizar transacciones.
 
-\- Limitaciones de accesibilidad en aplicaciones financieras.
+- Limitaciones de accesibilidad en aplicaciones financieras.
 
-\- Dificultades para comprender procedimientos complejos.
+- Dificultades para comprender procedimientos complejos.
 
-\- Escasez de materiales educativos adaptados.
+- Escasez de materiales educativos adaptados.
 
 
 
@@ -50,15 +50,15 @@ Estas dificultades afectan directamente su autonomía financiera y su participac
 
 
 
-\---
+---
 
 
 
-\# Público Objetivo Principal
+# Público Objetivo Principal
 
 
 
-\## Usuarios Primarios
+## Usuarios Primarios
 
 
 
@@ -70,21 +70,21 @@ Características generales:
 
 
 
-\- Poca experiencia tecnológica.
+- Poca experiencia tecnológica.
 
-\- Necesidad de apoyo visual.
+- Necesidad de apoyo visual.
 
-\- Requerimientos de accesibilidad.
+- Requerimientos de accesibilidad.
 
-\- Necesidad de aprendizaje progresivo.
-
-
-
-\---
+- Necesidad de aprendizaje progresivo.
 
 
 
-\# Público Objetivo Secundario
+---
+
+
+
+# Público Objetivo Secundario
 
 
 
@@ -92,23 +92,23 @@ La plataforma también puede ser utilizada por:
 
 
 
-\- Usuarios generales de Nequi.
+- Usuarios generales de Nequi.
 
-\- Adultos interesados en educación financiera.
+- Adultos interesados en educación financiera.
 
-\- Instituciones educativas.
+- Instituciones educativas.
 
-\- Centros de apoyo a población con discapacidad.
+- Centros de apoyo a población con discapacidad.
 
-\- Familiares y cuidadores.
-
-
-
-\---
+- Familiares y cuidadores.
 
 
 
-\# Necesidad del Negocio
+---
+
+
+
+# Necesidad del Negocio
 
 
 
@@ -116,23 +116,23 @@ Se requiere una solución educativa que:
 
 
 
-\- Facilite el aprendizaje autónomo.
+- Facilite el aprendizaje autónomo.
 
-\- Sea comprensible para personas con discapacidad auditiva.
+- Sea comprensible para personas con discapacidad auditiva.
 
-\- Incorpore recursos visuales accesibles.
+- Incorpore recursos visuales accesibles.
 
-\- Permita practicar sin riesgo financiero.
+- Permita practicar sin riesgo financiero.
 
-\- Mida el progreso de aprendizaje.
-
-
-
-\---
+- Mida el progreso de aprendizaje.
 
 
 
-\# Propuesta de Valor
+---
+
+
+
+# Propuesta de Valor
 
 
 
@@ -140,99 +140,99 @@ OVA Nequi ofrece:
 
 
 
-\## Accesibilidad
+## Accesibilidad
 
 
 
-\- Subtítulos.
+- Subtítulos.
 
-\- Textos descriptivos.
+- Textos descriptivos.
 
-\- Contraste visual.
+- Contraste visual.
 
-\- Ajuste de tamaño de fuente.
+- Ajuste de tamaño de fuente.
 
-\- Navegación accesible.
-
-
-
-\## Aprendizaje
+- Navegación accesible.
 
 
 
-\- Módulos interactivos.
-
-\- Simulaciones.
-
-\- Actividades prácticas.
-
-\- Evaluaciones.
+## Aprendizaje
 
 
 
-\## Seguimiento
+- Módulos interactivos.
+
+- Simulaciones.
+
+- Actividades prácticas.
+
+- Evaluaciones.
 
 
 
-\- Progreso individual.
-
-\- Certificados.
-
-\- Historial de actividades.
+## Seguimiento
 
 
 
-\---
+- Progreso individual.
+
+- Certificados.
+
+- Historial de actividades.
 
 
 
-\# Beneficios Esperados
+---
 
 
 
-\## Para el Usuario
+# Beneficios Esperados
 
 
 
-\- Mayor autonomía.
-
-\- Mayor inclusión financiera.
-
-\- Aprendizaje seguro.
-
-\- Familiarización con Nequi.
+## Para el Usuario
 
 
 
-\## Para Instituciones Educativas
+- Mayor autonomía.
+
+- Mayor inclusión financiera.
+
+- Aprendizaje seguro.
+
+- Familiarización con Nequi.
 
 
 
-\- Material educativo reutilizable.
-
-\- Evidencia de aprendizaje.
-
-\- Seguimiento académico.
+## Para Instituciones Educativas
 
 
 
-\## Para la Sociedad
+- Material educativo reutilizable.
+
+- Evidencia de aprendizaje.
+
+- Seguimiento académico.
 
 
 
-\- Reducción de brechas digitales.
-
-\- Inclusión de población vulnerable.
-
-\- Promoción de educación financiera.
+## Para la Sociedad
 
 
 
-\---
+- Reducción de brechas digitales.
+
+- Inclusión de población vulnerable.
+
+- Promoción de educación financiera.
 
 
 
-\# Principios de Inclusión
+---
+
+
+
+# Principios de Inclusión
 
 
 
@@ -240,7 +240,7 @@ El proyecto fue concebido bajo principios de:
 
 
 
-\### Accesibilidad
+### Accesibilidad
 
 
 
@@ -248,7 +248,7 @@ Cumplimiento progresivo de buenas prácticas WCAG.
 
 
 
-\### Inclusión
+### Inclusión
 
 
 
@@ -256,7 +256,7 @@ Diseño centrado en población con discapacidad auditiva.
 
 
 
-\### Simplicidad
+### Simplicidad
 
 
 
@@ -264,7 +264,7 @@ Interacciones sencillas y comprensibles.
 
 
 
-\### Aprendizaje Autónomo
+### Aprendizaje Autónomo
 
 
 
@@ -272,11 +272,11 @@ Capacidad de aprender sin asistencia constante.
 
 
 
-\---
+---
 
 
 
-\# Alcance Actual
+# Alcance Actual
 
 
 
@@ -284,29 +284,29 @@ La versión actual permite:
 
 
 
-\- Registro.
+- Registro.
 
-\- Login.
+- Login.
 
-\- Configuración de accesibilidad.
+- Configuración de accesibilidad.
 
-\- Módulos educativos.
+- Módulos educativos.
 
-\- Simulaciones.
+- Simulaciones.
 
-\- Encuestas.
+- Encuestas.
 
-\- Certificados.
+- Certificados.
 
-\- Funcionamiento offline.
-
-
-
-\---
+- Funcionamiento offline.
 
 
 
-\# Futuro Esperado
+---
+
+
+
+# Futuro Esperado
 
 
 
@@ -323,11 +323,11 @@ La evolución de OVA Nequi contempla:
 
 
 
-\---
+---
 
 
 
-\# Conclusión
+# Conclusión
 
 
 

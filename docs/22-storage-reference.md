@@ -1,8 +1,8 @@
-\# 22 - Storage Reference
+# 22 - Storage Reference
 
 
 
-\# Referencia Completa de Persistencia
+# Referencia Completa de Persistencia
 
 > La línea base vigente está en
 > [`26-current-state-baseline.md`](./26-current-state-baseline.md). El
@@ -11,7 +11,7 @@
 
 
 
-\## Introducción
+## Introducción
 
 
 
@@ -23,19 +23,19 @@ Describe:
 
 
 
-\- Claves LocalStorage.
+- Claves LocalStorage.
 
-\- Objetos Persistidos.
+- Objetos Persistidos.
 
-\- Tablas SQLite.
+- Tablas SQLite.
 
-\- Relaciones internas.
+- Relaciones internas.
 
-\- Historiales.
+- Historiales.
 
-\- Cola Offline.
+- Cola Offline.
 
-\- Configuraciones.
+- Configuraciones.
 
 
 
@@ -43,11 +43,11 @@ Este documento debe utilizarse como referencia principal antes de realizar cualq
 
 
 
-\---
+---
 
 
 
-\# Arquitectura General
+# Arquitectura General
 
 
 
@@ -73,15 +73,15 @@ Persistencia
 
 
 
-\---
+---
 
 
 
-\# Usuario
+# Usuario
 
 
 
-\## Clave
+## Clave
 
 
 
@@ -93,11 +93,11 @@ user:<email>
 
 
 
-\---
+---
 
 
 
-\## Tipo
+## Tipo
 
 
 
@@ -109,11 +109,11 @@ UserProfile
 
 
 
-\---
+---
 
 
 
-\## Estructura
+## Estructura
 
 
 
@@ -139,15 +139,15 @@ UserProfile
 
 
 
-\---
+---
 
 
 
-\## Descripción Campos
+## Descripción Campos
 
 
 
-\### nombre
+### nombre
 
 
 
@@ -155,11 +155,11 @@ Nombre del usuario.
 
 
 
-\---
+---
 
 
 
-\### apellido
+### apellido
 
 
 
@@ -167,11 +167,11 @@ Apellido del usuario.
 
 
 
-\---
+---
 
 
 
-\### cedula
+### cedula
 
 
 
@@ -179,11 +179,11 @@ Documento del usuario.
 
 
 
-\---
+---
 
 
 
-\### email
+### email
 
 
 
@@ -191,11 +191,11 @@ Identificador principal.
 
 
 
-\---
+---
 
 
 
-\### passwordHash
+### passwordHash
 
 
 
@@ -203,11 +203,11 @@ Resultado PBKDF2.
 
 
 
-\---
+---
 
 
 
-\### salt
+### salt
 
 
 
@@ -215,15 +215,15 @@ Salt asociado al usuario.
 
 
 
-\---
+---
 
 
 
-\# Login
+# Login
 
 
 
-\## Clave
+## Clave
 
 
 
@@ -235,11 +235,11 @@ login
 
 
 
-\---
+---
 
 
 
-\## Tipo
+## Tipo
 
 
 
@@ -251,11 +251,11 @@ LoginData
 
 
 
-\---
+---
 
 
 
-\## Estructura
+## Estructura
 
 
 
@@ -275,15 +275,15 @@ LoginData
 
 
 
-\---
+---
 
 
 
-\## Campos
+## Campos
 
 
 
-\### email
+### email
 
 
 
@@ -291,11 +291,11 @@ Usuario autenticado.
 
 
 
-\---
+---
 
 
 
-\### token
+### token
 
 
 
@@ -303,11 +303,11 @@ Token local de sesión.
 
 
 
-\---
+---
 
 
 
-\### expires
+### expires
 
 
 
@@ -315,11 +315,11 @@ Fecha expiración.
 
 
 
-\---
+---
 
 
 
-\## Vigencia
+## Vigencia
 
 
 
@@ -331,15 +331,15 @@ Fecha expiración.
 
 
 
-\---
+---
 
 
 
-\# Configuración Global
+# Configuración Global
 
 
 
-\## Clave
+## Clave
 
 
 
@@ -351,11 +351,11 @@ settings
 
 
 
-\---
+---
 
 
 
-\## Tipo
+## Tipo
 
 
 
@@ -367,11 +367,11 @@ AppSettings
 
 
 
-\---
+---
 
 
 
-\## Estructura
+## Estructura
 
 
 
@@ -389,15 +389,15 @@ AppSettings
 
 
 
-\---
+---
 
 
 
-\# Configuración por Usuario
+# Configuración por Usuario
 
 
 
-\## Clave
+## Clave
 
 
 
@@ -409,11 +409,11 @@ settings:<email>
 
 
 
-\---
+---
 
 
 
-\## Prioridad
+## Prioridad
 
 
 
@@ -429,15 +429,15 @@ settings
 
 
 
-\---
+---
 
 
 
-\# Progreso General
+# Progreso General
 
 
 
-\## Clave
+## Clave
 
 
 
@@ -449,11 +449,11 @@ progress:<email>
 
 
 
-\---
+---
 
 
 
-\## Tipo
+## Tipo
 
 
 
@@ -465,11 +465,11 @@ UserProgressMap
 
 
 
-\---
+---
 
 
 
-\## Estructura
+## Estructura
 
 
 
@@ -499,15 +499,15 @@ UserProgressMap
 
 
 
-\---
+---
 
 
 
-\# Campos
+# Campos
 
 
 
-\## modulos
+## modulos
 
 
 
@@ -527,11 +527,11 @@ payServices
 
 
 
-\---
+---
 
 
 
-\## sendMoney
+## sendMoney
 
 
 
@@ -539,11 +539,11 @@ Puntaje módulo enviar dinero.
 
 
 
-\---
+---
 
 
 
-\## receivePayments
+## receivePayments
 
 
 
@@ -551,11 +551,11 @@ Resultado módulo recibir pagos.
 
 
 
-\---
+---
 
 
 
-\## payServices
+## payServices
 
 
 
@@ -563,11 +563,11 @@ Resultado pagar servicios.
 
 
 
-\---
+---
 
 
 
-\## simulation
+## simulation
 
 
 
@@ -575,11 +575,11 @@ Estado simulación.
 
 
 
-\---
+---
 
 
 
-\## survey
+## survey
 
 
 
@@ -587,11 +587,11 @@ Estado encuesta.
 
 
 
-\---
+---
 
 
 
-\## certificate
+## certificate
 
 
 
@@ -599,11 +599,11 @@ Estado certificado.
 
 
 
-\---
+---
 
 
 
-\## overall
+## overall
 
 
 
@@ -611,15 +611,15 @@ Promedio general.
 
 
 
-\---
+---
 
 
 
-\# Encuestas
+# Encuestas
 
 
 
-\## Clave
+## Clave
 
 
 
@@ -631,11 +631,11 @@ survey
 
 
 
-\---
+---
 
 
 
-\## Tipo
+## Tipo
 
 
 
@@ -647,11 +647,11 @@ SurveyAnswers
 
 
 
-\---
+---
 
 
 
-\## Estructura
+## Estructura
 
 
 
@@ -669,15 +669,15 @@ SurveyAnswers
 
 
 
-\---
+---
 
 
 
-\# Simulaciones
+# Simulaciones
 
 
 
-\## Clave
+## Clave
 
 
 
@@ -689,11 +689,11 @@ simulation
 
 
 
-\---
+---
 
 
 
-\## Tipo
+## Tipo
 
 
 
@@ -705,11 +705,11 @@ SimulationData
 
 
 
-\---
+---
 
 
 
-\## Estructura
+## Estructura
 
 
 
@@ -727,15 +727,15 @@ SimulationData
 
 
 
-\---
+---
 
 
 
-\# Certificados
+# Certificados
 
 
 
-\## Clave
+## Clave
 
 
 
@@ -747,11 +747,11 @@ certificate
 
 
 
-\---
+---
 
 
 
-\## Tipo
+## Tipo
 
 
 
@@ -763,11 +763,11 @@ CertificateData
 
 
 
-\---
+---
 
 
 
-\## Estructura
+## Estructura
 
 
 
@@ -785,15 +785,15 @@ CertificateData
 
 
 
-\---
+---
 
 
 
-\# Enviar Dinero
+# Enviar Dinero
 
 
 
-\## Clave
+## Clave
 
 
 
@@ -805,11 +805,11 @@ send-money-lesson
 
 
 
-\---
+---
 
 
 
-\## Tipo
+## Tipo
 
 
 
@@ -821,11 +821,11 @@ SendMoneyLessonRecord
 
 
 
-\---
+---
 
 
 
-\## Estructura
+## Estructura
 
 
 
@@ -851,15 +851,15 @@ SendMoneyLessonRecord
 
 
 
-\---
+---
 
 
 
-\# Recibir Pagos
+# Recibir Pagos
 
 
 
-\## Clave
+## Clave
 
 
 
@@ -871,33 +871,33 @@ receive-payments-history:<email>
 
 
 
-\---
+---
 
 
 
-\## Tipo
+## Tipo
 
 
 
 ```typescript
 
-ReceivePaymentsAttempt\[]
+ReceivePaymentsAttempt[]
 
 ```
 
 
 
-\---
+---
 
 
 
-\## Estructura
+## Estructura
 
 
 
 ```json
 
-\[
+[
 
 &#x20; {
 
@@ -915,11 +915,11 @@ ReceivePaymentsAttempt\[]
 
 
 
-\---
+---
 
 
 
-\## Límite
+## Límite
 
 
 
@@ -931,15 +931,15 @@ ReceivePaymentsAttempt\[]
 
 
 
-\---
+---
 
 
 
-\# Pagar Servicios
+# Pagar Servicios
 
 
 
-\## Clave
+## Clave
 
 
 
@@ -951,39 +951,39 @@ pay-services-history:<email>
 
 
 
-\---
+---
 
 
 
-\## Tipo
+## Tipo
 
 
 
 ```typescript
 
-PayServicesAttempt\[]
+PayServicesAttempt[]
 
 ```
 
 
 
-\---
+---
 
 
 
-\## Estructura
+## Estructura
 
 
 
 ```json
 
-\[
+[
 
 &#x20; {
 
 &#x20;   "crosswordAnswers": {},
 
-&#x20;   "foundWords": \[],
+&#x20;   "foundWords": [],
 
 &#x20;   "score": 0,
 
@@ -999,11 +999,11 @@ PayServicesAttempt\[]
 
 
 
-\---
+---
 
 
 
-\## Límite
+## Límite
 
 
 
@@ -1015,15 +1015,15 @@ PayServicesAttempt\[]
 
 
 
-\---
+---
 
 
 
-\# Offline Queue
+# Offline Queue
 
 
 
-\## Clave
+## Clave
 
 
 
@@ -1035,33 +1035,33 @@ pendingSyncQueue
 
 
 
-\---
+---
 
 
 
-\## Tipo
+## Tipo
 
 
 
 ```typescript
 
-PendingSyncItem\[]
+PendingSyncItem[]
 
 ```
 
 
 
-\---
+---
 
 
 
-\## Estructura
+## Estructura
 
 
 
 ```json
 
-\[
+[
 
 &#x20; {
 
@@ -1081,11 +1081,11 @@ PendingSyncItem\[]
 
 
 
-\---
+---
 
 
 
-\# Tipos Permitidos
+# Tipos Permitidos
 
 
 
@@ -1101,31 +1101,31 @@ certificate
 
 
 
-\---
+---
 
 
 
-\# SQLite
+# SQLite
 
 
 
-\## Base
+## Base
 
 
 
 ```text
 
-ova\_nequi\_db
+ova_nequi_db
 
 ```
 
 
 
-\---
+---
 
 
 
-\## Tabla progreso
+## Tabla progreso
 
 
 
@@ -1143,11 +1143,11 @@ CREATE TABLE progreso (
 
 
 
-\---
+---
 
 
 
-\## Tabla storage
+## Tabla storage
 
 
 
@@ -1165,15 +1165,15 @@ CREATE TABLE storage (
 
 
 
-\---
+---
 
 
 
-\# Datos Sensibles
+# Datos Sensibles
 
 
 
-\## Identificados
+## Identificados
 
 
 
@@ -1189,11 +1189,11 @@ token
 
 
 
-\---
+---
 
 
 
-\## Futuro
+## Futuro
 
 
 
@@ -1213,11 +1213,11 @@ iOS Keychain
 
 
 
-\---
+---
 
 
 
-\# Dependencias
+# Dependencias
 
 
 
@@ -1233,11 +1233,11 @@ StorageService
 
 
 
-\---
+---
 
 
 
-\# Prohibiciones
+# Prohibiciones
 
 
 
@@ -1255,11 +1255,11 @@ SQLite
 
 
 
-\---
+---
 
 
 
-\# Conclusión
+# Conclusión
 
 
 
@@ -1271,17 +1271,17 @@ Cualquier modificación futura relacionada con:
 
 
 
-\- Usuarios.
+- Usuarios.
 
-\- Sesiones.
+- Sesiones.
 
-\- Progreso.
+- Progreso.
 
-\- Encuestas.
+- Encuestas.
 
-\- Certificados.
+- Certificados.
 
-\- Simulaciones.
+- Simulaciones.
 
 
 

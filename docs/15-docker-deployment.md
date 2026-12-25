@@ -1,12 +1,12 @@
-\# 15 - Docker Deployment
+# 15 - Docker Deployment
 
 
 
-\# Arquitectura de Despliegue Docker
+# Arquitectura de Despliegue Docker
 
 
 
-\## Introducción
+## Introducción
 
 
 
@@ -14,15 +14,15 @@ OVA Nequi utiliza contenedores Docker para facilitar:
 
 
 
-\- Portabilidad.
+- Portabilidad.
 
-\- Replicabilidad.
+- Replicabilidad.
 
-\- Despliegue consistente.
+- Despliegue consistente.
 
-\- Entornos homogéneos.
+- Entornos homogéneos.
 
-\- Integración futura con CI/CD.
+- Integración futura con CI/CD.
 
 
 
@@ -30,11 +30,11 @@ La solución utiliza una arquitectura basada en Angular, Docker y Nginx.
 
 
 
-\---
+---
 
 
 
-\# Arquitectura General
+# Arquitectura General
 
 
 
@@ -76,15 +76,15 @@ Usuario Final
 
 
 
-\---
+---
 
 
 
-\# Componentes de Despliegue
+# Componentes de Despliegue
 
 
 
-\## Angular
+## Angular
 
 
 
@@ -92,9 +92,9 @@ Responsabilidad:
 
 
 
-\- Generación de archivos estáticos.
+- Generación de archivos estáticos.
 
-\- Compilación frontend.
+- Compilación frontend.
 
 
 
@@ -110,31 +110,11 @@ www/
 
 
 
-\---
+---
 
 
 
-\## Docker
-
-
-
-Responsabilidad:
-
-
-
-\- Empaquetar la aplicación.
-
-\- Garantizar portabilidad.
-
-\- Homogeneizar entornos.
-
-
-
-\---
-
-
-
-\## Nginx
+## Docker
 
 
 
@@ -142,19 +122,39 @@ Responsabilidad:
 
 
 
-\- Servir archivos Angular.
+- Empaquetar la aplicación.
 
-\- Manejar rutas SPA.
+- Garantizar portabilidad.
 
-\- Publicar la aplicación.
-
-
-
-\---
+- Homogeneizar entornos.
 
 
 
-\# Dockerfile
+---
+
+
+
+## Nginx
+
+
+
+Responsabilidad:
+
+
+
+- Servir archivos Angular.
+
+- Manejar rutas SPA.
+
+- Publicar la aplicación.
+
+
+
+---
+
+
+
+# Dockerfile
 
 
 
@@ -170,11 +170,11 @@ Dockerfile
 
 
 
-\---
+---
 
 
 
-\# Arquitectura Multi Stage Build
+# Arquitectura Multi Stage Build
 
 
 
@@ -190,15 +190,15 @@ Multi Stage Build
 
 
 
-\---
+---
 
 
 
-\## Etapa 1
+## Etapa 1
 
 
 
-\### Imagen
+### Imagen
 
 
 
@@ -210,33 +210,33 @@ node:24
 
 
 
-\---
+---
 
 
 
-\### Responsabilidades
+### Responsabilidades
 
 
 
-\- Instalar dependencias.
+- Instalar dependencias.
 
-\- Compilar Angular.
+- Compilar Angular.
 
-\- Generar build producción.
-
-
-
-\---
+- Generar build producción.
 
 
 
-\### Flujo
+---
+
+
+
+### Flujo
 
 
 
 ```dockerfile
 
-COPY package\*.json
+COPY package*.json
 
 ```
 
@@ -244,7 +244,7 @@ COPY package\*.json
 
 ```dockerfile
 
-RUN npm i\*stall
+RUN npm install
 
 ```
 
@@ -252,23 +252,24 @@ RUN npm i\*stall
 
 ```dockerfile
 
-RUN npm r\*n build\*\*``
+RUN npm run build
+```
 
 
 
-\---
+---
 
 
 
-\# Etapa 2
+# Etapa 2
 
 
 
-\### Imagen
+### Imagen
 
 
 
-``\*dockerfile
+```dockerfile
 
 nginx:alpine
 
@@ -276,65 +277,65 @@ nginx:alpine
 
 
 
-\---
+---
 
 
 
-\*## Responsabilidades
+### Responsabilidades
 
 
 
-\- Publicar a\*chivos estáticos.
+- Publicar archivos estáticos.
 
-\- Servir Angular\*
-
-
-
-\---
+- Servir Angular.
 
 
 
-\### Flujo
+---
+
+
+
+### Flujo
 
 
 
 ```dockerfile
 
-CO\*Y --from=build /app/www
+COPY --from=build /app/www
 
 ```
 
 
 
-\---
+---
 
 
 
-\* Resultado Final
+## Resultado Final
 
 
 
 ```text
 
-Imagen l\*gera
+Imagen ligera
 
 Sin Node.js
 
-Sólo Nginx y Buil\*
+Sólo Nginx y Build
 
 ```
 
 
 
-\---
+---
 
 
 
-\# Estructura de Build
+# Estructura de Build
 
 
 
-\*# Director\*o
+## Directorio
 
 
 
@@ -344,35 +345,36 @@ Configurado en:
 
 ```text
 
-angula\*.json
+angular.json
 
 ```
 
 
 
-\---
+---
 
 
 
-\## Salida
+## Salida
 
 
 
-```text\*www/
+```text
+www/
 
 ```
 
 
 
-\---
+---
 
 
 
-\## Contenido
+## Contenido
 
 
 
-```te\*t
+```text
 
 index.html
 
@@ -386,11 +388,11 @@ assets
 
 
 
-\--\*
+---
 
 
 
-\# Docker Compose
+# Docker Compose
 
 
 
@@ -398,7 +400,7 @@ Archivo:
 
 
 
-```t\*xt
+```text
 
 docker-compose.yml
 
@@ -406,11 +408,11 @@ docker-compose.yml
 
 
 
-\---
+---
 
 
 
-\# \*ervicio Principal
+# Servicio Principal
 
 
 
@@ -418,7 +420,7 @@ Nombre:
 
 
 
-```tex\*
+```text
 
 ova-nequi
 
@@ -426,11 +428,11 @@ ova-nequi
 
 
 
-\---
+---
 
 
 
-\## Construcci\*n
+## Construcción
 
 
 
@@ -442,31 +444,31 @@ build: .
 
 
 
-\---
+---
 
 
 
-\## C\*ntenedor
+## Contenedor
 
 
 
 ```yaml
 
-container\_name:
+container_name:
 
-\*va-nequi-app
+ova-nequi-app
 
 ```
 
 
 
-\---
+---
 
 
 
-\## Puertos
+## Puertos
 
-\*```text
+```text
 
 8080 → 80 (main)
 8082 → 80 (Integration)
@@ -476,11 +478,11 @@ container\_name:
 
 
 
-\---
+---
 
 
 
-\## Acc\*so
+## Acceso
 
 
 
@@ -490,33 +492,33 @@ http://main.localhost:8080 (main)
 http://integration.localhost:8082 (Integration)
 http://laboratory.localhost:8083 (Laboratory)
 
-\*``
+```
 
 
 
-\---
+---
 
 
 
-\## Reinicio Automático
+## Reinicio Automático
 
 
 
-`\*`yaml
+```yaml
 
 restart: unless-stopped
 
 ```
 
-\*---
+---
 
 
 
-\# Servicio Secundario
+# Servicio Secundario
 
 
 
-Nombre\*
+Nombre:
 
 
 
@@ -528,51 +530,53 @@ nginx-helper
 
 
 
-\---
+---
 
 
 
-\#\* Imagen
+## Imagen
 
 
 
-```yaml\*nginx:alpine
-
-```
-
-
-
-\---
-
-
-
-\## Puerto
-
-
-
-\*``text\*8081
+```yaml
+nginx:alpine
 
 ```
 
 
 
-\---
+---
 
 
 
-\## Función
+## Puerto
 
 
 
-Contene\*or auxiliar utilizado para pruebas\*
+```text
+8081
+
+```
 
 
 
-\---
+---
 
 
 
-\# Nginx
+## Función
+
+
+
+Contenedor auxiliar utilizado para pruebas.
+
+
+
+---
+
+
+
+# Nginx
 
 
 
@@ -582,17 +586,17 @@ Archivo:
 
 ```text
 
-\*ginx.conf
+nginx.conf
 
 ```
 
 
 
-\---
+---
 
 
 
-\# Configuració\*
+# Configuración
 
 
 
@@ -600,51 +604,52 @@ Archivo:
 
 server {
 
-&#x20;   listen 80;\*}
+&#x20;   listen 80;
+}
 
 ```
 
 
 
-\---
+---
 
 
 
-\# Directorio Publicado\*
+# Directorio Publicado
 
 ```text
 
 /usr/share/nginx/html
 
-```\*
+```
 
-\---
-
-
-
-\# SPA Routing
+---
 
 
 
-Configuración\*
+# SPA Routing
+
+
+
+Configuración:
 
 
 
 ```nginx
 
-try\_files $uri $uri/ /i\*dex.html;
+try_files $uri $uri/ /index.html;
 
 ```
 
 
 
-\---
+---
 
 
 
-\## Importancia\*
+## Importancia
 
-Permite que Angular gestione ruta\* como:
+Permite que Angular gestione rutas como:
 
 
 
@@ -654,19 +659,20 @@ Permite que Angular gestione ruta\* como:
 
 /modulos
 
-/en\*iar-dinero
+/enviar-dinero
 
 /progreso
 
-/certificados\*```
+/certificados
+```
 
 
 
-\---
+---
 
 
 
-\## Sin esta configuració\*
+## Sin esta configuración
 
 
 
@@ -676,25 +682,25 @@ Se producirían:
 
 ```text
 
-404 Not\*Found
+404 Not Found
 
 ```
 
 
 
-al refrescar rutas inte\*nas.
+al refrescar rutas internas.
 
 
 
-\---
+---
 
 
 
-\# Build Angular
+# Build Angular
 
 
 
-\## Des\*rrollo
+## Desarrollo
 
 
 
@@ -704,7 +710,7 @@ npm run start
 
 ```
 
-\*o
+o
 
 
 
@@ -716,11 +722,11 @@ ng serve
 
 
 
-\---
+---
 
 
 
-\# Pr\*ducción
+# Producción
 
 
 
@@ -732,15 +738,15 @@ ng build
 
 
 
-\---\*
+---
 
-\## Configuración
+## Configuración
 
 
 
 ```text
 
-Product\*on
+Production
 
 ```
 
@@ -750,79 +756,79 @@ por defecto.
 
 
 
-\---
+---
 
 
 
-\# Creac\*ón de Imagen
+# Creación de Imagen
 
 
 
-\## Build
-
-
-
-```bash
-
-do\*ker build -t ova-nequi .
-
-```
-
-
-
-\---
-
-\*# Ejecución Manual
+## Build
 
 
 
 ```bash
 
-docker\*run -p 8080:80 ova-nequi   # main; 8082:80 Integration y 8083:80 Laboratory
+docker build -t ova-nequi .
 
 ```
 
 
 
-\---
+---
 
-\*# Ejecución Compose
+# Ejecución Manual
 
 
 
 ```bash
 
-docke\* compose up -d
+docker run -p 8080:80 ova-nequi   # main; 8082:80 Integration y 8083:80 Laboratory
 
 ```
 
 
 
-\---
+---
 
-
-
-\# Verific\*ción
-
-
-
-\## Contenedores
+# Ejecución Compose
 
 
 
 ```bash
 
-doc\*er compose ps
+docker compose up -d
 
 ```
 
 
 
-\---
+---
 
 
 
-\## Logs
+# Verificación
+
+
+
+## Contenedores
+
+
+
+```bash
+
+docker compose ps
+
+```
+
+
+
+---
+
+
+
+## Logs
 
 
 
@@ -834,15 +840,15 @@ docker compose logs
 
 
 
-\---
+---
 
 
 
-\# Actualización
+# Actualización
 
 
 
-\## Rebuild
+## Rebuild
 
 
 
@@ -870,45 +876,45 @@ docker compose up -d
 
 
 
-\---
+---
 
 
 
-\# Compatibilidad
+# Compatibilidad
 
 
 
-\## Sistemas Operativos
+## Sistemas Operativos
 
 
 
-\- Windows
+- Windows
 
-\- Linux
+- Linux
 
-\- macOS
-
-
-
-\---
+- macOS
 
 
 
-\## Plataformas
+---
 
 
 
-\- Docker Desktop
-
-\- Docker Engine
+## Plataformas
 
 
 
-\---
+- Docker Desktop
+
+- Docker Engine
 
 
 
-\# Integración CI/CD
+---
+
+
+
+# Integración CI/CD
 
 
 
@@ -921,11 +927,11 @@ Jenkinsfile con CI y análisis SonarQube configurados
 
 
 
-\---
+---
 
 
 
-\## Estado
+## Estado
 
 
 
@@ -950,11 +956,11 @@ debe confirmarse en el agente Jenkins. No se publica la imagen en un registry.
 
 
 
-\---
+---
 
 
 
-\# Pipeline Recomendado
+# Pipeline Recomendado
 
 
 
@@ -986,15 +992,15 @@ Jenkins
 
 
 
-\---
+---
 
 
 
-\# Ventajas de la Arquitectura
+# Ventajas de la Arquitectura
 
 
 
-\## Portabilidad
+## Portabilidad
 
 
 
@@ -1002,11 +1008,11 @@ Misma ejecución en cualquier entorno.
 
 
 
-\---
+---
 
 
 
-\## Reproducibilidad
+## Reproducibilidad
 
 
 
@@ -1014,11 +1020,11 @@ Misma versión siempre.
 
 
 
-\---
+---
 
 
 
-\## Escalabilidad
+## Escalabilidad
 
 
 
@@ -1026,21 +1032,21 @@ Permite migrar fácilmente a:
 
 
 
-\- Kubernetes
+- Kubernetes
 
-\- Azure Container Apps
+- Azure Container Apps
 
-\- AWS ECS
+- AWS ECS
 
-\- Google Cloud Run
-
-
-
-\---
+- Google Cloud Run
 
 
 
-\## Simplicidad
+---
+
+
+
+## Simplicidad
 
 
 
@@ -1048,15 +1054,15 @@ No requiere instalar Angular en producción.
 
 
 
-\---
+---
 
 
 
-\# Riesgos Actuales
+# Riesgos Actuales
 
 
 
-\## Docker Compose
+## Docker Compose
 
 
 
@@ -1076,11 +1082,11 @@ secrets
 
 
 
-\---
+---
 
 
 
-\## Nginx
+## Nginx
 
 
 
@@ -1106,11 +1112,11 @@ rate limiting
 
 
 
-\---
+---
 
 
 
-\## Backend
+## Backend
 
 
 
@@ -1119,15 +1125,15 @@ autenticación y autorización remotas siguen pendientes.
 
 
 
-\---
+---
 
 
 
-\# Mejoras Futuras
+# Mejoras Futuras
 
 
 
-\## Jenkins
+## Jenkins
 
 
 
@@ -1143,11 +1149,11 @@ Jenkinsfile
 
 
 
-\---
+---
 
 
 
-\## SonarQube
+## SonarQube
 
 
 
@@ -1156,11 +1162,11 @@ resultado del Quality Gate en Jenkins/SonarQube.
 
 
 
-\---
+---
 
 
 
-\## Docker Registry
+## Docker Registry
 
 
 
@@ -1168,11 +1174,11 @@ Publicar imágenes.
 
 
 
-\---
+---
 
 
 
-\## HTTPS
+## HTTPS
 
 
 
@@ -1180,11 +1186,11 @@ Integrar certificados TLS.
 
 
 
-\---
+---
 
 
 
-\## Reverse Proxy
+## Reverse Proxy
 
 
 
@@ -1202,15 +1208,15 @@ Traefik
 
 
 
-\---
+---
 
 
 
-\# Estado Actual
+# Estado Actual
 
 
 
-\## Implementado
+## Implementado
 
 
 
@@ -1240,11 +1246,11 @@ Traefik
 
 ✅ Rotación Docker json-file: 10 MB por archivo y 3 archivos por contenedor.
 
-\---
+---
 
 
 
-\## Pendiente
+## Pendiente
 
 
 
@@ -1271,11 +1277,11 @@ Quality Gate si Jenkins debe recibir el resultado.
 
 
 
-\---
+---
 
 
 
-\# Conclusión
+# Conclusión
 
 
 
