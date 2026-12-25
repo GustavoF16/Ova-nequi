@@ -4,6 +4,89 @@
 
 \# Historial de Cambios
 
+## Actualización 25 de diciembre de 2026 (15) — Hallazgos del E2E de la APK: correcciones en la app y en el script
+
+Rama local `fix/e2e-apk-findings` sobre `origin/Integration` (`95a887a`, tras
+fusionar el PR #109). No se modifica ningún archivo de configuración de Supabase
+ni de Docker; solo código de la app, pruebas, scripts y documentación.
+
+- **Hallazgo 1 — `<video>` sin portada (avisos CORS / `ERR_FAILED` en la WebView de Android):**
+  - `src/app/pages/modulos/modulos.page.html`: se añade
+    `poster="assets/video-poster.svg"` al `<video>`.
+  - Nuevo `src/assets/video-poster.svg` (1280×720, fondo degradado morado/magenta,
+    botón de reproducción y texto "Video educativo / OVA Nequi").
+  - Motivo: sin `poster`, Chromium de la WebView pide
+    `android-webview-video-poster:default_video_poster/...` y lo bloquea por CORS
+    (15 avisos por corrida: 10 de consola + 5 peticiones fallidas).
+  - Validación: APK local y corrida E2E en emulador → **0 avisos** de portada de
+    video.
+- **Hallazgo 2 — sesión expirada sin redirección con la página ya abierta:**
+  - `StorageService` expone `sessionExpired$` (`Subject`) y lo emite en
+    `loadLogin()` cuando detecta `expires` vencido, además de cerrar la sesión y
+    registrar `login: Sesión expirada; se cierra la sesión`.
+  - `AppComponent` se suscribe en `ngOnInit` (con `takeUntilDestroyed`) y al
+    recibirlo muestra el toast "Sesión expirada. Inicia sesión de nuevo." y navega
+    a `/login` con `replaceUrl` si no está ya allí.
+  - Pruebas: nuevo caso en `app.component.spec.ts` y comprobación de la emisión
+    `sessionExpired$` en `storage.service.spec.ts`.
+- **Hallazgo 4 — SQLite asíncrono al recargar:**
+  - `StorageService.init()` comparte la promesa de inicialización en curso
+    (`initPromise` + `runInit()`) en lugar de retornar de inmediato cuando
+    `initializing` era `true` (eso podía dejar que una segunda operación usara
+    `DatabaseService` antes de `createConnection`/`open()`).
+  - `ProgresoPage` añade `cargando = signal(true)` y muestra "Cargando tu
+    progreso…" hasta completar la lectura de SQLite (evita el `0 %` /
+    "No iniciado" transitorio).
+  - Pruebas: nueva prueba de inicialización concurrente en
+    `storage.service.spec.ts` y nueva prueba de la página en
+    `progreso.page.spec.ts` → **249 pruebas** en total.
+- **Hallazgo 5 — limpieza de archivos de prueba y documentación:**
+  - En el TECNO KN8 se borraron los **12 archivos** dejados por las corridas E2E:
+    PDF `certificado-nequi (19).pdf`, `(20).pdf` y `(21).pdf` en `Download`, y 9
+    exportaciones `ova-nequi-logs-*` en `Documents/OVA-Nequi` (marcas
+    `2026-12-24T19-31-*`, `2026-12-24T19-43-*` y `2026-12-25T15-35-*`). No se
+    tocaron los 19 PDF anteriores (`certificado-nequi.pdf` y `(1)`…`(18)`).
+  - `docs/35-e2e-apk-smoke.md`: corregido el comando de limpieza (la forma anterior,
+    con comillas simples pasadas directamente a `adb` desde PowerShell, fallaba con
+    `/system/bin/sh: syntax error: unexpected '('`); añadida la corrida del lanzador
+    del 25/12 (`1.0.296-integration`, 40/40, 204 s).
+- **Hallazgo 8 — detalles del script:**
+  - `scripts/e2e-apk-smoke.mjs`: retira el `adb forward tcp:<E2E_CDP_PORT>` al salir
+    (evento `exit`), salvo que se defina `E2E_KEEP_FORWARD=1`. Validado con un
+    forward ficticio: sin la variable se elimina; con `E2E_KEEP_FORWARD=1` se
+    conserva.
+  - Si hay más de un paquete de OVA Nequi instalado y no se definió
+    `E2E_APK_PACKAGE`, el script falla listando los instalados en lugar de elegir
+    Integration en silencio.
+  - El respaldo histórico de `login` en SQLite no se modifica (migración intencional).
+- **Validación:**
+  - `npm run lint` ✅, `npm test` ✅ **249/249** (95,45 % de líneas), `npm run build` ✅,
+    `node --check scripts/e2e-apk-smoke.mjs` ✅.
+  - APK local `1.0.990-local-integration` (versionCode 990) compilada con
+    `:app:assembleIntegrationDebug` e instalada en `emulator-5554` (Android 17, SDK
+    37). Comando:
+    `npm run test:e2e:apk:guard -- -Serial emulator-5554 -SkipScreenCheck` →
+    **40/40 pasos OK**, `RESULTADO: OK`, exit 0, 628 s, **0 avisos de portada de
+    video**, 0 errores de página, 119 `401` del sondeo, 144 `ERR_ABORTED` (recargas
+    en un emulador lento), logs internos sin errores y `logcat` sin
+    `FATAL`/`AndroidRuntime`. Evidencias:
+    `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T16-37-14-715Z`.
+  - E2E web contra el build local de la rama (servido en `http://127.0.0.1:8090`
+    con `E2E_ENVIRONMENT=Integration E2E_BASE_URL=http://127.0.0.1:8090`):
+    **40/40 pasos OK**, `RESULTADO: OK`, exit 0, 204 s, 9 `POST` HTTP 201, 0 errores
+    de página. Evidencias:
+    `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T16-52-23-229Z`.
+  - Diagnóstico manual en Chrome contra el build local: con sesión vencida escrita
+    mientras la página de Configuración estaba abierta, al pulsar el interruptor de
+    modo oscuro la app redirige a `/login` y muestra el toast
+    "Sesión expirada. Inicia sesión de nuevo." (antes se quedaba en la página); el
+    `<video>` de Módulos muestra la portada local (`assets/video-poster.svg`, HTTP
+    200 `image/svg+xml`) y, en línea, el video carga (`readyState` 4, 0 avisos CORS).
+- Documentación actualizada:
+  [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md),
+  [17 - Known Issues and Technical Debt](./17-known-issues-and-tech-debt.md) y este
+  historial.
+
 ## Actualización 24 de diciembre de 2026 (14) — E2E de la APK Android por CDP y lanzador supervisado
 
 Rama `test/e2e-apk-android` sobre `origin/Integration` (`eb9cece`, tras fusionar

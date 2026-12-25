@@ -16,6 +16,11 @@ ejecutando el lanzador `scripts/run-e2e-apk.ps1`: **40/40 pasos OK**,
 `RESULTADO: OK`, código de salida `0`, en **204 s** (detalle en
 [Corrida del 25/12/2026 con el lanzador](#corrida-del-25122026-con-el-lanzador-verde)).
 
+La rama `fix/e2e-apk-findings` (correcciones de los hallazgos) se validó además
+en `emulator-5554` (Android 17, SDK 37) con la APK local `1.0.990-local-integration`:
+**40/40 pasos OK**, `RESULTADO: OK` y **0 avisos** de portada de video (detalle en
+[Corrida del 25/12/2026 en emulador con la rama fix/e2e-apk-findings](#corrida-del-25122026-en-emulador-con-la-rama-fixe2e-apk-findings-verde)).
+
 ## Objetivo y alcance
 
 Recorre con los **mismos 40 pasos** del E2E web todo el curso y los escenarios de
@@ -473,8 +478,11 @@ aparte con su cantidad):
      `android-webview-video-poster:`);
    - la petición fallida `GET android-webview-video-poster:... :: net::ERR_FAILED`.
    Se reportan en la línea `Avisos de la WebView de Android por la portada por
-   defecto de los videos (no cuentan como fallo): N`. Este criterio es una decisión
-   documentada del E2E de APK, está abierto a revisión (ver Hallazgos) y es fácil de
+   defecto de los videos (no cuentan como fallo): N`. Desde la rama
+   `fix/e2e-apk-findings` el `<video>` de Módulos incluye
+   `poster="assets/video-poster.svg"`, así que en la APK local validada el contador
+   fue **0**; la clasificación se conserva como red de seguridad. Este criterio es
+   una decisión documentada del E2E de APK y es fácil de
    cambiar si se prefiere corregir en la app poniendo `poster` en los videos.
 
 ## Evidencias generadas
@@ -561,6 +569,28 @@ completa) y:
 Evidencias locales de esa corrida (en la máquina donde se ejecutó):
 `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-24T19-40-53-471Z` (33 archivos) y
 `%LOCALAPPDATA%\Temp\opencode\e2e-apk-tecno.log`.
+
+### Corrida del 25/12/2026 en emulador con la rama `fix/e2e-apk-findings` (verde)
+
+Validación de las correcciones de los hallazgos con una APK compilada localmente:
+
+- Dispositivo: `emulator-5554`, `Google sdk_gphone16k_x86_64`, Android **17**
+  (SDK 37), tipo `emulator`.
+- APK: `io.github.gustavof16.ovanequi.integration`,
+  `versionName=1.0.990-local-integration`, `versionCode=990` (compilada con
+  `:app:assembleIntegrationDebug` desde la rama `fix/e2e-apk-findings`).
+- Comando: `npm run test:e2e:apk:guard -- -Serial emulator-5554 -SkipScreenCheck`.
+- Duración: **628 s** (emulador más lento). **40/40 pasos OK**, `RESULTADO: OK`,
+  exit `0`.
+- **0 avisos** de la WebView por portada de video (antes 15): confirma la portada
+  local `poster="assets/video-poster.svg"`.
+- 0 errores de página, 0 `warn`/`error` en los logs internos (1191 entradas:
+  `info=52`, `debug=1139`), `logcat` sin `FATAL`/`AndroidRuntime`.
+- 9 `POST` HTTP 201, 9 intentos, 5 omisiones de idempotencia, `syncedOps` 18.
+- 119 respuestas/mensajes `401` del sondeo de conectividad y 144 `ERR_ABORTED` por
+  recargas (emulador lento), todos clasificados.
+- Evidencias: `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T16-37-14-715Z` y log
+  `%LOCALAPPDATA%\Temp\e2e-apk-20261225-113705.log`.
 
 ### Primera corrida (35/40) y causa de los fallos
 
@@ -665,55 +695,61 @@ columna `user_email` con los correos `e2e.*@example.com` de las corridas.
 
 ## Hallazgos y decisiones pendientes (para discutir después)
 
-Ninguno de estos puntos impide hoy que el E2E pase (40/40 en TECNO KN8). Quedan
-registrados aquí y en `docs/17` para decidir más adelante qué hacer con cada uno:
+Ninguno de estos puntos impide que el E2E pase (40/40 en TECNO KN8 y 40/40 en
+emulador). Estado tras la rama `fix/e2e-apk-findings`: los puntos 1, 2, 4, 8 y 9
+quedaron corregidos; 5 y 6 quedaron resueltos/limpiados; 3, 7 y 10 son
+informativos o decisiones futuras.
 
-1. **Portada por defecto de `<video>` en la WebView (avisos CORS / `ERR_FAILED`).**
-   Hoy el script los separa y no los cuenta como fallo. Sin embargo, en la
-   aplicación instalada esos mensajes aparecen en la consola de la WebView cada vez
-   que se abre una página con video. Si se quisiera eliminarlos de raíz (no solo
-   ocultarlos en la prueba), habría que poner `poster` en los `<video>` de los
-   módulos (por ejemplo una miniatura del asset o un data URI) y generar/validar
-   una APK nueva. Coste pequeño en el código de la app; requiere nueva compilación
-   para comprobar que el aviso desaparece.
-2. **Comportamiento cuando expira la sesión con la página ya abierta.** El guard
-   (`auth.guard.ts`) redirige a `/login` cuando se **navega** a una ruta protegida,
-   y `StorageService.loadLogin()` cierra la sesión cuando se consulta y está
-   vencida. Pero si `loadLogin()` se ejecuta dentro de una página ya montada (por
-   ejemplo la bienvenida de `HomePage` o el flujo de sincronización) no hay ninguna
-   navegación automática: en `/home` se llegó a ver `login` borrado en Secure
-   Storage y la pantalla quedándose en `/home` mostrando la bienvenida genérica.
-   Decidir si basta con el guard en navegación (comportamiento actual y probado) o
-   se quiere un cierre de sesión reactivo con redirección inmediata.
-3. **Desfase de reloj entre PC y teléfono.** Se midió un retraso de **1,54 s** del
-   reloj del TECNO KN8 respecto al del PC. Para el paso 40 ya se calcula `expires`
-   con el reloj del dispositivo. Si en el futuro se añaden pruebas que comparen
-   marcas de tiempo escritas desde el PC con las del dispositivo, conviene hacer lo
-   mismo (usar `page.evaluate(() => Date.now())`) o margenes holgados.
-4. **Estado inicial durante la apertura de SQLite.** Tras una recarga, la interfaz
-   Angular se pinta antes de que `DatabaseService.initDB()` termine: en el paso 27
-   se llegó a observar un `0 %` transitorio en Progreso antes de pasar a `83 %`.
-   La prueba ya espera al valor estable. Queda como pregunta de UX si en Progreso se
-   prefiere mostrar un indicador de "cargando" hasta leer el progreso guardado en
-   lugar del valor inicial.
-5. **Acumulación de archivos en el teléfono de pruebas.** Cada corrida deja un PDF
-   numerado en `Download` y tres exportaciones en `Documents/OVA-Nequi`. En un
-   teléfono que también se usa a mano puede ensuciar las carpetas. Se podría
-   añadir una opción al lanzador/script (p. ej. `-CleanDeviceExports`) que borre
-   únicamente los archivos cuyo nombre coincida con las marcas de tiempo de esa
-   corrida.
-6. **Validación en emulador todavía no hecha de extremo a extremo.** El script
-   admite emuladores (`kind: emulator` si el serial empieza por `emulator-`) y el
-   lanzador acepta `-SkipScreenCheck`, pero el 40/40 validado es en TECNO KN8
-   físico. El emulador disponible (`emulator-5554`, Android 17/API 37) solo se usó
-   para probar la detección (`-ResolveOnly`, exit 0). En emulador conviene revisar
-   especialmente el diálogo `documentsui` del PDF y el arranque inicial.
-7. **Lanzador multiplataforma y CI.** `scripts/run-e2e-apk.ps1` depende de
-   Windows (`cmd.exe`, `taskkill`). Para llevarlo a CI Linux (Jenkins o GitHub
-   Actions con emulador KVM) lo limpio sería llevar los guardianes de avance al
-   propio `scripts/e2e-apk-smoke.mjs` en Node (temporizador de salida con
-   `setTimeout`/`clearTimeout` y cierre limpio del navegador), de modo que el
-   `.mjs` se autolimite sin depender del sistema operativo.
+1. **Portada por defecto de `<video>` en la WebView (avisos CORS / `ERR_FAILED`) —
+   resuelto en la rama `fix/e2e-apk-findings`.** El `<video>` de
+   `src/app/pages/modulos/modulos.page.html` ahora tiene
+   `poster="assets/video-poster.svg"` (`src/assets/video-poster.svg`). Validado en
+   el emulador con la APK local `1.0.990-local-integration`: la corrida 40/40 mostró
+   **0 avisos** por portada de video (antes, 15 en TECNO KN8). El script sigue
+   clasificando esos avisos aparte por si reaparecen.
+2. **Comportamiento cuando expira la sesión con la página ya abierta — resuelto en
+   la rama `fix/e2e-apk-findings`.** `StorageService.loadLogin()` emite
+   `sessionExpired$` al cerrar una sesión vencida (además de registrarlo en el log
+   como `login: Sesión expirada; se cierra la sesión`) y `AppComponent` muestra el
+   aviso "Sesión expirada. Inicia sesión de nuevo." y navega a `/login` con
+   `replaceUrl` si no está ya allí. Cubierto por pruebas unitarias (`b85944a`).
+3. **Desfase de reloj entre PC y teléfono.** Medido el 24/12 y de nuevo el 25/12:
+   el TECNO KN8 iba **−1,489 s / −1,586 s / −1,572 s** respecto al PC y el
+   emulador `emulator-5554` **−38,791 s**. Para el paso 40 ya se calcula `expires`
+   con el reloj de la WebView del dispositivo menos 60 s. No requiere cambios en la
+   app; si se añaden pruebas que comparen fechas entre PC y dispositivo, usar
+   `page.evaluate(() => Date.now())` o márgenes holgados.
+4. **Estado inicial durante la apertura de SQLite — resuelto en la rama
+   `fix/e2e-apk-findings`.** (a) `StorageService.init()` comparte la promesa de
+   inicialización en curso (`initPromise` + `runInit()`), de modo que una segunda
+   operación espera en vez de usar `DatabaseService` antes de
+   `createConnection`/`open()` (commit `e1d824d`). (b) `ProgresoPage` muestra
+   "Cargando tu progreso…" hasta terminar de leer SQLite, en lugar del `0 %` /
+   "No iniciado" transitorio (commit `812c301`). Con pruebas unitarias nuevas para
+   ambos.
+5. **Acumulación de archivos en el teléfono de pruebas — limpiado.** Se borraron
+   los 12 archivos generados por nuestras corridas en el TECNO KN8: PDF `(19)`,
+   `(20)` y `(21)` en `Download`, y 9 exportaciones en `Documents/OVA-Nequi`
+   (marcas `2026-12-24T19-31-*`, `2026-12-24T19-43-*` y `2026-12-25T15-35-*`).
+   Se conservaron los 19 PDF anteriores (`certificado-nequi.pdf` y `(1)`…`(18)`).
+   También se corrigió el comando de limpieza de este documento (commit `da22eca`).
+   No se implementó una opción de limpieza automática en el lanzador.
+6. **Validación en emulador — hecha el 25/12/2026.** Se compiló la rama
+   localmente (`:app:assembleIntegrationDebug`, APK
+   `1.0.990-local-integration`, versionCode 990), se instaló en `emulator-5554`
+   (Android 17, SDK 37) y se ejecutó el lanzador con `-SkipScreenCheck`: **40/40 OK**,
+   `RESULTADO: OK`, exit 0, 628 s, **0 avisos de portada de video**, 0 errores de
+   página, 119 `401` del sondeo, 144 `ERR_ABORTED` (recargas en un emulador lento),
+   logs internos sin errores y `logcat` sin `FATAL`/`AndroidRuntime`. Evidencias:
+   `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T16-37-14-715Z` y log
+   `%LOCALAPPDATA%\Temp\e2e-apk-20261225-113705.log`. El emulador quedó con esa
+   APK local instalada.
+7. **Lanzador multiplataforma y CI.** `scripts/run-e2e-apk.ps1` sigue siendo
+   específico de Windows (`cmd.exe`, `taskkill`) y el E2E no se ejecuta en Jenkins
+   ni en GitHub Actions. No es un fallo (el Jenkins de este proyecto corre en
+   Windows). Si se quisiera ejecutar el E2E en CI: llevar los guardianes al `.mjs`
+   en Node (temporizador de salida y cierre limpio del navegador) y decidir qué
+   dispositivo/emulador usaría el pipeline.
 8. **Cierre del `adb forward` al acabar (resuelto en la rama
    `fix/e2e-apk-findings`).** El `.mjs` registra un cierre al salir que ejecuta
    `adb forward --remove tcp:<cdpPort>`; con `E2E_KEEP_FORWARD=1` se conserva el

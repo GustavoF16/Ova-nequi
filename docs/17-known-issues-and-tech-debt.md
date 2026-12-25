@@ -1000,35 +1000,47 @@ registró un error en el log interno de la app—, cascada del certificado y des
 de 1,54 s entre el reloj del teléfono y el del PC en el paso de expiración). Todo
 está detallado en [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md).
 
-**Hallazgos abiertos del E2E de APK (no bloquean; pendientes de decidir qué hacer):**
+**Correcciones derivadas de esos hallazgos (rama `fix/e2e-apk-findings`, 25/12/2026):**
 
-- **Avisos de portada por defecto de `<video>` en la WebView de Android.** Cuando
-  un `<video>` no tiene `poster`, la WebView solicita
-  `android-webview-video-poster:default_video_poster/...` desde `https://localhost`
-  y Chromium lo bloquea por CORS (`ERR_FAILED`). Ocurre también fuera del E2E en la
-  app instalada, pero no impide reproducir el video ni usar la app. En el E2E de
-  APK estos avisos se cuentan aparte y no cuentan como fallo. Alternativa si se
-  decide eliminarlos en origen: añadir `poster` a los `<video>` de los módulos y
-  recompilar/validar la APK.
-- **Expiración de sesión con la página ya abierta.** La guarda (`auth.guard.ts`)
-  redirige a `/login` al navegar y `loadLogin()` borra la sesión vencida cuando
-  alguien la consulta. Si el borrado ocurre dentro de una página ya abierta (por
-  ejemplo `HomePage` al cargar la bienvenida o durante una sincronización), la
-  pantalla puede quedarse en `/home` sin redirigir (se observó tras un fallo de
-  `expires` por desfase horario). El comportamiento probado por el paso 40 (expira
-  al navegar/recargar) sí redirige. Decidir si se quiere redirección reactiva.
-- **Estado inicial mientras SQLite abre.** Tras recargar, la interfaz se pinta
-  antes de terminar `initDB()`: Progreso muestra un instante el valor inicial
-  (`0 %`) antes de leer el progreso guardado (`83 %`/`100 %`). El E2E espera al
-  valor estable; evaluar si se prefiere un indicador de carga en la interfaz.
-- **Archivos de prueba en el teléfono y en Supabase.** Quedan PDF en `Download` y
-  exportaciones en `Documents/OVA-Nequi` (el script no borra archivos de
-  `Download` para no tocar los manuales). En Supabase del ambiente quedan las
-  filas ficticias `e2e.*@example.com` (se borran desde el dashboard).
-- **Validación en emulador y CI.** La corrida completa está validada en TECNO KN8
-  físico; el emulador solo se verificó en detección (`-ResolveOnly`). El lanzador
-  es para Windows PowerShell (`cmd.exe`/`taskkill`); para CI Linux convendría
-  llevar los guardianes dentro del propio `.mjs`.
+- **Portada del `<video>`:** `src/app/pages/modulos/modulos.page.html` añade
+  `poster="assets/video-poster.svg"` (`src/assets/video-poster.svg`). En la APK
+  local `1.0.990-local-integration` los avisos CORS/`ERR_FAILED` de
+  `android-webview-video-poster:` pasaron de 15 a **0**.
+- **Sesión expirada:** `StorageService` emite `sessionExpired$` al cerrar una sesión
+  vencida en `loadLogin()` y `AppComponent` muestra "Sesión expirada. Inicia sesión
+  de nuevo." y redirige a `/login` (con `replaceUrl`).
+- **SQLite asíncrono:** `StorageService.init()` comparte la promesa en curso
+  (`initPromise`/`runInit`) para que otra operación espere en vez de usar SQLite antes
+  de `open()`; `ProgresoPage` muestra "Cargando tu progreso…" hasta leer el progreso.
+- **Script E2E:** el `.mjs` retira el `adb forward` al salir
+  (`E2E_KEEP_FORWARD=1` lo conserva) y falla si hay varios flavors instalados sin
+  `E2E_APK_PACKAGE`.
+- **Validación:** `npm run lint` OK, `npm test` **249/249** (95,45 % de líneas),
+  `npm run build` OK y corrida completa en `emulator-5554` (Android 17) con la APK
+  local: **40/40 OK**, 0 avisos de portada de video, 0 errores de página.
+
+**Hallazgos del E2E de APK (estado tras esa rama):**
+
+- **Avisos de portada por defecto de `<video>` en la WebView de Android.**
+  **Corregido** en la rama `fix/e2e-apk-findings` con `poster` local en el
+  `<video>`; validado con 0 avisos en la APK local. Se explica aquí porque, en
+  versiones anteriores (1.0.293/1.0.296), aparecían 15 avisos por corrida
+  (`android-webview-video-poster:...` bloqueado por CORS).
+- **Expiración de sesión con la página ya abierta.** **Corregido** en la rama
+  `fix/e2e-apk-findings`: `sessionExpired$` + aviso y redirección a `/login` desde
+  `AppComponent`.
+- **Estado inicial mientras SQLite abre.** **Corregido** en la rama
+  `fix/e2e-apk-findings`: `initPromise` compartida en `StorageService.init()` y
+  mensaje "Cargando tu progreso…" en `ProgresoPage`.
+- **Archivos de prueba en el teléfono y en Supabase.** Los 12 archivos de nuestras
+  corridas en el TECNO KN8 fueron borrados (se conservaron los 19 PDF previos). En
+  Supabase del ambiente siguen las filas ficticias `e2e.*@example.com` (se borran
+  desde el dashboard; ver [35](./35-e2e-apk-smoke.md)).
+- **Validación en emulador y CI.** La corrida completa ya está validada en TECNO
+  KN8 físico (1.0.293 y 1.0.296) **y en el emulador** (`emulator-5554`, Android 17,
+  APK local `1.0.990-local-integration`: 40/40 OK). El lanzador sigue siendo de
+  Windows PowerShell (`cmd.exe`/`taskkill`); llevar los guardianes al `.mjs` en Node
+  queda como opción si se quisiera usar en CI Linux.
 
 
 
