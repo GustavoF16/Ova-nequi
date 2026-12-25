@@ -1945,7 +1945,9 @@ failedRequests.forEach(entry => console.log(`  fallida: ${entry}`));
 console.log(`Respuestas HTTP >= 400: ${httpErrors.length}`);
 httpErrors.forEach(entry => console.log(`  http: ${entry}`));
 
-const expectedHttp = entry => /^\d{3} .*\/rest\/v1\/\?probe=/.test(entry);
+// Sondeo de conectividad: las APK anteriores sondeaban /rest/v1/ (401) y las
+// actuales /storage/v1/version (200); se aceptan ambos por compatibilidad.
+const expectedHttp = entry => /^\d{3} .*\/(?:rest\/v1\/|storage\/v1\/version)\?probe=/.test(entry);
 const unexpectedHttp = httpErrors.filter(entry => !expectedHttp(entry));
 // ERR_INTERNET_DISCONNECTED es esperado mientras la prueba se pone en modo sin conexión.
 const transientNet = /net::ERR_CONNECTION_RESET|net::ERR_CONNECTION_REFUSED|net::ERR_EMPTY_RESPONSE|net::ERR_INTERNET_DISCONNECTED/;
