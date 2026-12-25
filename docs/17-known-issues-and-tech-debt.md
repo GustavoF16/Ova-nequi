@@ -1004,9 +1004,9 @@ está detallado en [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md).
 
 - **Portada del `<video>`:** `src/app/pages/modulos/modulos.page.html` añade
   `poster="assets/video-poster.svg"` (`src/assets/video-poster.svg`) y el video pasa
-  a ser local (`src/assets/video/video-educativo.mp4`, ya no el host de MDN; `mp4`
-  añadido al grupo `assets` de `ngsw-config.json`). En la APK local
-  `1.0.992-local-integration` los avisos CORS/`ERR_FAILED` de
+  a ser local (`src/assets/video/video-educativo.mp4`, ya no el host de MDN). El
+  `mp4` queda **fuera** del Service Worker (`ngsw-config.json` sin `mp4`). En la APK
+  local `1.0.992-local-integration` los avisos CORS/`ERR_FAILED` de
   `android-webview-video-poster:` pasaron de 15 a **0**.
 - **Sesión expirada:** `StorageService` emite `sessionExpired$` al cerrar una sesión
   vencida en `loadLogin()` y `AppComponent` muestra "Sesión expirada. Inicia sesión
@@ -1031,13 +1031,20 @@ está detallado en [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md).
   <serial> logcat` en todos los ejemplos, `README`/`docs/16`/`docs/17` con cifras
   actualizadas y comentario en `sonar-project.properties` explicando que `scripts/`
   (herramientas de prueba, no del bundle) queda fuera del análisis de Sonar.
-- **Validación:** `npm run lint` OK, `npm test` **249/249** (95,97 % de líneas),
-  `npm run build` OK; APK local `1.0.992-local-integration` (versionCode 992):
-  **TECNO KN8 40/40 OK** (200 s) y **emulador `emulator-5554` 40/40 OK** (569 s),
-  ambos con `RESULTADO: OK`, 0 errores de consola, 0 errores de página y 0
-  respuestas HTTP >= 400; E2E web local **40/40 OK** (208 s, 0 errores de página, 1
-  `504` transitorio del sondeo). Evidencias en
-  [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md#corrida-final-de-la-rama-fixe2e-apk-findings-25122026).
+- **Service Worker y video (HTTP 206):** al validar el despliegue de Integration
+  `ef47164` se detectó que el Service Worker de Angular intentaba cachear el `mp4`
+  y `Cache.put` rechazaba la respuesta `206 Partial Content` de nginx
+  (`Partial response (status code 206) is unsupported`), dejando el SW en
+  `EXISTING_CLIENTS_ONLY` y rompiendo las navegaciones offline. **Corregido
+  (`2f0eed2`)**: se retira `mp4` del grupo `assets` de `ngsw-config.json`.
+- **Validación final:** `npm run lint` OK, `npm test` **249/249** (95,97 % de
+  líneas), `npm run build` OK; APK local `1.0.993-local-integration` (versionCode
+  993): **TECNO KN8 40/40 OK** (205 s) y **emulador `emulator-5554` 40/40 OK**
+  (559 s), ambos con `RESULTADO: OK`, 0 errores de página y 0 avisos de portada de
+  video (1 `504` transitorio del sondeo en cada uno); E2E web contra servidor local
+  con soporte de `Range` (`206`): **40/40 OK** y **0 errores de consola**.
+  Evidencias en
+  [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md#corrida-final-con-la-apk-100993-local-integration-25122026).
 
 **Hallazgos del E2E de APK (estado tras esa rama):**
 
@@ -1049,7 +1056,9 @@ está detallado en [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md).
 - **Estado inicial mientras SQLite abre.** **Corregido** (`initPromise` compartida y
   mensaje "Cargando tu progreso…").
 - **Video externo de MDN dependiente de Internet.** **Corregido** (asset local
-  `src/assets/video/video-educativo.mp4`; 0 peticiones externas).
+  `src/assets/video/video-educativo.mp4`; 0 peticiones externas). El `mp4` no se
+  incluye en el Service Worker porque Angular SW no soporta respuestas HTTP 206 y
+  quedaba degradado en `EXISTING_CLIENTS_ONLY` (hallazgo Q, `2f0eed2`).
 - **Sonido de consola por sondeo 401.** **Corregido** (`/storage/v1/version` → 200).
 - **Archivos de prueba en el teléfono y en Supabase.** Los archivos de nuestras
   corridas en el TECNO KN8 y en el emulador fueron borrados (se conservaron los PDF
@@ -1057,8 +1066,8 @@ está detallado en [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md).
   `e2e.*@example.com` (se borran desde el dashboard; ver
   [35](./35-e2e-apk-smoke.md)).
 - **Validación en emulador y CI.** La corrida completa está validada en TECNO KN8
-  físico (1.0.293, 1.0.296 y APK local 1.0.992) **y en el emulador**
-  (`emulator-5554`, Android 17, APK local `1.0.992-local-integration`: 40/40 OK).
+  físico (1.0.293, 1.0.296 y APK local 1.0.993) **y en el emulador**
+  (`emulator-5554`, Android 17, APK local `1.0.993-local-integration`: 40/40 OK).
   El lanzador sigue siendo de Windows PowerShell (`cmd.exe`/`taskkill`); llevar los
   guardianes al `.mjs` en Node queda como opción si se quisiera usar en CI Linux.
 

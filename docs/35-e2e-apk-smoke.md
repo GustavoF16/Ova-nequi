@@ -16,19 +16,26 @@ ejecutando el lanzador `scripts/run-e2e-apk.ps1`: **40/40 pasos OK**,
 `RESULTADO: OK`, código de salida `0`, en **204 s** (detalle en
 [Corrida del 25/12/2026 con el lanzador](#corrida-del-25122026-con-el-lanzador-verde)).
 
-La rama `fix/e2e-apk-findings` (correcciones de los hallazgos) se validó además
-con la APK local `1.0.992-local-integration` (versionCode 992):
+La rama `fix/e2e-apk-findings` (PR #110, fusionado en `Integration` como
+`ef47164`) corrigió los hallazgos con la APK local `1.0.992-local-integration`:
+**40/40 pasos OK** en TECNO KN8 y en emulador, y 40/40 en el E2E web local.
+
+Al validar el despliegue de `ef47164` se detectó un problema del Service Worker de
+Angular al intentar cachear el video (`206 Partial Content`); se corrigió en la
+rama `fix/ngsw-video-206` (`2f0eed2`) excluyendo el `mp4` del Service Worker. La
+validación final con la APK local `1.0.993-local-integration` (versionCode 993):
 
 - **TECNO KN8** (teléfono físico, Android 16 / SDK 36): **40/40 pasos OK**,
-  `RESULTADO: OK`, **0 errores de consola**, **0 errores de página**, **0 respuestas
-  HTTP >= 400**;
+  `RESULTADO: OK`, 0 errores de página;
 - **emulador** `emulator-5554` (Android 17 / SDK 37): **40/40 pasos OK**,
-  `RESULTADO: OK`, **0 errores de consola**, **0 errores de página**;
-- **E2E web** contra el build local de la rama: **40/40 pasos OK**,
-  `RESULTADO: OK`, 0 errores de página y 1 `504` transitorio del sondeo (clasificado).
+  `RESULTADO: OK`, 0 errores de página;
+- **E2E web** contra el build local servido con soporte de `Range` (`206 Partial
+  Content`): **40/40 pasos OK**, `RESULTADO: OK`, **0 errores de consola**.
 
 Detalle en
-[Corrida final de la rama `fix/e2e-apk-findings` (25/12/2026)](#corrida-final-de-la-rama-fixe2e-apk-findings-25122026).
+[Corrida final con la APK `1.0.993-local-integration`](#corrida-final-con-la-apk-100993-local-integration-25122026),
+[Service Worker y video (HTTP 206)](#service-worker-y-video-http-206) y
+[Corrida final de la rama `fix/e2e-apk-findings`](#corrida-final-de-la-rama-fixe2e-apk-findings-25122026).
 
 ## Objetivo y alcance
 
@@ -438,6 +445,31 @@ WebView con el mismo `Filesystem.readFile`** (codificación UTF-8), buscando pri
 el JSON es válido y trae las entradas esperadas, que el TXT contiene las cabeceras
 esperadas y que el CSV tiene cabecera y filas (`timestamp,level,source,route,message,details`).
 
+### Service Worker y video (HTTP 206)
+
+El `<video>` educativo (`assets/video/video-educativo.mp4`) **no** se incluye en los
+grupos de `ngsw-config.json`. Motivo: el Service Worker de Angular
+(`@angular/service-worker` 22.3.4) intenta cachear los recursos que sirve cualquier
+grupo `assets`, y cuando el `<video>` pide el archivo con `Range: bytes=...` nginx
+responde `206 Partial Content`. La Cache API del navegador rechaza guardar respuestas
+parciales:
+
+```text
+Failed to update the caches for request to '.../assets/video/video-educativo.mp4'
+(fetchAndCacheOnce): Failed to execute 'put' on 'Cache': Partial response
+(status code 206) is unsupported
+```
+
+Ese error deja el Driver del Service Worker en `EXISTING_CLIENTS_ONLY` (degradado);
+desde ese momento las navegaciones offline reciben un `504 Gateway Timeout` sintético
+del propio SW (`ngsw-worker.js`) y fallan con `net::ERR_HTTP_RESPONSE_CODE_FAILURE`.
+La app funciona igual con el video fuera del SW: en la APK va dentro del APK y lo sirve
+el servidor local de Capacitor; en la PWA web el navegador pide el MP4 directamente al
+servidor.
+
+Por eso `ngsw-config.json` mantiene el patrón original sin `mp4`:
+`/**/*.(svg|cur|jpg|jpeg|png|apng|webp|avif|gif|otf|ttf|woff|woff2|vtt)`.
+
 ## Diferencias de los 40 pasos respecto al E2E web
 
 Los **40 pasos son los mismos**, en el mismo orden y con los mismos títulos salvo el
@@ -529,6 +561,36 @@ completa) y:
   `AndroidRuntime` (para descartar crashes nativos).
 
 ## Registro de las corridas de validación (24 y 25 de diciembre de 2026)
+
+### Corrida final con la APK `1.0.993-local-integration` (25/12/2026)
+
+APK local `1.0.993-local-integration` (versionCode 993) compilada con
+`:app:assembleIntegrationDebug` desde la rama `fix/ngsw-video-206` (que parte de
+`origin/Integration` `ef47164`, merge del PR #110).
+
+| Entorno | Comando | Pasos | Errores de consola | Errores de página | HTTP >= 400 | Duración | Evidencias |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| TECNO KN8 (Android 16, SDK 36) | `npm run test:e2e:apk:guard -- -Serial <serial>` | **40/40 OK** (`RESULTADO: OK`, exit 0) | 1 (`504` transitorio del sondeo `/storage/v1/version`, clasificado) | 0 | 1 (el mismo `504`) | 205 s | `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T20-09-16-432Z` · log `%LOCALAPPDATA%\Temp\e2e-apk-20261225-150914.log` |
+| Emulador `emulator-5554` (Android 17, SDK 37) | `npm run test:e2e:apk:guard -- -Serial emulator-5554 -SkipScreenCheck` | **40/40 OK** (`RESULTADO: OK`, exit 0) | 1 (`504` transitorio del sondeo, clasificado) | 0 | 1 (el mismo `504`) | 559 s | `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T20-13-01-166Z` · log `%LOCALAPPDATA%\Temp\e2e-apk-20261225-151258.log` |
+| Web (servidor estático local con soporte de `Range`, `206 Partial Content`, `http://127.0.0.1:8090`) | `E2E_ENVIRONMENT=Integration E2E_BASE_URL=http://127.0.0.1:8090 node scripts/e2e-web-smoke.mjs` | **40/40 OK** (`RESULTADO: OK`, exit 0) | **0** | 0 | 0 | ~185 s | `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T20-04-03-348Z` · log `%LOCALAPPDATA%\Temp\opencode\e2e-web-integration.log` |
+
+- En las tres: 9 `POST` HTTP 201, 9 intentos, 5 omisiones de idempotencia,
+  `syncedOps` 18.
+- TECNO KN8: logs internos 1105 entradas (`info=53`, `debug=1052`) sin `error`;
+  28 `ERR_ABORTED`; 0 avisos de portada de video; PDF nativo de 4710 bytes;
+  exportaciones JSON 989 / TXT 214 205 / CSV 990; sesión expirada OK en ambas
+  variantes (recarga y página abierta).
+- Emulador: logs internos 1205 entradas (`info=52`, `debug=1153`) sin `error`;
+  153 `ERR_ABORTED`; 0 avisos de portada de video; PDF nativo de 4710 bytes;
+  exportaciones JSON 1078 / TXT 239 767 / CSV 1080.
+- Web local: 5 peticiones fallidas `ERR_ABORTED` (video local al navegar); el
+  Service Worker quedó en `Driver state: NORMAL` (comprobado con `/ngsw/state`).
+- Tras las corridas: `adb forward --list` vacío en ambos dispositivos;
+  `/sdcard/window.xml` y `/data/local/tmp/ova-e2e-window.xml` inexistentes;
+  archivos de prueba de las corridas borrados en teléfono y emulador.
+- La corrida del E2E web contra `Integration` `ef47164` (antes de este fix) falló
+  2/2 en el paso 27 por el hallazgo Q; queda pendiente repetirla cuando este PR se
+  fusione y Jenkins despliegue.
 
 ### Corrida final de la rama `fix/e2e-apk-findings` (25/12/2026)
 
@@ -860,12 +922,12 @@ G-J y K-P resueltos; F queda para limpieza manual del usuario.
 
 | Id | Hallazgo | Estado |
 | --- | --- | --- |
-| A | El video educativo apuntaba a `https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4` (dependencia externa; sin Internet no se reproduce y el Service Worker no cacheaba `mp4`) | **Resuelto (`cc1af74`)**: copia local en `src/assets/video/video-educativo.mp4` (1 128 375 bytes), `<source src="assets/video/video-educativo.mp4">`, se quitó `crossorigin="anonymous"` y se añadió `mp4` al grupo `assets` de `ngsw-config.json`. Validado en Chrome: `currentSrc` local, `readyState=4`, 0 peticiones externas |
+| A | El video educativo apuntaba a `https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4` (dependencia externa; sin Internet no se reproduce y el Service Worker no cacheaba `mp4`) | **Resuelto (`cc1af74`)**: copia local en `src/assets/video/video-educativo.mp4` (1 128 375 bytes), `<source src="assets/video/video-educativo.mp4">` y se quitó `crossorigin="anonymous"`. El `mp4` queda **fuera** del Service Worker (ver hallazgo Q). Validado en Chrome: `currentSrc` local, `readyState=4`, 0 peticiones externas |
 | B | El sondeo de conectividad a `/rest/v1/?probe=...` devolvía 401 cada 20 s y dejaba errores en consola | **Resuelto (`f3986f3`)**: sondea `HEAD /storage/v1/version?probe=<nonce>`, que responde 200 sin credenciales. Validado: 0 errores de consola en el E2E web local; en el emulador solo un 504 transitorio del gateway. El E2E sigue aceptando los 401/504 de la ruta antigua para APK previas |
 | C | El serial real del teléfono aparecía en 14 lugares de docs y ejemplo del lanzador | **Resuelto (`85c5c34`)**: reemplazado por `<serial>` |
 | D | Ejemplos de `adb logcat` sin `-s <serial>` (fallan si hay teléfono y emulador conectados) | **Resuelto (`5c1c6c7`)**: ejemplos con `adb -s <serial> logcat` en `docs/33` y `docs/35` |
 | E | SonarQube no analiza `scripts/` (`sonar.sources=src`) | **Decisión documentada (`6b5a9de`)**: los scripts de E2E no forman parte del bundle; se validan con `node --check` y ejecuciones reales. Quality Gate de `95a887a`: OK, 37 incidencias exportadas y 37 `CLOSED/FIXED`, 0 abiertas |
-| F | Filas ficticias en Supabase (`e2e.*@example.com`): según los `resumen.json` locales, Integration 233 filas / 41 corridas (`surveys=82`, `simulations=95`, `certificates=56`), Laboratory 24 / 4 y main 18 / 3 (275 en total; no incluye la corrida fallida del 25/12 que no llegó a guardar `resumen.json`) | **Pendiente del usuario**: limpieza manual en el dashboard de Supabase de cada ambiente filtrando `user_email` tipo `e2e.*@example.com`. La app no puede borrarlas con la clave pública (RLS) |
+| F | Filas ficticias en Supabase (`e2e.*@example.com`): según los `resumen.json` locales, Integration 276 filas / 46 corridas (`surveys=97`, `simulations=115`, `certificates=64`), Laboratory 24 / 4 y main 18 / 3 (318 en total; no incluye la corrida fallida del 25/12 que no llegó a guardar `resumen.json`) | **Pendiente del usuario**: limpieza manual en el dashboard de Supabase de cada ambiente filtrando `user_email` tipo `e2e.*@example.com`. La app no puede borrarlas con la clave pública (RLS) |
 | G | Estado de dispositivos tras las pruebas | **Limpiado**: teléfono TECNO KN8 con APK local `1.0.992-local-integration` (versionCode 992) y emulador `emulator-5554` con la misma APK; sin archivos de prueba nuestros en ninguno (se conservan los PDF previos del teléfono y el `certificado-nequi.pdf` de 9 bytes del emulador). Sin `adb forward` abiertos |
 | H | El E2E no comprobaba el aviso de sesión expirada ni la redirección con la página ya abierta | **Resuelto (`dec55b2`)**: el paso 40 de `e2e-web-smoke.mjs` y `e2e-apk-smoke.mjs` verifica el toast "Sesión expirada" y repite el caso con Configuración abierta (interruptor de modo oscuro, sin navegar) → `/login`. Validado 40/40 en web local y emulador |
 | I | El E2E de APK eximía los avisos `android-webview-video-poster:` | **Resuelto (`8ee7593`)**: la exención se retiró; si los avisos reaparecen, cuentan como fallo |
@@ -876,3 +938,4 @@ G-J y K-P resueltos; F queda para limpieza manual del usuario.
 | N | Documentación con cifras/estado E2E desactualizados (README, docs/16, docs/17, tabla F) | **Resuelto en el commit de documentación**: README 249 pruebas / 95.97 % líneas / 95.11 % sentencias; docs/16 actualizado (82 Pester, E2E implementado); docs/17 249/95.97 %; tabla F con los totales actuales |
 | O | `dumpUi()` dejaba `/sdcard/window.xml` en el dispositivo | **Resuelto (`29c6776`)**: usa `/data/local/tmp/ova-e2e-window.xml` y lo borra tras cada lectura; validado: no existe en teléfono ni emulador tras las corridas finales; se borraron los `/sdcard/window.xml` previos |
 | P | Faltaba validar la APK final en el teléfono físico | **Hecho (25/12/2026)**: APK local `1.0.992-local-integration` en TECNO KN8 y en emulador: **40/40 OK** en ambos, 0 errores de consola y 0 errores de página; E2E web local **40/40 OK** (detalle en la corrida final) |
+| Q | Añadir `mp4` al grupo `assets` de `ngsw-config.json` hacía que el Service Worker intentara cachear el video; con nginx (respuesta `206 Partial Content` a `Range`) la Cache API lanzaba `Partial response (status code 206) is unsupported`, el SW quedaba en `EXISTING_CLIENTS_ONLY` y fallaban las navegaciones offline con `504` sintético (E2E web contra Integration `ef47164`: 2/2 fallos en el paso 27) | **Resuelto (`2f0eed2`)**: se retira `mp4` del patrón de `assets`; validado con servidor local con soporte de `Range` (`206`): E2E web **40/40 OK, 0 errores de consola**, `/ngsw/state` en `NORMAL`; APK local `1.0.993-local-integration` **40/40 OK** en TECNO KN8 y emulador |
