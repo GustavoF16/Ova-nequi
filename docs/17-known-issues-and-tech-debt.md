@@ -865,7 +865,7 @@ Resuelto y verificado por GitHub Actions (CI 48171040965): lint, 30 pruebas,
 build de producción y Docker smoke test pasaron. Se agregaron pruebas de inicio
 de sesión, generación de certificados y acceso SQL; las suites existentes cubren
 registro, redacción de datos sensibles, sesiones y sincronización offline.
-Actualizado el 24/12/2026: la suite tiene **246 pruebas** con **95.93 %** de
+Actualizado el 25/12/2026: la suite tiene **249 pruebas** con **95.97 %** de
 cobertura de líneas (meta ≥ 95 %), lint limpio y `npm audit` en 0; en la rama
 `chore/tech-debt-batch` se sumaron las pruebas de idempotencia de
 sincronización y de cierre de conexiones SQLite, y en `test/e2e-idempotency` se
@@ -1006,7 +1006,7 @@ está detallado en [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md).
   `poster="assets/video-poster.svg"` (`src/assets/video-poster.svg`) y el video pasa
   a ser local (`src/assets/video/video-educativo.mp4`, ya no el host de MDN; `mp4`
   añadido al grupo `assets` de `ngsw-config.json`). En la APK local
-  `1.0.991-local-integration` los avisos CORS/`ERR_FAILED` de
+  `1.0.992-local-integration` los avisos CORS/`ERR_FAILED` de
   `android-webview-video-poster:` pasaron de 15 a **0**.
 - **Sesión expirada:** `StorageService` emite `sessionExpired$` al cerrar una sesión
   vencida en `loadLogin()` y `AppComponent` muestra "Sesión expirada. Inicia sesión
@@ -1016,23 +1016,28 @@ está detallado en [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md).
   (`initPromise`/`runInit`) para que otra operación espere en vez de usar SQLite antes
   de `open()`; `ProgresoPage` muestra "Cargando tu progreso…" hasta leer el progreso.
 - **Sondeo de conectividad:** `NetworkService` sondea
-  `HEAD /storage/v1/version?probe=<nonce>` (HTTP 200 sin credenciales) en lugar de
+  `HEAD /storage/v1/version?probe=<nonce>` con `mode: 'cors'` (HTTP 200 sin
+  credenciales; el endpoint responde `Access-Control-Allow-Origin: *`) en lugar de
   `/rest/v1/?probe=...` (401 en cada sondeo, error de consola cada 20 s). El E2E
   sigue clasificando los `401`/`504` de la ruta antigua para APK previas.
-- **Script E2E:** el `.mjs` retira el `adb forward` al salir
-  (`E2E_KEEP_FORWARD=1` lo conserva), falla si hay varios flavors instalados sin
-  `E2E_APK_PACKAGE`, ya no exime los avisos de portada de `<video>` y el paso 29
-  espera hasta 25 s a que el selector nativo muestre Guardar (y pulsa Atrás si no
-  aparece) para no bloquear la corrida.
+- **Script E2E:** el `.mjs` retira al salir solo el `adb forward` que creó
+  (`E2E_KEEP_FORWARD=1` lo conserva; `E2E_RESOLVE_ONLY=1` ya no toca forwards
+  ajenos), falla si hay varios flavors instalados sin `E2E_APK_PACKAGE`, ya no exime
+  los avisos de portada de `<video>`, guarda el volcado de UI en
+  `/data/local/tmp/ova-e2e-window.xml` y lo borra, y el paso 29 espera hasta 25 s a
+  que el selector nativo muestre Guardar (y pulsa Atrás si no aparece) para no
+  bloquear la corrida. El lanzador imprime el resumen completo.
 - **Documentación:** serial real reemplazado por `<serial>` en ejemplos, `adb -s
-  <serial> logcat` en todos los ejemplos, y comentario en `sonar-project.properties`
-  explicando que `scripts/` (herramientas de prueba, no del bundle) queda fuera del
-  análisis de Sonar.
+  <serial> logcat` en todos los ejemplos, `README`/`docs/16`/`docs/17` con cifras
+  actualizadas y comentario en `sonar-project.properties` explicando que `scripts/`
+  (herramientas de prueba, no del bundle) queda fuera del análisis de Sonar.
 - **Validación:** `npm run lint` OK, `npm test` **249/249** (95,97 % de líneas),
-  `npm run build` OK; corrida completa en `emulator-5554` (Android 17) con la APK
-  local `1.0.991-local-integration`: **40/40 OK**, `RESULTADO: OK`, 705 s, 0 avisos
-  de portada de video, 0 errores de página, 0 errores internos; E2E web contra el
-  build local: **40/40 OK** con 0 errores de consola.
+  `npm run build` OK; APK local `1.0.992-local-integration` (versionCode 992):
+  **TECNO KN8 40/40 OK** (200 s) y **emulador `emulator-5554` 40/40 OK** (569 s),
+  ambos con `RESULTADO: OK`, 0 errores de consola, 0 errores de página y 0
+  respuestas HTTP >= 400; E2E web local **40/40 OK** (208 s, 0 errores de página, 1
+  `504` transitorio del sondeo). Evidencias en
+  [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md#corrida-final-de-la-rama-fixe2e-apk-findings-25122026).
 
 **Hallazgos del E2E de APK (estado tras esa rama):**
 
@@ -1052,10 +1057,10 @@ está detallado en [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md).
   `e2e.*@example.com` (se borran desde el dashboard; ver
   [35](./35-e2e-apk-smoke.md)).
 - **Validación en emulador y CI.** La corrida completa está validada en TECNO KN8
-  físico (1.0.293 y 1.0.296) **y en el emulador** (`emulator-5554`, Android 17, APK
-  local `1.0.991-local-integration`: 40/40 OK). El lanzador sigue siendo de Windows
-  PowerShell (`cmd.exe`/`taskkill`); llevar los guardianes al `.mjs` en Node queda
-  como opción si se quisiera usar en CI Linux.
+  físico (1.0.293, 1.0.296 y APK local 1.0.992) **y en el emulador**
+  (`emulator-5554`, Android 17, APK local `1.0.992-local-integration`: 40/40 OK).
+  El lanzador sigue siendo de Windows PowerShell (`cmd.exe`/`taskkill`); llevar los
+  guardianes al `.mjs` en Node queda como opción si se quisiera usar en CI Linux.
 
 
 

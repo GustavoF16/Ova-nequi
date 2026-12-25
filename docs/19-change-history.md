@@ -73,8 +73,9 @@ ni de Docker; solo código de la app, pruebas, scripts y documentación.
 - **Hallazgo B — sondeo de conectividad sin 401:**
   - `src/app/services/network.service.ts`: `buildProbeUrl()` pasa de
     `${origin}/rest/v1/?probe=${nonce}` a `${origin}/storage/v1/version?probe=${nonce}`
-    (mismo `HEAD`, `mode: 'no-cors'` y `cache: 'no-store'`). Ese endpoint responde
-    **200 sin credenciales** en los tres proyectos Supabase.
+    (mismo `HEAD` y `cache: 'no-store'`; después se cambió a `mode: 'cors'`, ver
+    hallazgo L). Ese endpoint responde **200 sin credenciales** en los tres
+    proyectos Supabase.
   - `src/app/services/network.service.spec.ts`: expectativa actualizada a
     `/storage/v1/version?probe=`.
   - `scripts/e2e-web-smoke.mjs` y `scripts/e2e-apk-smoke.mjs`: `expectedHttp` acepta
@@ -103,30 +104,64 @@ ni de Docker; solo código de la app, pruebas, scripts y documentación.
   selector antes de fallar. Motivo: en una corrida en emulador el botón `SAVE` tardó
   en renderizarse, el selector quedó abierto tapando la WebView y el guardián de
   silencio (330 s) suspendió la corrida (exit 124).
-- **Hallazgo G — emulador limpio:** borrados los 8 archivos de prueba generados por
-  las corridas en `emulator-5554` (PDF `(1)` y `(2)`, y 6 exportaciones
-  `2026-12-25T16-45-*` y `2026-12-25T17-48-*`); queda el `certificado-nequi.pdf`
-  previo de 9 bytes y la APK local `1.0.991-local-integration` instalada.
+- **Hallazgo G — dispositivos limpios:** se borraron los archivos de prueba que
+  dejaron nuestras corridas en el teléfono (PDF `(19)`, `(20)`, `(21)` y 9 logs) y en
+  el emulador (PDF `(1)`, `(2)` y las exportaciones `2026-12-25T16-45-*`,
+  `17-48-*`, `18-29-*`). Se conservaron los PDF previos (19 en el teléfono;
+  `certificado-nequi.pdf` de 9 bytes en el emulador). Ambos dispositivos tienen
+  instalada la APK local `1.0.992-local-integration`.
+- **Hallazgo K — cierre del `adb forward` acotado:** `scripts/e2e-apk-smoke.mjs`
+  registra el cierre del `adb forward` solo cuando `forwardDevtools()` crea el
+  reenvío; con `E2E_RESOLVE_ONLY=1` ya no se borra un forward ajeno (validado con un
+  forward ficticio).
+- **Hallazgo L — sondeo en `mode: 'cors'`:** `NetworkService.probeConnectivity()`
+  usa `mode: 'cors'` en lugar de `mode: 'no-cors'`; `/storage/v1/version` responde
+  `Access-Control-Allow-Origin: *`, así que el estado HTTP es legible (200 en línea,
+  5xx caído). Validado en Chrome (`type: cors`, `status 200`, 0 errores de consola)
+  y en las corridas finales de APK (0 errores de consola).
+- **Hallazgo M — resumen completo del lanzador:** `scripts/run-e2e-apk.ps1` imprime
+  también URL, usuarios de prueba, memoria, intentos POST, envíos omitidos,
+  `syncedOps`, errores de consola/página, peticiones fallidas y respuestas HTTP
+  >= 400; se quitó la cláusula muerta `'conexion'`.
+- **Hallazgo N — documentación actualizada:** README (249 pruebas, 95,97 % de
+  líneas, 95,11 % de sentencias), `docs/16` (82 pruebas Pester, E2E implementado),
+  `docs/17` (249/95,97 %) y la tabla F de `docs/35` con los totales actuales.
+- **Hallazgo O — volcado de UI sin residuos:** `dumpUi()` usa
+  `/data/local/tmp/ova-e2e-window.xml` y lo borra tras cada lectura; se borraron los
+  `/sdcard/window.xml` que dejaron las corridas previas en teléfono y emulador.
+- **Hallazgo P — validación final con la APK `1.0.992-local-integration`** en
+  TECNO KN8 y en emulador (40/40 OK en ambos, 0 errores de consola) y en el E2E web
+  local (40/40 OK).
 - **Validación final:**
   - `node --check` en ambos `.mjs` ✅, `npm run lint` ✅, `npm test` ✅ **249/249**
     (95,97 % de líneas), `npm run build` ✅.
-  - APK local `1.0.991-local-integration` (versionCode 991) en `emulator-5554`
-    (Android 17, SDK 37) con
+  - **TECNO KN8** (Android 16, SDK 36), APK local `1.0.992-local-integration`
+    (versionCode 992), `npm run test:e2e:apk:guard -- -Serial <serial>` →
+    **40/40 pasos OK**, `RESULTADO: OK`, exit 0, 200 s, **0 errores de consola**,
+    0 errores de página, 0 respuestas HTTP >= 400, 25 `ERR_ABORTED`, logs internos
+    1112 (`info=53`, `debug=1059`) sin errores, PDF nativo de 4710 bytes sin
+    escrituras en Supabase, 9 `POST` HTTP 201, 9 intentos, 5 omisiones. Evidencias:
+    `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T18-19-08-975Z` y log
+    `%LOCALAPPDATA%\Temp\e2e-apk-20261225-131907.log`.
+  - **emulador `emulator-5554`** (Android 17, SDK 37), misma APK,
     `npm run test:e2e:apk:guard -- -Serial emulator-5554 -SkipScreenCheck` →
-    **40/40 pasos OK**, `RESULTADO: OK`, exit 0, 705 s, **0 avisos de portada de
-    video**, 0 errores de página, logs internos 1221 entradas (`info=52`,
-    `debug=1169`) sin errores, `logcat` sin `FATAL`/`AndroidRuntime`, 9 `POST` HTTP
-    201, 9 intentos, 5 omisiones, 1 `504` transitorio del sondeo y 141
-    `ERR_ABORTED`. Evidencias:
-    `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T17-40-14-255Z` y log
-    `%LOCALAPPDATA%\Temp\e2e-apk-20261225-124010.log`.
-  - E2E web contra el build local de la rama (servido en `http://127.0.0.1:8090`
-    con `E2E_ENVIRONMENT=Integration E2E_BASE_URL=http://127.0.0.1:8090`):
-    **40/40 pasos OK**, `RESULTADO: OK`, exit 0, 198 s, **0 errores de consola**,
-    0 errores de página, 0 respuestas HTTP >= 400, 9 `POST` HTTP 201, 8
-    `ERR_ABORTED`. Evidencias:
-    `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T17-52-18-945Z` y log
+    **40/40 pasos OK**, `RESULTADO: OK`, exit 0, 569 s, **0 errores de consola**,
+    0 errores de página, 0 HTTP >= 400, 149 `ERR_ABORTED`, logs internos 1193
+    (`info=52`, `debug=1141`) sin errores, PDF nativo de 4710 bytes, 9 `POST` HTTP
+    201, 9 intentos, 5 omisiones. Evidencias:
+    `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T18-22-42-265Z` y log
+    `%LOCALAPPDATA%\Temp\e2e-apk-20261225-132238.log`.
+  - **E2E web** contra el build local de la rama (`http://127.0.0.1:8090`,
+    `E2E_ENVIRONMENT=Integration E2E_BASE_URL=http://127.0.0.1:8090`): **40/40 pasos
+    OK**, `RESULTADO: OK`, exit 0, 208 s, 0 errores de página, 1 error de consola
+    `504` transitorio del sondeo (clasificado), 5 peticiones fallidas `ERR_ABORTED`,
+    9 `POST` HTTP 201. Evidencias:
+    `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T18-32-19-775Z` y log
     `%LOCALAPPDATA%\Temp\opencode\e2e-web-integration.log`.
+  - Corrida intermedia con `1.0.991-local-integration` en el emulador: 40/40 OK
+    (705 s, 0 avisos de poster, 1 `504` de sondeo). Una corrida previa de esa
+    versión falló por el timing del selector de documentos (hallazgo J, corregido en
+    `a9982d0`).
   - Diagnóstico en Chrome contra el build local: portada local
     (`/assets/video-poster.svg` 200 `image/svg+xml`), video local
     (`/assets/video/video-educativo.mp4`, `readyState=4`, 0 peticiones externas) y
