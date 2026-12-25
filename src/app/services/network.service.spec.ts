@@ -30,7 +30,7 @@ describe('NetworkService', () => {
         expect(service.isOnline).toBe(true);
         expect(fetchMock).toHaveBeenCalledWith(
             expect.stringContaining('/storage/v1/version?probe='),
-            expect.objectContaining({ method: 'HEAD', mode: 'no-cors' })
+            expect.objectContaining({ method: 'HEAD', mode: 'cors' })
         );
     });
 
