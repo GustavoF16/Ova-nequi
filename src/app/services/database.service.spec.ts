@@ -11,6 +11,7 @@ describe('DatabaseService', () => {
         isConnection: ReturnType<typeof vi.fn>;
         retrieveConnection: ReturnType<typeof vi.fn>;
         closeConnection: ReturnType<typeof vi.fn>;
+        checkConnectionsConsistency: ReturnType<typeof vi.fn>;
     };
     let db: MockedObject<Pick<SQLiteDBConnection, 'open' | 'execute' | 'run' | 'query' | 'isDBOpen'>>;
 
@@ -32,12 +33,14 @@ describe('DatabaseService', () => {
             createConnection: vi.fn().mockName("SQLiteConnection.createConnection"),
             isConnection: vi.fn().mockName("SQLiteConnection.isConnection"),
             retrieveConnection: vi.fn().mockName("SQLiteConnection.retrieveConnection"),
-            closeConnection: vi.fn().mockName("SQLiteConnection.closeConnection")
+            closeConnection: vi.fn().mockName("SQLiteConnection.closeConnection"),
+            checkConnectionsConsistency: vi.fn().mockName("SQLiteConnection.checkConnectionsConsistency")
         };
         sqlite.createConnection.mockResolvedValue(db);
         sqlite.isConnection.mockResolvedValue({ result: false });
         sqlite.retrieveConnection.mockResolvedValue(db);
         sqlite.closeConnection.mockResolvedValue(undefined);
+        sqlite.checkConnectionsConsistency.mockResolvedValue({ result: false });
 
         TestBed.configureTestingModule({
             providers: [
@@ -69,6 +72,23 @@ describe('DatabaseService', () => {
 
         expect(sqlite.retrieveConnection).toHaveBeenCalledWith(APP_ENV.databaseName, false);
         expect(sqlite.createConnection).toHaveBeenCalledTimes(1);
+        expect(db.open).toHaveBeenCalledTimes(1);
+    });
+
+    it('cierra las conexiones nativas huérfanas antes de crear la nueva', async () => {
+        // Simula la recarga tras actualizar la APK: el diccionario JS está
+        // vacío pero la conexión nativa anterior sigue abierta. La
+        // consistencia se revisa (y se cierra la huérfana) antes de crear.
+        (service as unknown as { db?: unknown }).db = undefined;
+        db.isDBOpen.mockResolvedValue({ result: true });
+
+        await service.initDB();
+
+        expect(sqlite.checkConnectionsConsistency).toHaveBeenCalled();
+        const consistencia = sqlite.checkConnectionsConsistency.mock.invocationCallOrder[1];
+        const creacion = sqlite.createConnection.mock.invocationCallOrder[1];
+        expect(consistencia).toBeLessThan(creacion);
+        expect(sqlite.createConnection).toHaveBeenCalledTimes(2);
         expect(db.open).toHaveBeenCalledTimes(1);
     });
 

@@ -1,16 +1,16 @@
-\# 23 - Maintenance Guide
+# 23 - Maintenance Guide
 
 
 
-\# Guía de Mantenimiento
+# Guía de Mantenimiento
 
 
 
-\---
+---
 
 
 
-\# Introducción
+# Introducción
 
 
 
@@ -26,29 +26,29 @@ Incluye:
 
 
 
-\- Actualización de dependencias.
+- Actualización de dependencias.
 
-\- Actualización Android.
+- Actualización Android.
 
-\- Actualización Angular.
+- Actualización Angular.
 
-\- Actualización Ionic.
+- Actualización Ionic.
 
-\- Actualización Capacitor.
+- Actualización Capacitor.
 
-\- Mantenimiento Docker.
+- Mantenimiento Docker.
 
-\- Mantenimiento SQLite.
+- Mantenimiento SQLite.
 
-\- Validaciones posteriores a cambios.
-
-
-
-\---
+- Validaciones posteriores a cambios.
 
 
 
-\# Componentes Críticos
+---
+
+
+
+# Componentes Críticos
 
 
 
@@ -56,7 +56,7 @@ Los componentes con mayor impacto sobre el sistema son:
 
 
 
-\## Frontend
+## Frontend
 
 
 
@@ -72,11 +72,11 @@ TypeScript
 
 
 
-\---
+---
 
 
 
-\## Persistencia
+## Persistencia
 
 
 
@@ -92,11 +92,11 @@ SQLite
 
 
 
-\---
+---
 
 
 
-\## Seguridad
+## Seguridad
 
 
 
@@ -112,11 +112,11 @@ Sesiones
 
 
 
-\---
+---
 
 
 
-\## Infraestructura
+## Infraestructura
 
 
 
@@ -134,37 +134,15 @@ Android
 
 
 
-\---
+---
 
 
 
-\# Frecuencia Recomendada
+# Frecuencia Recomendada
 
 
 
-\## Mensual
-
-
-
-Revisar:
-
-
-
-\- Angular.
-
-\- Ionic.
-
-\- Capacitor.
-
-\- Dependencias npm.
-
-
-
-\---
-
-
-
-\## Trimestral
+## Mensual
 
 
 
@@ -172,19 +150,21 @@ Revisar:
 
 
 
-\- Seguridad.
+- Angular.
 
-\- Vulnerabilidades npm.
+- Ionic.
 
-\- Docker Images.
+- Capacitor.
 
-
-
-\---
+- Dependencias npm.
 
 
 
-\## Semestral
+---
+
+
+
+## Trimestral
 
 
 
@@ -192,23 +172,43 @@ Revisar:
 
 
 
-\- Arquitectura.
+- Seguridad.
 
-\- Roadmap.
+- Vulnerabilidades npm.
 
-\- Deuda técnica.
-
-
-
-\---
+- Docker Images.
 
 
 
-\# Actualización Angular
+---
 
 
 
-\## Versión Actual
+## Semestral
+
+
+
+Revisar:
+
+
+
+- Arquitectura.
+
+- Roadmap.
+
+- Deuda técnica.
+
+
+
+---
+
+
+
+# Actualización Angular
+
+
+
+## Versión Actual
 
 
 
@@ -220,11 +220,11 @@ Angular 22.3.4
 
 
 
-\---
+---
 
 
 
-\## Verificar Versión
+## Verificar Versión
 
 
 
@@ -236,11 +236,11 @@ ng version
 
 
 
-\---
+---
 
 
 
-\## Actualizar
+## Actualizar
 
 
 
@@ -252,11 +252,11 @@ ng update
 
 
 
-\---
+---
 
 
 
-\## Actualización Mayor
+## Actualización Mayor
 
 
 
@@ -268,15 +268,15 @@ ng update @angular/core @angular/cli
 
 
 
-\---
+---
 
 
 
-\# Actualización Ionic
+# Actualización Ionic
 
 
 
-\## Versión Actual
+## Versión Actual
 
 
 
@@ -288,7 +288,7 @@ Ionic 9.1.1 (sin IonicModule: usar src/app/ionic.imports.ts)
 
 
 
-\## Verificar
+## Verificar
 
 
 
@@ -300,11 +300,11 @@ ionic info
 
 
 
-\---
+---
 
 
 
-\## Actualizar
+## Actualizar
 
 
 
@@ -316,15 +316,15 @@ npm update @ionic/angular
 
 
 
-\---
+---
 
 
 
-\# Actualización Capacitor
+# Actualización Capacitor
 
 
 
-\## Versión Actual
+## Versión Actual
 
 
 
@@ -336,7 +336,7 @@ Capacitor 9.2.0 (compileSdk/targetSdk 37, minSdk 26, AGP 9.4.1, Gradle 9.8.2)
 
 
 
-\## Verificar
+## Verificar
 
 
 
@@ -348,11 +348,11 @@ npx cap --version
 
 
 
-\---
+---
 
 
 
-\## Actualizar
+## Actualizar
 
 
 
@@ -368,11 +368,11 @@ npm install @capacitor/cli@latest
 
 
 
-\---
+---
 
 
 
-\## Sincronizar
+## Sincronizar
 
 
 
@@ -384,27 +384,27 @@ npx cap sync
 
 
 
-\---
+---
 
 
 
-\# Android Studio
+# Android Studio
 
 
 
-\## Revisar
+## Revisar
 
 
 
-\### compileSdkVersion
+### compileSdkVersion
 
 
 
-\### targetSdkVersion
+### targetSdkVersion
 
 
 
-\### minSdkVersion
+### minSdkVersion
 
 
 
@@ -420,11 +420,11 @@ android/variables.gradle
 
 
 
-\---
+---
 
 
 
-\## Build Android
+## Build Android
 
 
 
@@ -436,15 +436,15 @@ npx cap open android
 
 
 
-\---
+---
 
 
 
-\# Dependencias NPM
+# Dependencias NPM
 
 
 
-\## Verificar
+## Verificar
 
 
 
@@ -456,11 +456,11 @@ npm outdated
 
 
 
-\---
+---
 
 
 
-\## Actualizar Dependencias
+## Actualizar Dependencias
 
 
 
@@ -472,11 +472,11 @@ npm update
 
 
 
-\---
+---
 
 
 
-\## Auditoría Seguridad
+## Auditoría Seguridad
 
 
 
@@ -488,11 +488,11 @@ npm audit
 
 
 
-\---
+---
 
 
 
-\## Corrección Automática
+## Corrección Automática
 
 
 
@@ -504,15 +504,15 @@ npm audit fix
 
 
 
-\---
+---
 
 
 
-\# Docker
+# Docker
 
 
 
-\## Reconstrucción
+## Reconstrucción
 
 
 
@@ -540,11 +540,11 @@ docker compose up -d
 
 
 
-\---
+---
 
 
 
-\## Eliminar Caché
+## Eliminar Caché
 
 
 
@@ -556,15 +556,15 @@ docker system prune -a
 
 
 
-\---
+---
 
 
 
-\# Nginx
+# Nginx
 
 
 
-\## Validar
+## Validar
 
 
 
@@ -576,11 +576,11 @@ nginx.conf
 
 
 
-\---
+---
 
 
 
-\## Revisar
+## Revisar
 
 
 
@@ -598,21 +598,21 @@ línea:
 
 ```nginx
 
-try\_files $uri $uri/ /index.html;
+try_files $uri $uri/ /index.html;
 
 ```
 
 
 
-\---
+---
 
 
 
-\# Persistencia
+# Persistencia
 
 
 
-\## Validar Usuarios
+## Validar Usuarios
 
 
 
@@ -628,11 +628,11 @@ user:<email>
 
 
 
-\---
+---
 
 
 
-\## Validar Sesiones
+## Validar Sesiones
 
 
 
@@ -648,11 +648,11 @@ login
 
 
 
-\---
+---
 
 
 
-\## Validar Configuración
+## Validar Configuración
 
 
 
@@ -668,11 +668,11 @@ settings:<email>
 
 
 
-\---
+---
 
 
 
-\## Validar Progreso
+## Validar Progreso
 
 
 
@@ -688,31 +688,31 @@ progress:<email>
 
 
 
-\---
+---
 
 
 
-\# SQLite
+# SQLite
 
 
 
-\## Base
+## Base
 
 
 
 ```text
 
-ova\_nequi\_db
+ova_nequi_db
 
 ```
 
 
 
-\---
+---
 
 
 
-\## Tablas
+## Tablas
 
 
 
@@ -726,11 +726,11 @@ storage
 
 
 
-\---
+---
 
 
 
-\## Verificación
+## Verificación
 
 
 
@@ -750,15 +750,15 @@ Recuperación correcta
 
 
 
-\---
+---
 
 
 
-\# Offline First
+# Offline First
 
 
 
-\## Elementos Críticos
+## Elementos Críticos
 
 
 
@@ -774,41 +774,41 @@ NetworkService
 
 
 
-\---
+---
 
 
 
-\## Validación
+## Validación
 
 
 
-1\. Desconectar Internet.
+1. Desconectar Internet.
 
-2\. Realizar simulación.
+2. Realizar simulación.
 
-3\. Realizar encuesta.
+3. Realizar encuesta.
 
-4\. Generar certificado.
+4. Generar certificado.
 
-5\. Reconectar Internet.
+5. Reconectar Internet.
 
-6\. Validar sincronización.
-
-
-
-\---
+6. Validar sincronización.
 
 
 
-\# Seguridad
+---
 
 
 
-\## Validar
+# Seguridad
 
 
 
-\### Hashing
+## Validar
+
+
+
+### Hashing
 
 
 
@@ -822,11 +822,11 @@ SHA-256
 
 
 
-\---
+---
 
 
 
-\### Salt
+### Salt
 
 
 
@@ -838,11 +838,11 @@ Salt aleatorio por usuario
 
 
 
-\---
+---
 
 
 
-\### Sesiones
+### Sesiones
 
 
 
@@ -854,15 +854,15 @@ Salt aleatorio por usuario
 
 
 
-\---
+---
 
 
 
-\# Testing
+# Testing
 
 
 
-\## Ejecutar
+## Ejecutar
 
 
 
@@ -874,11 +874,11 @@ npm test
 
 
 
-\---
+---
 
 
 
-\## Lint
+## Lint
 
 
 
@@ -890,11 +890,11 @@ npm run lint
 
 
 
-\---
+---
 
 
 
-\## Build Producción
+## Build Producción
 
 
 
@@ -906,103 +906,103 @@ ng build --configuration production
 
 
 
-\---
+---
 
 
 
-\# Checklist Antes de Liberar Cambios
+# Checklist Antes de Liberar Cambios
 
 
 
-\## Código
+## Código
 
 
 
-\- \[ ] Compila correctamente.
+- [ ] Compila correctamente.
 
-\- \[ ] No existen errores TypeScript.
+- [ ] No existen errores TypeScript.
 
-\- \[ ] No existen errores ESLint.
+- [ ] No existen errores ESLint.
 
 
 
-\---
+---
 
 
 
-\## Persistencia
+## Persistencia
 
 
 
-\- \[ ] Usuarios.
+- [ ] Usuarios.
 
-\- \[ ] Login.
+- [ ] Login.
 
-\- \[ ] Configuración.
+- [ ] Configuración.
 
-\- \[ ] Progreso.
+- [ ] Progreso.
 
 
 
-\---
+---
 
 
 
-\## Funcionalidad
+## Funcionalidad
 
 
 
-\- \[ ] Módulos.
+- [ ] Módulos.
 
-\- \[ ] Simulación.
+- [ ] Simulación.
 
-\- \[ ] Encuesta.
+- [ ] Encuesta.
 
-\- \[ ] Certificados.
+- [ ] Certificados.
 
 
 
-\---
+---
 
 
 
-\## Android
+## Android
 
 
 
-\- \[ ] APK funcional.
+- [ ] APK funcional.
 
-\- \[ ] SQLite funcional.
+- [ ] SQLite funcional.
 
-\- \[ ] PDF funcional.
+- [ ] PDF funcional.
 
 
 
-\---
+---
 
 
 
-\## Docker
+## Docker
 
 
 
-\- \[ ] Imagen construye.
+- [ ] Imagen construye.
 
-\- \[ ] Contenedor inicia.
+- [ ] Contenedor inicia.
 
-\- \[ ] Puerto del ambiente disponible (8080 main, 8082 Integration, 8083 Laboratory; solo uno en uso a la vez) y su URL responde en Chrome (http://<ambiente>.localhost:<puerto>).
+- [ ] Puerto del ambiente disponible (8080 main, 8082 Integration, 8083 Laboratory; solo uno en uso a la vez) y su URL responde en Chrome (http://<ambiente>.localhost:<puerto>).
 
 
 
-\---
+---
 
 
 
-\# Problemas Conocidos
+# Problemas Conocidos
 
 
 
-\## Backend
+## Backend
 
 
 
@@ -1011,11 +1011,11 @@ autenticación y autorización remotas siguen pendientes.
 
 
 
-\---
+---
 
 
 
-\## Secure Storage
+## Secure Storage
 
 
 
@@ -1023,11 +1023,11 @@ Operativo en Android/iOS con `@aparajita/capacitor-secure-storage` 8.0.1.
 
 
 
-\---
+---
 
 
 
-\## PWA
+## PWA
 
 
 
@@ -1035,11 +1035,11 @@ Parcial.
 
 
 
-\---
+---
 
 
 
-\## Jenkins
+## Jenkins
 
 
 
@@ -1049,21 +1049,21 @@ publicación y despliegue automatizados siguen pendientes.
 
 
 
-\---
+---
 
 
 
-\# Procedimiento de Recuperación
+# Procedimiento de Recuperación
 
 
 
-\## Dependencias Dañadas
+## Dependencias Dañadas
 
 
 
 ```bash
 
-rm -rf node\_modules
+rm -rf node_modules
 
 npm install
 
@@ -1071,11 +1071,11 @@ npm install
 
 
 
-\---
+---
 
 
 
-\## Android Dañado
+## Android Dañado
 
 
 
@@ -1087,11 +1087,11 @@ npx cap sync
 
 
 
-\---
+---
 
 
 
-\## Docker Dañado
+## Docker Dañado
 
 
 
@@ -1103,11 +1103,11 @@ docker compose build --no-cache
 
 
 
-\---
+---
 
 
 
-\# Conclusión
+# Conclusión
 
 
 
@@ -1119,15 +1119,15 @@ Las áreas que requieren mayor cuidado durante futuras actualizaciones son:
 
 
 
-\- StorageService.
+- StorageService.
 
-\- DatabaseService.
+- DatabaseService.
 
-\- Offline Queue.
+- Offline Queue.
 
-\- Seguridad.
+- Seguridad.
 
-\- Integración Android.
+- Integración Android.
 
 
 

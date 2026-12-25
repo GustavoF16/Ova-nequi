@@ -1,8 +1,8 @@
-\# 21 - API Reference
+# 21 - API Reference
 
 
 
-\# Referencia de API
+# Referencia de API
 
 > **Estado vigente:** el placeholder `https://example.com/api` ya no se usa.
 > La sincronización Supabase está configurada y validada con el proyecto Free.
@@ -11,7 +11,7 @@
 
 
 
-\## Introducción
+## Introducción
 
 
 
@@ -29,15 +29,15 @@ Sin embargo, la arquitectura ya contempla integración con servicios backend med
 
 
 
-\---
+---
 
 
 
-\# Estado Actual
+# Estado Actual
 
 
 
-\## Implementación
+## Implementación
 
 
 
@@ -53,11 +53,11 @@ ApiService
 
 
 
-\---
+---
 
 
 
-\## Endpoint Base
+## Endpoint Base
 
 
 
@@ -73,11 +73,11 @@ https://TU_PROYECTO.supabase.co/rest/v1
 
 
 
-\---
+---
 
 
 
-\## Estado
+## Estado
 
 
 
@@ -91,11 +91,11 @@ Activado mediante `remoteSyncEnabled: true`
 
 
 
-\---
+---
 
 
 
-\# Servicio Responsable
+# Servicio Responsable
 
 
 
@@ -111,11 +111,11 @@ src/app/services/api.service.ts
 
 
 
-\---
+---
 
 
 
-\# Arquitectura
+# Arquitectura
 
 
 
@@ -145,19 +145,19 @@ Backend REST
 
 
 
-\---
+---
 
 
 
-\# Endpoint 01
+# Endpoint 01
 
 
 
-\## Encuestas
+## Encuestas
 
 
 
-\### Método
+### Método
 
 
 
@@ -169,7 +169,7 @@ POST
 
 
 
-\### Ruta
+### Ruta
 
 
 
@@ -181,7 +181,7 @@ POST
 
 
 
-\### Método Angular
+### Método Angular
 
 
 
@@ -193,11 +193,11 @@ saveSurvey()
 
 
 
-\---
+---
 
 
 
-\## Request
+## Request
 
 
 
@@ -216,11 +216,11 @@ saveSurvey()
 
 
 
-\---
+---
 
 
 
-\## Tipo
+## Tipo
 
 
 
@@ -232,11 +232,11 @@ SurveyAnswers
 
 
 
-\---
+---
 
 
 
-\## Respuesta Esperada
+## Respuesta Esperada
 
 
 
@@ -248,19 +248,19 @@ HTTP 201 o HTTP 204
 
 
 
-\---
+---
 
 
 
-\# Endpoint 02
+# Endpoint 02
 
 
 
-\## Simulaciones
+## Simulaciones
 
 
 
-\### Método
+### Método
 
 
 
@@ -272,7 +272,7 @@ POST
 
 
 
-\### Ruta
+### Ruta
 
 
 
@@ -284,7 +284,7 @@ POST
 
 
 
-\### Método Angular
+### Método Angular
 
 
 
@@ -296,11 +296,11 @@ saveSimulation()
 
 
 
-\---
+---
 
 
 
-\## Request
+## Request
 
 
 
@@ -319,11 +319,11 @@ saveSimulation()
 
 
 
-\---
+---
 
 
 
-\## Tipo
+## Tipo
 
 
 
@@ -335,11 +335,11 @@ SimulationData
 
 
 
-\---
+---
 
 
 
-\## Respuesta Esperada
+## Respuesta Esperada
 
 
 
@@ -351,19 +351,19 @@ HTTP 201 o HTTP 204
 
 
 
-\---
+---
 
 
 
-\# Endpoint 03
+# Endpoint 03
 
 
 
-\## Certificados
+## Certificados
 
 
 
-\### Método
+### Método
 
 
 
@@ -375,7 +375,7 @@ POST
 
 
 
-\### Ruta
+### Ruta
 
 
 
@@ -387,7 +387,7 @@ POST
 
 
 
-\### Método Angular
+### Método Angular
 
 
 
@@ -399,11 +399,11 @@ saveCertificate()
 
 
 
-\---
+---
 
 
 
-\## Request
+## Request
 
 
 
@@ -423,11 +423,11 @@ saveCertificate()
 
 
 
-\---
+---
 
 
 
-\## Tipo
+## Tipo
 
 
 
@@ -439,11 +439,11 @@ CertificateData
 
 
 
-\---
+---
 
 
 
-\## Respuesta Esperada
+## Respuesta Esperada
 
 
 
@@ -455,15 +455,15 @@ HTTP 201 o HTTP 204
 
 
 
-\---
+---
 
 
 
-\# Integración Offline
+# Integración Offline
 
 
 
-\## Flujo
+## Flujo
 
 
 
@@ -501,11 +501,11 @@ StorageService
 
 
 
-\---
+---
 
 
 
-\## Cola
+## Cola
 
 
 
@@ -521,11 +521,11 @@ pendingSyncQueue
 
 
 
-\---
+---
 
 
 
-\## Tipos Soportados
+## Tipos Soportados
 
 
 
@@ -541,15 +541,15 @@ certificate
 
 
 
-\---
+---
 
 
 
-\# Manejo de Errores
+# Manejo de Errores
 
 
 
-\## Estrategia
+## Estrategia
 
 
 
@@ -565,11 +565,11 @@ StorageService
 
 
 
-\---
+---
 
 
 
-\## Implementación
+## Implementación
 
 
 
@@ -581,11 +581,11 @@ catchError()
 
 
 
-\---
+---
 
 
 
-\## Resultado
+## Resultado
 
 
 
@@ -601,15 +601,15 @@ Los datos permanecen almacenados.
 
 
 
-\---
+---
 
 
 
-\# Contrato de Datos
+# Contrato de Datos
 
 
 
-\## SurveyAnswers
+## SurveyAnswers
 
 
 
@@ -627,11 +627,11 @@ Los datos permanecen almacenados.
 
 
 
-\---
+---
 
 
 
-\## SimulationData
+## SimulationData
 
 
 
@@ -649,11 +649,11 @@ Los datos permanecen almacenados.
 
 
 
-\---
+---
 
 
 
-\## CertificateData
+## CertificateData
 
 
 
@@ -671,15 +671,15 @@ Los datos permanecen almacenados.
 
 
 
-\---
+---
 
 
 
-\# API Futura Recomendada
+# API Futura Recomendada
 
 
 
-\## Auth
+## Auth
 
 
 
@@ -697,11 +697,11 @@ POST /auth/refresh
 
 
 
-\---
+---
 
 
 
-\## Usuarios
+## Usuarios
 
 
 
@@ -717,11 +717,11 @@ PUT /users/{id}
 
 
 
-\---
+---
 
 
 
-\## Progreso
+## Progreso
 
 
 
@@ -735,11 +735,11 @@ POST /progress
 
 
 
-\---
+---
 
 
 
-\## Encuestas
+## Encuestas
 
 
 
@@ -753,11 +753,11 @@ GET /survey
 
 
 
-\---
+---
 
 
 
-\## Simulaciones
+## Simulaciones
 
 
 
@@ -771,11 +771,11 @@ GET /simulation
 
 
 
-\---
+---
 
 
 
-\## Certificados
+## Certificados
 
 
 
@@ -789,15 +789,15 @@ GET /certificate
 
 
 
-\---
+---
 
 
 
-\# Seguridad Recomendada
+# Seguridad Recomendada
 
 
 
-\## Autenticación
+## Autenticación
 
 
 
@@ -815,11 +815,11 @@ Refresh Token
 
 
 
-\---
+---
 
 
 
-\## Transporte
+## Transporte
 
 
 
@@ -835,11 +835,11 @@ HTTPS obligatorio
 
 
 
-\---
+---
 
 
 
-\## Almacenamiento
+## Almacenamiento
 
 
 
@@ -859,19 +859,19 @@ para tokens.
 
 
 
-\---
+---
 
 
 
-\# Integración con Backend
+# Integración con Backend
 
 
 
-\## Opciones Compatibles
+## Opciones Compatibles
 
 
 
-\### Node.js
+### Node.js
 
 
 
@@ -885,11 +885,11 @@ NestJS
 
 
 
-\---
+---
 
 
 
-\### Java
+### Java
 
 
 
@@ -901,11 +901,11 @@ Spring Boot
 
 
 
-\---
+---
 
 
 
-\### Cloud
+### Cloud
 
 
 
@@ -923,15 +923,15 @@ AWS Lambda
 
 
 
-\---
+---
 
 
 
-\# Estado Actual
+# Estado Actual
 
 
 
-\## Implementado
+## Implementado
 
 
 
@@ -951,11 +951,11 @@ AWS Lambda
 
 
 
-\---
+---
 
 
 
-\## Pendiente
+## Pendiente
 
 
 
@@ -970,11 +970,11 @@ REST (`POST /surveys`, `/simulations`, `/certificates`).
 
 
 
-\---
+---
 
 
 
-\# Conclusión
+# Conclusión
 
 
 
