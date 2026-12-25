@@ -354,6 +354,32 @@ describe('StorageService', () => {
         expect(database.getItem).toHaveBeenCalled();
     });
 
+    it('espera la inicialización nativa en curso antes de consultar SQLite', async () => {
+        vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+        const database = TestBed.inject(DatabaseService) as unknown as {
+            initDB: Mock; getItem: Mock; setItem: Mock; removeItem: Mock;
+        };
+        let resolveInit!: () => void;
+        database.initDB = vi.fn().mockImplementation(() => new Promise<void>(resolve => {
+            resolveInit = resolve;
+        }));
+        database.getItem = vi.fn().mockResolvedValue(null);
+        database.setItem = vi.fn().mockResolvedValue(undefined);
+        database.removeItem = vi.fn().mockResolvedValue(undefined);
+
+        const first = service.loadSettings();
+        const second = service.loadSettings();
+        await Promise.resolve();
+
+        expect(database.getItem).not.toHaveBeenCalled();
+
+        resolveInit();
+        expect(await first).toBeNull();
+        expect(await second).toBeNull();
+        expect(database.initDB).toHaveBeenCalledTimes(1);
+        expect(database.getItem).toHaveBeenCalledWith(storageKey('settings'));
+    });
+
     it('reintenta la inicialización nativa si la primera vez falló', async () => {
         vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
         const database = TestBed.inject(DatabaseService) as unknown as {
