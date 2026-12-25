@@ -1,4 +1,4 @@
-\# 17 - Known Issues and Technical Debt
+# 17 - Known Issues and Technical Debt
 
 > **Estado CI/CD y calidad (23 de diciembre de 2026, con la rama
 > `chore/tech-debt-batch`):** la cadena Integration → Laboratory → main se
@@ -173,7 +173,7 @@
 
 
 
-\# Problemas Conocidos y Deuda Técnica
+# Problemas Conocidos y Deuda Técnica
 
 > Este inventario conserva hallazgos históricos. Los estados de los hallazgos
 > deben contrastarse con [`26-current-state-baseline.md`](./26-current-state-baseline.md).
@@ -184,7 +184,7 @@
 
 
 
-\## Introducción
+## Introducción
 
 
 
@@ -196,25 +196,25 @@ Incluye:
 
 
 
-\- Errores funcionales.
+- Errores funcionales.
 
-\- Inconsistencias.
+- Inconsistencias.
 
-\- Componentes incompletos.
+- Componentes incompletos.
 
-\- Riesgos técnicos.
+- Riesgos técnicos.
 
-\- Funcionalidades pendientes.
+- Funcionalidades pendientes.
 
-\- Mejoras recomendadas.
-
-
-
-\---
+- Mejoras recomendadas.
 
 
 
-\# Clasificación
+---
+
+
+
+# Clasificación
 
 
 
@@ -222,7 +222,7 @@ Las observaciones se clasifican según prioridad:
 
 
 
-\## Crítica
+## Crítica
 
 
 
@@ -230,11 +230,11 @@ Impacta funcionalidad o seguridad.
 
 
 
-\---
+---
 
 
 
-\## Alta
+## Alta
 
 
 
@@ -242,11 +242,11 @@ Impacta escalabilidad o mantenibilidad.
 
 
 
-\---
+---
 
 
 
-\## Media
+## Media
 
 
 
@@ -254,11 +254,11 @@ Mejoras importantes.
 
 
 
-\---
+---
 
 
 
-\## Baja
+## Baja
 
 
 
@@ -266,19 +266,19 @@ Mejoras estéticas o menores.
 
 
 
-\---
+---
 
 
 
-\# Incidencia 01
+# Incidencia 01
 
 
 
-\## Configuración apunta a Encuestas
+## Configuración apunta a Encuestas
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -286,11 +286,11 @@ Alta
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 Resuelto y verificado. La tarjeta de configuración navega a
 `/configuracion`; la navegación a encuestas permanece en la tarjeta de
@@ -298,11 +298,11 @@ encuestas correspondiente.
 
 
 
-\---
+---
 
 
 
-\### Ubicación
+### Ubicación
 
 
 
@@ -314,11 +314,11 @@ home.page.html
 
 
 
-\---
+---
 
 
 
-\### Observación
+### Observación
 
 
 
@@ -360,11 +360,11 @@ en lugar de:
 
 
 
-\---
+---
 
 
 
-\### Impacto
+### Impacto
 
 
 
@@ -372,11 +372,11 @@ Confusión del usuario.
 
 
 
-\---
+---
 
 
 
-\### Recomendación
+### Recomendación
 
 
 
@@ -392,19 +392,19 @@ routerLink="/configuracion"
 
 
 
-\---
+---
 
 
 
-\# Incidencia 02
+# Incidencia 02
 
 
 
-\## API Real No Implementada
+## API Real No Implementada
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -412,11 +412,11 @@ Alta
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -424,11 +424,11 @@ Pendiente.
 
 
 
-\---
+---
 
 
 
-\### Archivos
+### Archivos
 
 
 
@@ -442,11 +442,11 @@ environment.prod.ts
 
 
 
-\---
+---
 
 
 
-\### Situación Actual
+### Situación Actual
 
 
 
@@ -463,11 +463,11 @@ remota y la autorización por identidad siguen pendientes
 
 
 
-\---
+---
 
 
 
-\### Consecuencia
+### Consecuencia
 
 
 
@@ -477,11 +477,11 @@ multiusuario completo.
 
 
 
-\---
+---
 
 
 
-\### Impacto
+### Impacto
 
 
 
@@ -505,11 +505,11 @@ se envían a las tablas `surveys`, `simulations` y `certificates`.
 
 
 
-\---
+---
 
 
 
-\### Recomendación
+### Recomendación
 
 
 
@@ -533,19 +533,19 @@ Supabase
 
 
 
-\---
+---
 
 
 
-\# Incidencia 03
+# Incidencia 03
 
 
 
-\## Secure Storage No Operativo
+## Secure Storage No Operativo
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -553,11 +553,11 @@ Alta
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -568,11 +568,11 @@ APK del 23/12/2026.
 
 
 
-\---
+---
 
 
 
-\### Servicio
+### Servicio
 
 
 
@@ -584,11 +584,11 @@ StorageService
 
 
 
-\---
+---
 
 
 
-\### Métodos
+### Métodos
 
 
 
@@ -602,11 +602,11 @@ secureGet()
 
 
 
-\---
+---
 
 
 
-\### Problema
+### Problema
 
 
 
@@ -614,11 +614,11 @@ No existe plugin instalado.
 
 
 
-\---
+---
 
 
 
-\### Riesgo
+### Riesgo
 
 
 
@@ -626,11 +626,11 @@ Información sensible almacenada fuera del Keystore.
 
 
 
-\---
+---
 
 
 
-\### Recomendación
+### Recomendación
 
 
 
@@ -648,19 +648,19 @@ iOS Keychain
 
 
 
-\---
+---
 
 
 
-\# Incidencia 04
+# Incidencia 04
 
 
 
-\## PWA Parcialmente Configurada
+## PWA Parcialmente Configurada
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -668,11 +668,11 @@ Alta
 
 
 
-\---
+---
 
 
 
-\### Situación
+### Situación
 
 
 
@@ -692,11 +692,11 @@ provideServiceWorker()
 
 
 
-\---
+---
 
 
 
-\### Problema
+### Problema
 
 
 
@@ -712,11 +712,11 @@ serviceWorker: false
 
 
 
-\---
+---
 
 
 
-\### Consecuencia
+### Consecuencia
 
 
 
@@ -724,11 +724,11 @@ La PWA no se encuentra completamente habilitada.
 
 
 
-\---
+---
 
 
 
-\### Recomendación
+### Recomendación
 
 
 
@@ -736,19 +736,19 @@ Validar estrategia final de Service Worker.
 
 
 
-\---
+---
 
 
 
-\# Incidencia 05
+# Incidencia 05
 
 
 
-\## Package Android Genérico
+## Package Android Genérico
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -756,11 +756,11 @@ Media
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -771,11 +771,11 @@ namespace y applicationId de producción, con flavors
 
 
 
-\---
+---
 
 
 
-\### Valor Actual
+### Valor Actual
 
 
 
@@ -787,11 +787,11 @@ io.github.gustavof16.ovanequi
 
 
 
-\---
+---
 
 
 
-\### Ubicaciones
+### Ubicaciones
 
 
 
@@ -809,11 +809,11 @@ MainActivity
 
 
 
-\---
+---
 
 
 
-\### Riesgo
+### Riesgo
 
 
 
@@ -821,11 +821,11 @@ Problemas durante publicación.
 
 
 
-\---
+---
 
 
 
-\### Recomendación
+### Recomendación
 
 
 
@@ -833,19 +833,19 @@ Definir App ID definitivo.
 
 
 
-\---
+---
 
 
 
-\# Incidencia 06
+# Incidencia 06
 
 
 
-\## Testing Funcional Insuficiente
+## Testing Funcional Insuficiente
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -853,11 +853,11 @@ Alta
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -865,7 +865,7 @@ Resuelto y verificado por GitHub Actions (CI 48171040965): lint, 30 pruebas,
 build de producción y Docker smoke test pasaron. Se agregaron pruebas de inicio
 de sesión, generación de certificados y acceso SQL; las suites existentes cubren
 registro, redacción de datos sensibles, sesiones y sincronización offline.
-Actualizado el 24/12/2026: la suite tiene **246 pruebas** con **95.93 %** de
+Actualizado el 25/12/2026: la suite tiene **249 pruebas** con **95.97 %** de
 cobertura de líneas (meta ≥ 95 %), lint limpio y `npm audit` en 0; en la rama
 `chore/tech-debt-batch` se sumaron las pruebas de idempotencia de
 sincronización y de cierre de conexiones SQLite, y en `test/e2e-idempotency` se
@@ -873,33 +873,33 @@ añadió la prueba de reemplazo de clase de tamaño de texto en Configuración.
 
 
 
-\---
+---
 
 
 
-\### Cobertura incorporada
+### Cobertura incorporada
 
 
 
-\- Login: validación, normalización, usuario inexistente, verificación de hash
+- Login: validación, normalización, usuario inexistente, verificación de hash
   y migración de contraseñas heredadas.
 
-\- Certificados: carga de datos del usuario, requisito de completar actividades
+- Certificados: carga de datos del usuario, requisito de completar actividades
   y persistencia del certificado y su progreso.
 
-\- SQLite: inicialización de tablas, consultas parametrizadas y progreso vacío,
+- SQLite: inicialización de tablas, consultas parametrizadas y progreso vacío,
   con el plugin nativo aislado mediante mocks.
 
-\- Registro, almacenamiento seguro de sesión, aislamiento por usuario y cola
+- Registro, almacenamiento seguro de sesión, aislamiento por usuario y cola
   de sincronización offline: cubiertos por las suites existentes.
 
 
 
-\---
+---
 
 
 
-\### Límite de validación
+### Límite de validación
 
 
 
@@ -911,19 +911,19 @@ pruebas manuales de la APK (23/12/2026).
 
 
 
-\---
+---
 
 
 
-\# Incidencia 07
+# Incidencia 07
 
 
 
-\## Falta de Pruebas End To End
+## Falta de Pruebas End To End
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -931,11 +931,11 @@ Media
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -1000,43 +1000,75 @@ registró un error en el log interno de la app—, cascada del certificado y des
 de 1,54 s entre el reloj del teléfono y el del PC en el paso de expiración). Todo
 está detallado en [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md).
 
-**Hallazgos abiertos del E2E de APK (no bloquean; pendientes de decidir qué hacer):**
+**Correcciones derivadas de esos hallazgos (rama `fix/e2e-apk-findings`, 25/12/2026):**
 
-- **Avisos de portada por defecto de `<video>` en la WebView de Android.** Cuando
-  un `<video>` no tiene `poster`, la WebView solicita
-  `android-webview-video-poster:default_video_poster/...` desde `https://localhost`
-  y Chromium lo bloquea por CORS (`ERR_FAILED`). Ocurre también fuera del E2E en la
-  app instalada, pero no impide reproducir el video ni usar la app. En el E2E de
-  APK estos avisos se cuentan aparte y no cuentan como fallo. Alternativa si se
-  decide eliminarlos en origen: añadir `poster` a los `<video>` de los módulos y
-  recompilar/validar la APK.
-- **Expiración de sesión con la página ya abierta.** La guarda (`auth.guard.ts`)
-  redirige a `/login` al navegar y `loadLogin()` borra la sesión vencida cuando
-  alguien la consulta. Si el borrado ocurre dentro de una página ya abierta (por
-  ejemplo `HomePage` al cargar la bienvenida o durante una sincronización), la
-  pantalla puede quedarse en `/home` sin redirigir (se observó tras un fallo de
-  `expires` por desfase horario). El comportamiento probado por el paso 40 (expira
-  al navegar/recargar) sí redirige. Decidir si se quiere redirección reactiva.
-- **Estado inicial mientras SQLite abre.** Tras recargar, la interfaz se pinta
-  antes de terminar `initDB()`: Progreso muestra un instante el valor inicial
-  (`0 %`) antes de leer el progreso guardado (`83 %`/`100 %`). El E2E espera al
-  valor estable; evaluar si se prefiere un indicador de carga en la interfaz.
-- **Archivos de prueba en el teléfono y en Supabase.** Quedan PDF en `Download` y
-  exportaciones en `Documents/OVA-Nequi` (el script no borra archivos de
-  `Download` para no tocar los manuales). En Supabase del ambiente quedan las
-  filas ficticias `e2e.*@example.com` (se borran desde el dashboard).
+- **Portada del `<video>`:** `src/app/pages/modulos/modulos.page.html` añade
+  `poster="assets/video-poster.svg"` (`src/assets/video-poster.svg`) y el video pasa
+  a ser local (`src/assets/video/video-educativo.mp4`, ya no el host de MDN; `mp4`
+  añadido al grupo `assets` de `ngsw-config.json`). En la APK local
+  `1.0.992-local-integration` los avisos CORS/`ERR_FAILED` de
+  `android-webview-video-poster:` pasaron de 15 a **0**.
+- **Sesión expirada:** `StorageService` emite `sessionExpired$` al cerrar una sesión
+  vencida en `loadLogin()` y `AppComponent` muestra "Sesión expirada. Inicia sesión
+  de nuevo." y redirige a `/login` (con `replaceUrl`). El paso 40 del E2E web y del
+  E2E APK verifica el aviso y repite el caso con la página ya abierta (sin navegar).
+- **SQLite asíncrono:** `StorageService.init()` comparte la promesa en curso
+  (`initPromise`/`runInit`) para que otra operación espere en vez de usar SQLite antes
+  de `open()`; `ProgresoPage` muestra "Cargando tu progreso…" hasta leer el progreso.
+- **Sondeo de conectividad:** `NetworkService` sondea
+  `HEAD /storage/v1/version?probe=<nonce>` con `mode: 'cors'` (HTTP 200 sin
+  credenciales; el endpoint responde `Access-Control-Allow-Origin: *`) en lugar de
+  `/rest/v1/?probe=...` (401 en cada sondeo, error de consola cada 20 s). El E2E
+  sigue clasificando los `401`/`504` de la ruta antigua para APK previas.
+- **Script E2E:** el `.mjs` retira al salir solo el `adb forward` que creó
+  (`E2E_KEEP_FORWARD=1` lo conserva; `E2E_RESOLVE_ONLY=1` ya no toca forwards
+  ajenos), falla si hay varios flavors instalados sin `E2E_APK_PACKAGE`, ya no exime
+  los avisos de portada de `<video>`, guarda el volcado de UI en
+  `/data/local/tmp/ova-e2e-window.xml` y lo borra, y el paso 29 espera hasta 25 s a
+  que el selector nativo muestre Guardar (y pulsa Atrás si no aparece) para no
+  bloquear la corrida. El lanzador imprime el resumen completo.
+- **Documentación:** serial real reemplazado por `<serial>` en ejemplos, `adb -s
+  <serial> logcat` en todos los ejemplos, `README`/`docs/16`/`docs/17` con cifras
+  actualizadas y comentario en `sonar-project.properties` explicando que `scripts/`
+  (herramientas de prueba, no del bundle) queda fuera del análisis de Sonar.
+- **Validación:** `npm run lint` OK, `npm test` **249/249** (95,97 % de líneas),
+  `npm run build` OK; APK local `1.0.992-local-integration` (versionCode 992):
+  **TECNO KN8 40/40 OK** (200 s) y **emulador `emulator-5554` 40/40 OK** (569 s),
+  ambos con `RESULTADO: OK`, 0 errores de consola, 0 errores de página y 0
+  respuestas HTTP >= 400; E2E web local **40/40 OK** (208 s, 0 errores de página, 1
+  `504` transitorio del sondeo). Evidencias en
+  [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md#corrida-final-de-la-rama-fixe2e-apk-findings-25122026).
+
+**Hallazgos del E2E de APK (estado tras esa rama):**
+
+- **Avisos de portada por defecto de `<video>` en la WebView de Android.**
+  **Corregido** con `poster` local y video local; validado con 0 avisos en la APK
+  local.
+- **Expiración de sesión con la página ya abierta.** **Corregido** y cubierto por el
+  paso 40 del E2E (web y APK).
+- **Estado inicial mientras SQLite abre.** **Corregido** (`initPromise` compartida y
+  mensaje "Cargando tu progreso…").
+- **Video externo de MDN dependiente de Internet.** **Corregido** (asset local
+  `src/assets/video/video-educativo.mp4`; 0 peticiones externas).
+- **Sonido de consola por sondeo 401.** **Corregido** (`/storage/v1/version` → 200).
+- **Archivos de prueba en el teléfono y en Supabase.** Los archivos de nuestras
+  corridas en el TECNO KN8 y en el emulador fueron borrados (se conservaron los PDF
+  previos). En Supabase de los ambientes siguen las filas ficticias
+  `e2e.*@example.com` (se borran desde el dashboard; ver
+  [35](./35-e2e-apk-smoke.md)).
 - **Validación en emulador y CI.** La corrida completa está validada en TECNO KN8
-  físico; el emulador solo se verificó en detección (`-ResolveOnly`). El lanzador
-  es para Windows PowerShell (`cmd.exe`/`taskkill`); para CI Linux convendría
-  llevar los guardianes dentro del propio `.mjs`.
+  físico (1.0.293, 1.0.296 y APK local 1.0.992) **y en el emulador**
+  (`emulator-5554`, Android 17, APK local `1.0.992-local-integration`: 40/40 OK).
+  El lanzador sigue siendo de Windows PowerShell (`cmd.exe`/`taskkill`); llevar los
+  guardianes al `.mjs` en Node queda como opción si se quisiera usar en CI Linux.
 
 
 
-\---
+---
 
 
 
-\### Herramientas Recomendadas
+### Herramientas Recomendadas
 
 
 
@@ -1050,19 +1082,19 @@ Cypress
 
 
 
-\---
+---
 
 
 
-\# Incidencia 08
+# Incidencia 08
 
 
 
-\## Sin CI/CD
+## Sin CI/CD
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -1070,11 +1102,11 @@ Media
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -1086,11 +1118,11 @@ son solo por PR manuales.
 
 
 
-\---
+---
 
 
 
-\### Confirmado
+### Confirmado
 
 
 
@@ -1110,11 +1142,11 @@ Pipeline
 
 
 
-\---
+---
 
 
 
-\### Recomendación
+### Recomendación
 
 
 
@@ -1134,19 +1166,19 @@ Docker Registry
 
 
 
-\---
+---
 
 
 
-\# Incidencia 09
+# Incidencia 09
 
 
 
-\## Confirmación Logout
+## Confirmación Logout
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -1154,11 +1186,11 @@ Baja
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -1170,11 +1202,11 @@ pruebas porque ChromeHeadless no completa su conexión con Karma en este entorno
 
 
 
-\---
+---
 
 
 
-\### Situación
+### Situación
 
 
 
@@ -1182,11 +1214,11 @@ La acción de cerrar sesión estaba conectada directamente al botón global.
 
 
 
-\---
+---
 
 
 
-\### Resolución
+### Resolución
 
 
 
@@ -1202,19 +1234,19 @@ Se agregó un diálogo de confirmación de Ionic:
 
 
 
-\---
+---
 
 
 
-\# Incidencia 10
+# Incidencia 10
 
 
 
-\## Gestión de Contraseñas
+## Gestión de Contraseñas
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -1222,11 +1254,11 @@ Media
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -1234,53 +1266,53 @@ Parcial.
 
 
 
-\---
+---
 
 
 
-\### Implementado
+### Implementado
 
 
 
-\- PBKDF2.
+- PBKDF2.
 
-\- SHA-256.
+- SHA-256.
 
-\- Salt.
-
-
-
-\---
+- Salt.
 
 
 
-\### Pendiente
+---
 
 
 
-\- Confirmación contraseña.
-
-\- Recuperación contraseña.
-
-\- Cambio contraseña.
-
-\- Requisitos de complejidad.
+### Pendiente
 
 
 
-\---
+- Confirmación contraseña.
+
+- Recuperación contraseña.
+
+- Cambio contraseña.
+
+- Requisitos de complejidad.
 
 
 
-\# Incidencia 11
+---
 
 
 
-\## Gestión de Tokens
+# Incidencia 11
 
 
 
-\### Prioridad
+## Gestión de Tokens
+
+
+
+### Prioridad
 
 
 
@@ -1288,11 +1320,11 @@ Alta
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -1300,11 +1332,11 @@ No implementado.
 
 
 
-\---
+---
 
 
 
-\### Situación
+### Situación
 
 
 
@@ -1312,11 +1344,11 @@ Autenticación completamente local.
 
 
 
-\---
+---
 
 
 
-\### Ausente
+### Ausente
 
 
 
@@ -1334,19 +1366,19 @@ Backend Auth
 
 
 
-\---
+---
 
 
 
-\# Incidencia 12
+# Incidencia 12
 
 
 
-\## Resolución de Conflictos Offline
+## Resolución de Conflictos Offline
 
 
 
-\### Prioridad
+### Prioridad
 
 
 
@@ -1354,11 +1386,11 @@ Media
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Estado
 
 
 
@@ -1366,11 +1398,11 @@ No implementado.
 
 
 
-\---
+---
 
 
 
-\### Situación
+### Situación
 
 
 
@@ -1394,11 +1426,11 @@ duplicate detection
 
 
 
-\---
+---
 
 
 
-\### Riesgo
+### Riesgo
 
 
 
@@ -1406,15 +1438,15 @@ Inconsistencias futuras.
 
 
 
-\---
+---
 
 
 
-\# Riesgos Técnicos
+# Riesgos Técnicos
 
 
 
-\## Riesgo 01
+## Riesgo 01
 
 
 
@@ -1422,11 +1454,11 @@ Pérdida de dispositivo.
 
 
 
-\---
+---
 
 
 
-\## Riesgo 02
+## Riesgo 02
 
 
 
@@ -1434,11 +1466,11 @@ Acceso físico al almacenamiento local.
 
 
 
-\---
+---
 
 
 
-\## Riesgo 03
+## Riesgo 03
 
 
 
@@ -1446,11 +1478,11 @@ Dependencia de autenticación local.
 
 
 
-\---
+---
 
 
 
-\## Riesgo 04
+## Riesgo 04
 
 
 
@@ -1458,11 +1490,11 @@ Backend inexistente.
 
 
 
-\---
+---
 
 
 
-\## Riesgo 05
+## Riesgo 05
 
 
 
@@ -1470,27 +1502,15 @@ PWA incompleta.
 
 
 
-\---
+---
 
 
 
-\# Deuda Técnica General
+# Deuda Técnica General
 
 
 
-\## Backend
-
-
-
-Pendiente.
-
-
-
-\---
-
-
-
-\## Secure Storage
+## Backend
 
 
 
@@ -1498,23 +1518,11 @@ Pendiente.
 
 
 
-\---
+---
 
 
 
-\## CI/CD
-
-
-
-Pendiente.
-
-
-
-\---
-
-
-
-\## SonarQube
+## Secure Storage
 
 
 
@@ -1522,11 +1530,35 @@ Pendiente.
 
 
 
-\---
+---
 
 
 
-\## E2E
+## CI/CD
+
+
+
+Pendiente.
+
+
+
+---
+
+
+
+## SonarQube
+
+
+
+Pendiente.
+
+
+
+---
+
+
+
+## E2E
 
 
 
@@ -1537,11 +1569,11 @@ abiertos de la APK listados en Incidencia 07.
 
 
 
-\---
+---
 
 
 
-\## PWA Completa
+## PWA Completa
 
 
 
@@ -1549,15 +1581,15 @@ Pendiente.
 
 
 
-\---
+---
 
 
 
-\# Prioridades Futuras
+# Prioridades Futuras
 
 
 
-\## Prioridad 1
+## Prioridad 1
 
 
 
@@ -1569,11 +1601,11 @@ Secure Storage.
 
 
 
-\---
+---
 
 
 
-\## Prioridad 2
+## Prioridad 2
 
 
 
@@ -1585,11 +1617,11 @@ CI/CD.
 
 
 
-\---
+---
 
 
 
-\## Prioridad 3
+## Prioridad 3
 
 
 
@@ -1601,15 +1633,15 @@ Play Store.
 
 
 
-\---
+---
 
 
 
-\# Estado General
+# Estado General
 
 
 
-\## Implementado
+## Implementado
 
 
 
@@ -1637,11 +1669,11 @@ Play Store.
 
 
 
-\---
+---
 
 
 
-\## Pendiente
+## Pendiente
 
 
 
@@ -1665,11 +1697,11 @@ Play Store.
 
 
 
-\---
+---
 
 
 
-\# Conclusión
+# Conclusión
 
 
 

@@ -151,7 +151,7 @@ duplicados por doble clic, reconexiones simultáneas o eventos repetidos de red.
 - Vitest
 - Playwright (Chrome)
 - Angular TestBed
-- 226 pruebas; cobertura de líneas 96.39 % y de sentencias 95.49 %
+- 249 pruebas; cobertura de líneas 95.97 % y de sentencias 95.11 %
 - E2E del curso: `npm run test:e2e` (Chrome visible; requiere la app desplegada)
 - E2E de la APK Android: `npm run test:e2e:apk` (APK debug instalada en teléfono o emulador conectado por `adb`; WebView por CDP, SQLite/Secure Storage y selector nativo del PDF; ver [docs/35-e2e-apk-smoke.md](docs/35-e2e-apk-smoke.md))
 - Lanzador supervisado del E2E de la APK: `npm run test:e2e:apk:guard -- -Serial <serial>` (`scripts/run-e2e-apk.ps1`, con guardián de suspensión si no hay salida en el primer minuto)

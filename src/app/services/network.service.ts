@@ -129,6 +129,12 @@ export class NetworkService {
   /**
    * URL única en cada intento: así ninguna caché (navegador o Service Worker)
    * puede responder por la red y hacer creer que hay conexión.
+   *
+   * Se usa el endpoint de versión del servicio Storage de Supabase, que
+   * responde 200 sin API key y con CORS abierto (`Access-Control-Allow-Origin: *`):
+   * antes se sondeaba `/rest/v1/`, que devuelve 401 y dejaba un error de consola
+   * en cada sondeo (cada 20 s) en la WebView. Con `mode: 'cors'` la respuesta no
+   * es opaca y se puede leer su estado (200 en línea, 5xx servicio caído).
    */
   private buildProbeUrl(): string {
     if (!this.probeOrigin) {
@@ -136,13 +142,13 @@ export class NetworkService {
     }
 
     const nonce = `${Date.now()}-${this.probeSequence += 1}`;
-    return `${this.probeOrigin}/rest/v1/?probe=${nonce}`;
+    return `${this.probeOrigin}/storage/v1/version?probe=${nonce}`;
   }
 
   /**
-   * Petición mínima al servicio que usa la app. Cualquier respuesta (aunque
-   * sea 401) demuestra que hay salida a internet; solo un error de red o el
-   * timeout significan que no la hay.
+   * Petición mínima al servicio que usa la app. Cualquier respuesta (< 500)
+   * demuestra que hay salida a internet; solo un error de red o el timeout
+   * significan que no la hay.
    */
   private async probeConnectivity(): Promise<boolean> {
     if (!this.checkConnection()) {
@@ -160,7 +166,7 @@ export class NetworkService {
     try {
       const response = await fetch(this.buildProbeUrl(), {
         method: 'HEAD',
-        mode: 'no-cors',
+        mode: 'cors',
         cache: 'no-store',
         signal: controller.signal
       });

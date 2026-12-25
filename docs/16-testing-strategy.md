@@ -1,21 +1,21 @@
-\# 16 - Testing Strategy
+# 16 - Testing Strategy
 
-> **Estado (22 de diciembre de 2026):** la suite activa tiene **226
+> **Estado (25 de diciembre de 2026):** la suite activa tiene **249
 > pruebas** que se ejecutan en Chrome real mediante Playwright, con
-> cobertura de líneas **96.39 %** y de sentencias **95.49 %** (mínimo
+> cobertura de líneas **95.97 %** y de sentencias **95.11 %** (mínimo
 > exigido: 90 %; meta actual: 95 %) y lint limpio.
-> Desde la rama \`chore/signals-zoneless\` la aplicación corre sin zone.js
+> Desde la rama `chore/signals-zoneless` la aplicación corre sin zone.js
 > (zoneless), con refresco de vista basado en signals.
 > Se ejecuta en cada build de Jenkins (Integration, Laboratory y main) y
-> en GitHub Actions. El pipeline también ejecuta 74 pruebas Pester de los
-> scripts de PowerShell. E2E sigue pendiente (Incidencia 07); las cifras
+> en GitHub Actions. El pipeline también ejecuta 82 pruebas Pester de los
+> scripts de PowerShell. E2E web y E2E de la APK implementados (ver docs/33 y docs/35); las cifras
 > históricas de este documento conservan su fecha.
 
-\# Estrategia de Pruebas
+# Estrategia de Pruebas
 
 
 
-\## Introducción
+## Introducción
 
 
 
@@ -27,23 +27,23 @@ Incluye:
 
 
 
-\- Frameworks utilizados.
+- Frameworks utilizados.
 
-\- Cobertura existente.
+- Cobertura existente.
 
-\- Casos de prueba.
+- Casos de prueba.
 
-\- Limitaciones actuales.
+- Limitaciones actuales.
 
-\- Plan futuro de calidad.
-
-
-
-\---
+- Plan futuro de calidad.
 
 
 
-\# Objetivos
+---
+
+
+
+# Objetivos
 
 
 
@@ -51,31 +51,31 @@ Las pruebas buscan garantizar:
 
 
 
-\- Estabilidad.
+- Estabilidad.
 
-\- Correcto funcionamiento.
+- Correcto funcionamiento.
 
-\- Integridad del progreso.
+- Integridad del progreso.
 
-\- Integridad de usuarios.
+- Integridad de usuarios.
 
-\- Persistencia correcta.
+- Persistencia correcta.
 
-\- Compatibilidad Android.
+- Compatibilidad Android.
 
-\- Correcto funcionamiento Offline First.
-
-
-
-\---
+- Correcto funcionamiento Offline First.
 
 
 
-\# Tecnologías de Testing
+---
 
 
 
-\## Vitest
+# Tecnologías de Testing
+
+
+
+## Vitest
 
 Framework principal de pruebas unitarias. Las suites se encuentran en
 `src/app/**/*.spec.ts`.
@@ -94,11 +94,11 @@ Ejecución y aserciones
 
 
 
-\---
+---
 
 
 
-\## Playwright
+## Playwright
 
 Vitest ejecuta las pruebas en Chrome real mediante Playwright.
 
@@ -118,11 +118,11 @@ Automatización
 
 
 
-\---
+---
 
 
 
-\## Angular TestBed
+## Angular TestBed
 
 
 
@@ -142,15 +142,15 @@ Testing Angular
 
 
 
-\---
+---
 
 
 
-\# Configuración
+# Configuración
 
 
 
-\## Archivo Principal
+## Archivo Principal
 
 
 
@@ -160,11 +160,11 @@ vitest.config.ts
 
 
 
-\---
+---
 
 
 
-\## Frameworks
+## Frameworks
 
 
 
@@ -177,11 +177,11 @@ Angular TestBed
 
 
 
-\---
+---
 
 
 
-\## Navegador de Pruebas
+## Navegador de Pruebas
 
 
 
@@ -197,11 +197,11 @@ Chrome real a través de Playwright
 
 
 
-\---
+---
 
 
 
-\## Cobertura
+## Cobertura
 
 
 
@@ -231,11 +231,11 @@ coverage/app
 
 
 
-\---
+---
 
 
 
-\# Bootstrap de Testing
+# Bootstrap de Testing
 
 
 
@@ -251,15 +251,15 @@ src/test.ts
 
 
 
-\---
+---
 
 
 
-\## Inicialización
+## Inicialización
 
-\---
+---
 
-\# Validación de accesibilidad
+# Validación de accesibilidad
 
 La fase de accesibilidad se valida junto con las pruebas funcionales y de
 compilación. Los criterios incorporados son:
@@ -382,15 +382,15 @@ platformBrowserDynamicTesting()
 
 
 
-\---
+---
 
 
 
-\# Estado Actual de Cobertura
+# Estado Actual de Cobertura
 
 
 
-\## Cobertura Existente
+## Cobertura Existente
 
 
 
@@ -400,7 +400,7 @@ La aplicación posee archivos:
 
 ```text
 
-\*.spec.ts
+*.spec.ts
 
 ```
 
@@ -410,15 +410,15 @@ para múltiples componentes.
 
 
 
-\---
+---
 
 
 
-\## Componentes Cubiertos
+## Componentes Cubiertos
 
 
 
-\### AppComponent
+### AppComponent
 
 
 
@@ -430,11 +430,11 @@ app.component.spec.ts
 
 
 
-\---
+---
 
 
 
-\### Ho\*e
+### Home
 
 
 
@@ -446,93 +446,93 @@ home.page.spec.ts
 
 
 
-\*--
+---
 
 
 
-\### Modulos
+### Modulos
 
 
 
 ```text
 
-modulos.p\*ge.spec.ts
+modulos.page.spec.ts
 
 ```
 
 
 
-\---
+---
 
 
 
-\### Encuestas\*
+### Encuestas
 
 ```text
 
 encuestas.page.spec.ts
 
-``\*
+```
 
 
 
-\---
+---
 
 
 
-\### Progreso
+### Progreso
 
 
 
 ```text
 
-progr\*so.page.spec.ts
+progreso.page.spec.ts
 
 ```
 
 
 
-\---
+---
 
 
 
-\### Cert\*ficados
+### Certificados
 
 
 
 ```text
 
-certificados.page\*spec.ts
+certificados.page.spec.ts
 
 ```
 
 
 
-\---
+---
 
 
 
-\# Tipo de Cobert\*ra Actual
+# Tipo de Cobertura Actual
 
 
 
-La mayoría de pruebas a\*tuales verifican:
+La mayoría de pruebas actuales verifican:
 
 
 
 ```typescript
 
-e\*pect(component).toBeTruthy()
+expect(component).toBeTruthy()
 
 ```
 
 
 
-\*--
+---
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
@@ -540,129 +540,130 @@ Validar:
 
 
 
-```text\*Creación de Componentes
+```text
+Creación de Componentes
 
 ```
 
 
 
-\---
+---
 
 
 
-\* Cobertura Faltante
+## Cobertura Faltante
 
 
 
-Actualmente n\* existen pruebas específicas para:\*
+Actualmente no existen pruebas específicas para:
 
-\## Login
+## Login
 
 
 
-\- Hashing
+- Hashing
 
-\- Verificació\*
+- Verificación
 
-\- Migración de credenciales
+- Migración de credenciales
 
 
 
-\---
+---
 
-\*## Registro
+## Registro
 
 
 
-\- Salt
+- Salt
 
-\- PBKDF2
+- PBKDF2
 
-\- Per\*istencia
+- Persistencia
 
 
 
-\---
+---
 
 
 
-\## StorageService
+## StorageService
 
 
 
-\* Persistencia
+- Persistencia
 
-\- Sesiones
+- Sesiones
 
-\- Progres\*
+- Progreso
 
 
 
-\---
+---
 
 
 
-\## DatabaseService
+## DatabaseService
 
 
 
-\- Creac\*ón tablas
+- Creación tablas
 
-\- SQLite
+- SQLite
 
 
 
-\---
+---
 
 
 
-\## Offlin\* Queue
+## Offline Queue
 
 
 
-\- pendingSyncQueue
+- pendingSyncQueue
 
-\- flush\*endingSyncQueue
+- flushPendingSyncQueue
 
 
 
-\---
+---
 
 
 
-\## Certifica\*os
+## Certificados
 
 
 
-\- Generación PDF
+- Generación PDF
 
-\- Descarga An\*roid
+- Descarga Android
 
 
 
-\---
+---
 
 
 
-\## Seguridad
+## Seguridad
 
 
 
-\- verifyP\*ssword
+- verifyPassword
 
-\- hashPassword
+- hashPassword
 
 
 
-\---
+---
 
 
 
-\# Estr\*tegia de Testing Recomendada
+# Estrategia de Testing Recomendada
 
 
 
-\## N\*vel 1
+## Nivel 1
 
 
 
@@ -670,7 +671,7 @@ Pruebas Unitarias.
 
 
 
-Cobertu\*a:
+Cobertura:
 
 
 
@@ -678,21 +679,22 @@ Cobertu\*a:
 
 Servicios
 
-Persistencia\*Seguridad
+Persistencia
+Seguridad
 
 ```
 
 
 
-\---
+---
 
 
 
-\## Nivel 2
+## Nivel 2
 
 
 
-Pr\*ebas de Integración.
+Pruebas de Integración.
 
 
 
@@ -700,7 +702,7 @@ Cobertura:
 
 
 
-\*``text
+```text
 
 Login
 
@@ -708,21 +710,21 @@ Registro
 
 Progreso
 
-Cer\*ificados
+Certificados
 
 ```
 
 
 
-\---
+---
 
 
 
-\## Nivel 3
+## Nivel 3
 
 
 
-Pru\*bas End To End.
+Pruebas End To End.
 
 
 
@@ -730,7 +732,7 @@ Cobertura:
 
 
 
-```te\*t
+```text
 
 Flujo completo usuario
 
@@ -738,63 +740,64 @@ Flujo completo usuario
 
 
 
-\---
+---
 
-\*# Casos de Prueba Manuales
-
-
-
-\## Reg\*stro
+# Casos de Prueba Manuales
 
 
 
-\### Objetivo
+## Registro
 
 
 
-Verificar crea\*ión usuario.
+### Objetivo
 
 
 
-\### Pasos
+Verificar creación usuario.
 
 
 
-1\. Abrir \*egistro.
-
-2\. Completar formulario.
-
-\*. Crear usuario.
+### Pasos
 
 
 
-\### Resultado es\*erado
+1. Abrir Registro.
+
+2. Completar formulario.
+
+3. Crear usuario.
+
+
+
+### Resultado esperado
 
 
 
 ```text
 
-Usuario persistido.\*```
+Usuario persistido.
+```
 
 
 
-\---
+---
 
 
 
-\# Login
+# Login
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
-Ve\*ificar autenticación.
+Verificar autenticación.
 
 
 
-\### Resulta\*o esperado
+### Resultado esperado
 
 
 
@@ -802,47 +805,47 @@ Ve\*ificar autenticación.
 
 Acceso Home.
 
-`\*`
+```
 
 
 
-\---
+---
 
 
 
-\# Logout
+# Logout
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
-Ver\*ficar cierre sesión.
+Verificar cierre sesión.
 
 
 
-\### Resultad\* esperado
+### Resultado esperado
 
 
 
 ```text
 
-Sesión eliminad\*.
+Sesión eliminada.
 
 ```
 
 
 
-\---
+---
 
 
 
-\# Enviar Dinero
+# Enviar Dinero
 
 
 
-\## Ob\*etivo
+## Objetivo
 
 
 
@@ -850,55 +853,55 @@ Validar quiz.
 
 
 
-\### Resultad\* esperado
+### Resultado esperado
 
 
 
 ```text
 
-Puntaje calcula\*o.
+Puntaje calculado.
 
 ```
 
 
 
-\---
+---
 
 
 
-\# Recibir Pagos
+# Recibir Pagos
 
 
 
-\## O\*jetivo
+## Objetivo
 
 
 
-Validar Drag \& Drop.
+Validar Drag & Drop.
 
 
 
-\### \*esultado esperado
+### Resultado esperado
 
 
 
 ```text
 
-Histori\*l actualizado.
+Historial actualizado.
 
 ```
 
 
 
-\---
+---
 
 
 
-\# Pagar S\*rvicios
+# Pagar Servicios
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
@@ -906,47 +909,47 @@ Validar:
 
 
 
-``\*text
+```text
 
 Crucigrama
 
 Sopa de Letras
 
-```\*
+```
 
-\### Resultado esperado
+### Resultado esperado
 
 
 
 ```text
 
-S\*ore actualizado.
+Score actualizado.
 
 ```
 
 
 
-\---
+---
 
 
 
-\# Simul\*ción
+# Simulación
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
-Validar persist\*ncia.
+Validar persistencia.
 
 
 
-\### Resultado esperado
+### Resultado esperado
 
 
 
-```\*ext
+```text
 
 simulation actualizado.
 
@@ -954,41 +957,42 @@ simulation actualizado.
 
 
 
-\-\*-
+---
 
 
 
-\# Encuesta
+# Encuesta
 
 
 
-\## Objetivo
+## Objetivo
 
 
 
-Valida\* almacenamiento.
+Validar almacenamiento.
 
 
 
-\### Resultado es\*erado
+### Resultado esperado
 
 
 
 ```text
 
-survey actualizado.\*```
+survey actualizado.
+```
 
 
 
-\---
+---
 
 
 
-\# Certificados
+# Certificados
 
 
 
-\## Objet\*vo
+## Objetivo
 
 
 
@@ -996,7 +1000,7 @@ Validar PDF.
 
 
 
-\### Resultado es\*erado
+### Resultado esperado
 
 
 
@@ -1004,19 +1008,19 @@ Validar PDF.
 
 Archivo generado.
 
-`\*`
+```
 
 
 
-\---
+---
 
 
 
-\# Offline Queue
+# Offline Queue
 
 
 
-\## Objeti\*o
+## Objetivo
 
 
 
@@ -1024,152 +1028,152 @@ Validar sincronización.
 
 
 
-\### Pa\*os
+### Pasos
 
 
 
-1\. Desactivar Internet.
+1. Desactivar Internet.
 
-2\. Gua\*dar encuesta.
+2. Guardar encuesta.
 
-3\. Guardar simulació\*.
+3. Guardar simulación.
 
-4\. Guardar certificado.
-
-
-
-\### Res\*ltado esperado
+4. Guardar certificado.
 
 
 
-```text
-
-pendingSyn\*Queue poblada.
-
-```
-
-
-
-\---
-
-
-
-\# Reconex\*ón
-
-
-
-\### Pasos
-
-
-
-1\. Restaurar Intern\*t.
-
-2\. Esperar sincronización.
-
-
-
-\###\*Resultado esperado
+### Resultado esperado
 
 
 
 ```text
 
-flushP\*ndingSyncQueue ejecutado.
+pendingSyncQueue poblada.
 
 ```
 
 
 
-\---\*
-
-\# Android
+---
 
 
 
-\## Objetivo
+# Reconexión
 
 
 
-Validar p\*rsistencia SQLite.
+### Pasos
 
 
 
-\### Resultado \*sperado
+1. Restaurar Internet.
+
+2. Esperar sincronización.
+
+
+
+### Resultado esperado
 
 
 
 ```text
 
-Datos disponibles\*tras reinicio.
+flushPendingSyncQueue ejecutado.
 
 ```
 
 
 
-\---
+---
+
+# Android
 
 
 
-\# Problem\*s Detectados
+## Objetivo
 
 
 
-\## Cobertura
+Validar persistencia SQLite.
 
 
 
-Actual\*ente limitada.
+### Resultado esperado
 
 
 
-\---
+```text
+
+Datos disponibles tras reinicio.
+
+```
 
 
 
-\## E2E
+---
 
 
 
-No im\*lementado.
+# Problemas Detectados
 
 
 
-\---
+## Cobertura
 
 
 
-\## Automatización\*CI/CD
+Actualmente limitada.
+
+
+
+---
+
+
+
+## E2E
+
+
+
+No implementado.
+
+
+
+---
+
+
+
+## Automatización CI/CD
 
 
 
 CI configurada en Jenkins para lint, pruebas, cobertura, análisis SonarQube,
 build Angular y build Docker, validada de extremo a extremo en los tres
 ambientes (Integration, Laboratory y main) con despliegue local y Quality
-Gate informativo. E2E permanece pendiente.
+Gate informativo. E2E web y de la APK implementados (ver docs/33 y docs/35).
 
 
 
-\---
+---
 
 
 
-\# He\*ramientas Futuras
+# Herramientas Futuras
 
 
 
-\## Playwright
+## Playwright
 
 
 
-\*ruebas E2E modernas.
+Pruebas E2E modernas.
 
 
 
-\---
+---
 
 
 
-\## Cypress
+## Cypress
 
 
 
@@ -1177,11 +1181,11 @@ Alternativa E2E.
 
 
 
-\---
+---
 
 
 
-\## SonarQube
+## SonarQube
 
 
 
@@ -1189,11 +1193,11 @@ Análisis de calidad configurado en Jenkins; pendiente confirmar una ejecución.
 
 
 
-\---
+---
 
 
 
-\## Jenkins
+## Jenkins
 
 
 
@@ -1201,15 +1205,15 @@ Pipeline CI configurada; webhook GitHub, registry y despliegue (CD) pendientes.
 
 
 
-\---
+---
 
 
 
-\# Roadmap de Testing
+# Roadmap de Testing
 
 
 
-\## Corto Plazo
+## Corto Plazo
 
 
 
@@ -1217,11 +1221,11 @@ Pruebas unitarias reales.
 
 
 
-\---
+---
 
 
 
-\## Mediano Plazo
+## Mediano Plazo
 
 
 
@@ -1229,11 +1233,11 @@ Cobertura servicios.
 
 
 
-\---
+---
 
 
 
-\## Largo Plazo
+## Largo Plazo
 
 
 
@@ -1249,11 +1253,11 @@ CI/CD.
 
 
 
-\---
+---
 
 
 
-\# Conclusión
+# Conclusión
 
 
 
@@ -1261,16 +1265,16 @@ OVA Nequi posee una infraestructura de pruebas configurada correctamente mediant
 
 
 
-\- Vitest.
+- Vitest.
 
-\- Playwright.
+- Playwright.
 
-\- Angular TestBed.
+- Angular TestBed.
 
 
 
-La suite activa contiene 226 pruebas y se ejecuta en Chrome
+La suite activa contiene 249 pruebas y se ejecuta en Chrome
 real. El reporte Istanbul se publica en `coverage/app` para la integración
-con SonarQube y alcanza 96.39 % de cobertura de líneas (95.49 % de
+con SonarQube y alcanza 95.97 % de cobertura de líneas (95.11 % de
 sentencias). Las pruebas
 unitarias no sustituyen las pruebas End To End.

@@ -6,8 +6,9 @@
 // Requisitos: adb, la APK debug instalada (p. ej. app-integration-debug.apk)
 // y la depuración de WebView habilitada (la APK debug la habilita sola).
 // Variables opcionales: E2E_APK_PACKAGE, E2E_APK_SERIAL, E2E_APK_PATH,
-// E2E_APK_KEEP_DATA, E2E_CDP_PORT, E2E_LOG_TAIL, E2E_PAGE_TIMEOUT, ADB_PATH,
-// E2E_BASE_URL, E2E_STORAGE_PREFIX, E2E_SUPABASE_HOST, E2E_RESOLVE_ONLY.
+// E2E_APK_KEEP_DATA, E2E_CDP_PORT, E2E_KEEP_FORWARD, E2E_LOG_TAIL,
+// E2E_PAGE_TIMEOUT, ADB_PATH, E2E_BASE_URL, E2E_STORAGE_PREFIX,
+// E2E_SUPABASE_HOST, E2E_RESOLVE_ONLY.
 // Documentación: docs/35-e2e-apk-smoke.md
 //
 // La WebView de la APK se controla por CDP
@@ -106,11 +107,20 @@ const installedPackages = adbShell('pm list packages io.github.gustavof16.ovaneq
   .map(line => line.replace(/^package:/, '').trim())
   .filter(Boolean);
 
-const pkg = process.env.E2E_APK_PACKAGE
-  || packageCandidates.find(candidate => installedPackages.includes(candidate));
+const installedCandidates = packageCandidates.filter(candidate => installedPackages.includes(candidate));
+const requestedPackage = process.env.E2E_APK_PACKAGE;
+if (!requestedPackage && installedCandidates.length > 1) {
+  throw new Error(
+    `Hay varias APK de OVA Nequi instaladas (${installedCandidates.join(', ')}). Define E2E_APK_PACKAGE con la que quieras probar.`
+  );
+}
+
+const pkg = requestedPackage || installedCandidates[0];
 if (!pkg || !installedPackages.includes(pkg)) {
   throw new Error(
-    `No está instalada ninguna APK de OVA Nequi (instaladas: ${installedPackages.join(', ') || 'ninguna'}). Instálala con "adb install -r <apk>" o define E2E_APK_PATH.`
+    requestedPackage
+      ? `La APK ${requestedPackage} no está instalada (instaladas: ${installedPackages.join(', ') || 'ninguna'}).`
+      : `No está instalada ninguna APK de OVA Nequi (instaladas: ${installedPackages.join(', ') || 'ninguna'}). Instálala con "adb install -r <apk>" o define E2E_APK_PATH.`
   );
 }
 
@@ -133,7 +143,22 @@ const environmentName = expectedPrefix.split(':')[1] || environmentEntry.namespa
 const dbName = `ova_nequi_db_${environmentEntry.namespace}`;
 const cdpPort = Number(process.env.E2E_CDP_PORT || 9222);
 const keepData = process.env.E2E_APK_KEEP_DATA === '1';
+const keepForward = process.env.E2E_KEEP_FORWARD === '1';
 const pageTimeout = Number(process.env.E2E_PAGE_TIMEOUT || 45000);
+
+// Al terminar (también si la prueba falla) se retira el reenvío local del puerto
+// CDP que haya creado esta corrida. Con E2E_KEEP_FORWARD=1 se conserva para
+// inspeccionar la WebView después. Se registra solo cuando se crea el reenvío,
+// para no tocar un forward ajeno en una ejecución que no llega a usarlo (por
+// ejemplo E2E_RESOLVE_ONLY=1).
+let forwardCleanupRegistered = false;
+const registerForwardCleanup = () => {
+  if (keepForward || forwardCleanupRegistered) return;
+  forwardCleanupRegistered = true;
+  process.once('exit', () => {
+    adb(['forward', '--remove', `tcp:${cdpPort}`], { allowFail: true, timeout: 15000 });
+  });
+};
 
 const deviceInfo = {
   serial,
@@ -288,6 +313,7 @@ const forwardDevtools = async (timeoutMs = 180000) => {
       if (unix.includes(`@webview_devtools_remote_${pid}`)) {
         adb(['forward', '--remove', `tcp:${cdpPort}`], { allowFail: true });
         adb(['forward', `tcp:${cdpPort}`, `localabstract:webview_devtools_remote_${pid}`]);
+        registerForwardCleanup();
         console.log(`  [cdp] WebView de ${pkg} (pid ${pid}) reenviada a tcp:${cdpPort}`);
         return pid;
       }
@@ -602,14 +628,18 @@ const waitForTopActivity = async (pattern, description, timeoutMs = 60000) => {
   }
   throw new Error(`Timeout esperando ${description} (última actividad: ${topActivity() || 'desconocida'})`);
 };
+// Archivo temporal propio en /data/local/tmp (no en el almacenamiento compartido);
+// se borra después de cada lectura para no dejar residuos en el dispositivo.
+const uiDumpPath = '/data/local/tmp/ova-e2e-window.xml';
 const dumpUi = async () => {
   let xml = '';
   for (let attempt = 0; attempt < 3; attempt++) {
-    adbShell('uiautomator dump /sdcard/window.xml', { allowFail: true, timeout: 60000 });
-    xml = adbShell('cat /sdcard/window.xml', { allowFail: true });
+    adbShell(`uiautomator dump ${uiDumpPath}`, { allowFail: true, timeout: 60000 });
+    xml = adbShell(`cat ${uiDumpPath}`, { allowFail: true });
     if (xml.includes('<node')) break;
     await sleep(700);
   }
+  adbShell(`rm -f ${uiDumpPath}`, { allowFail: true });
   const nodes = [];
   for (const match of xml.matchAll(/<node\b[^>]*>/g)) {
     const tag = match[0];
@@ -1466,18 +1496,40 @@ await check('Certificado: PDF nativo (selector de documentos) sin escribir en Su
   const picker = await waitForTopActivity(/documentsui/i, 'el selector de documentos para guardar el PDF', 60000);
   console.log(`  [sistema] ${picker}`);
 
-  const nodes = await dumpUi();
-  const saveNode = nodes.find(node => node.resourceId === 'android:id/button1')
+  const findSaveNode = nodes => nodes.find(node => node.resourceId === 'android:id/button1')
     || nodes.find(node => /^(SAVE|Save|Guardar)$/i.test(node.text));
-  assert(saveNode, `no se encontró el botón Guardar del selector: ${nodes.filter(node => node.text).map(node => node.text).join(' | ')}`);
+
+  // En emuladores lentos la barra inferior del selector (nombre + SAVE) tarda en
+  // aparecer: se sondea la jerarquía hasta 25 s en lugar de leerla una sola vez.
+  let nodes = [];
+  let saveNode = null;
+  const saveDeadline = Date.now() + 25000;
+  while (Date.now() < saveDeadline) {
+    nodes = await dumpUi();
+    saveNode = findSaveNode(nodes);
+    if (saveNode) break;
+    await sleep(700);
+  }
+  if (!saveNode) {
+    // Si el selector quedó abierto, se cierra para no bloquear los pasos siguientes.
+    if (/documentsui/i.test(topActivity())) {
+      adbShell('input keyevent 4', { allowFail: true });
+    }
+    throw new Error(`no se encontró el botón Guardar del selector: ${nodes.filter(node => node.text).map(node => node.text).join(' | ')}`);
+  }
   tapBounds(saveNode.bounds);
 
   // Si el archivo ya existe, el selector pide reemplazarlo.
-  await sleep(1500);
-  if (/documentsui/i.test(topActivity())) {
+  const replaceDeadline = Date.now() + 5000;
+  while (Date.now() < replaceDeadline) {
+    await sleep(500);
+    if (!/documentsui/i.test(topActivity())) break;
     const dialogNodes = await dumpUi();
     const replaceNode = dialogNodes.find(node => /^(REPLACE|Replace|OK|Reemplazar)$/i.test(node.text));
-    if (replaceNode) tapBounds(replaceNode.bounds);
+    if (replaceNode) {
+      tapBounds(replaceNode.bounds);
+      break;
+    }
   }
 
   await scope.getByText('PDF guardado correctamente').waitFor({ timeout: 60000 });
@@ -1839,19 +1891,42 @@ await check('Cerrar sesión: cancelar mantiene la sesión y confirmar redirige a
 });
 
 await check('Sesión expirada (24 h): se cierra y se pide login', async () => {
+  const waitForExpiredToast = () => waitForCondition('toast de sesión expirada', async () => {
+    const message = await page.locator('ion-toast').first().evaluate(el => String(el.message || '')).catch(() => '');
+    return message.includes('Sesión expirada');
+  }, 10000);
+  const expireStoredLogin = async () => {
+    const storedLogin = await readJsonLocal(`${expectedPrefix}login`);
+    // La app compara `expires` con el reloj del dispositivo: el teléfono puede tener
+    // una hora distinta a la del equipo que ejecuta la prueba, así que el vencimiento
+    // se calcula con el reloj de la propia WebView.
+    const deviceNow = await page.evaluate(() => Date.now());
+    const expiredLogin = { ...(storedLogin || {}), expires: deviceNow - 60 * 1000 };
+    await writeLocal(`${expectedPrefix}login`, JSON.stringify(expiredLogin));
+  };
+
+  // 1) Sesión vencida al recargar una ruta privada: la guarda redirige al login
   await loginFromUi(testEmailB);
-  const storedLogin = await readJsonLocal(`${expectedPrefix}login`);
-  // La app compara `expires` con el reloj del dispositivo: el teléfono puede tener
-  // una hora distinta a la del equipo que ejecuta la prueba, así que el vencimiento
-  // se calcula con el reloj de la propia WebView.
-  const deviceNow = await page.evaluate(() => Date.now());
-  const expiredLogin = { ...(storedLogin || {}), expires: deviceNow - 60 * 1000 };
-  await writeLocal(`${expectedPrefix}login`, JSON.stringify(expiredLogin));
+  await expireStoredLogin();
   await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded' });
   await page.waitForURL('**/login', { timeout: 15000 });
   const loginAfter = await readLocal(loginKey);
   assert(!loginAfter || loginAfter === '' || loginAfter === '""', `la clave login debería quedar vacía tras expirar: ${loginAfter}`);
-  return 'sesión con expires vencido → login vacío y redirección a /login';
+  await waitForExpiredToast();
+
+  // 2) Con la página ya abierta (sin navegar): un interruptor de Configuración consulta
+  //    la sesión, la app la cierra y debe volver sola al login con el aviso.
+  await loginFromUi(testEmailB);
+  await openPage(`${baseUrl}/configuracion`, { waitUntil: 'domcontentloaded' });
+  await page.locator('app-configuracion').getByRole('heading', { name: 'Opciones de accesibilidad' }).waitFor({ timeout: 15000 });
+  await expireStoredLogin();
+  await page.locator('ion-toggle[aria-label="Activar modo oscuro"]').click();
+  await page.waitForURL('**/login', { timeout: 15000 });
+  const loginAfterOpenPage = await readLocal(loginKey);
+  assert(!loginAfterOpenPage || loginAfterOpenPage === '' || loginAfterOpenPage === '""', `la clave login debería quedar vacía tras expirar con la página abierta: ${loginAfterOpenPage}`);
+  await waitForExpiredToast();
+
+  return 'sesión con expires vencido → login vacío y redirección a /login (también en página abierta) con aviso "Sesión expirada"';
 });
 
 await page.screenshot({ path: join(evidenceDir, '13-final.png') });
@@ -1926,33 +2001,25 @@ failedRequests.forEach(entry => console.log(`  fallida: ${entry}`));
 console.log(`Respuestas HTTP >= 400: ${httpErrors.length}`);
 httpErrors.forEach(entry => console.log(`  http: ${entry}`));
 
-const expectedHttp = entry => /^\d{3} .*\/rest\/v1\/\?probe=/.test(entry);
+// Sondeo de conectividad: las APK anteriores sondeaban /rest/v1/ (401) y las
+// actuales /storage/v1/version (200); se aceptan ambos por compatibilidad.
+const expectedHttp = entry => /^\d{3} .*\/(?:rest\/v1\/|storage\/v1\/version)\?probe=/.test(entry);
 const unexpectedHttp = httpErrors.filter(entry => !expectedHttp(entry));
 // ERR_INTERNET_DISCONNECTED es esperado mientras la prueba se pone en modo sin conexión.
 const transientNet = /net::ERR_CONNECTION_RESET|net::ERR_CONNECTION_REFUSED|net::ERR_EMPTY_RESPONSE|net::ERR_INTERNET_DISCONNECTED/;
 const environmentNetIssues = failedRequests.filter(entry => transientNet.test(entry));
-// La WebView de Android pide la portada por defecto de cada <video> con un esquema
-// propio (android-webview-video-poster:) y el propio navegador la bloquea por CORS:
-// deja un aviso de CORS y un "Failed to load resource" por cada página con video.
-// No es un recurso de la app (ver docs/17); se reportan aparte y no cuentan como fallo.
-const webViewNotice = /android-webview-video-poster/;
-const entryTime = entry => Date.parse((entry.match(/@ (\d{4}-\d{2}-\d{2}T[\d:.]+Z)\s*$/) || [])[1] || '') || 0;
-const webViewConsoleCors = consoleErrors.filter(entry => webViewNotice.test(entry));
-// El aviso de CORS va seguido, en el mismo instante, de un "Failed to load resource:
-// net::ERR_FAILED" que no incluye la URL; se asocia por cercanía temporal.
-const isWebViewConsoleNotice = entry => webViewNotice.test(entry)
-  || (/Failed to load resource: net::ERR_FAILED/.test(entry)
-    && webViewConsoleCors.some(cors => Math.abs(entryTime(cors) - entryTime(entry)) <= 1000));
-const webViewConsole = consoleErrors.filter(entry => isWebViewConsoleNotice(entry));
-const webViewFailed = failedRequests.filter(entry => webViewNotice.test(entry));
+// La WebView de Android pedía la portada por defecto de los <video> sin `poster`
+// (android-webview-video-poster:) y la bloqueaba por CORS. Desde que la app define
+// `poster="assets/video-poster.svg"` esos avisos ya no deben aparecer: si
+// reaparecen cuentan como fallo (error de consola y petición fallida no exentos).
 const transientConsole = consoleErrors.filter(entry => /Failed to load resource: net::ERR_CONNECTION_RESET|Failed to load resource: net::ERR_INTERNET_DISCONNECTED/.test(entry));
 const unexpectedFailed = failedRequests.filter(entry =>
-  !entry.includes('net::ERR_ABORTED') && !transientNet.test(entry) && !webViewNotice.test(entry)
+  !entry.includes('net::ERR_ABORTED') && !transientNet.test(entry)
 );
-// El sondeo de conectividad usa la raíz de Supabase, que responde 401/504 según el gateway.
+// El sondeo de conectividad actual usa /storage/v1/version (200); las APK anteriores
+// usaban /rest/v1/ (401/504 según el gateway) y esos códigos siguen clasificados.
 const probeConsole = consoleErrors.filter(entry => /Failed to load resource: the server responded with a status of (401|504)/.test(entry));
 const unexpectedConsole = consoleErrors.filter(entry =>
-  !isWebViewConsoleNotice(entry) &&
   !/Failed to load resource: the server responded with a status of (401|504)/.test(entry) &&
   !/Failed to load resource: net::ERR_CONNECTION_RESET/.test(entry) &&
   !/Failed to load resource: net::ERR_INTERNET_DISCONNECTED/.test(entry)
@@ -1960,7 +2027,6 @@ const unexpectedConsole = consoleErrors.filter(entry =>
 
 console.log(`\nIncidencias de red transitorias (no cuentan como fallo): ${environmentNetIssues.length + transientConsole.length}.`);
 console.log(`Mensajes de consola del sondeo de conectividad (esperados): ${probeConsole.length}.`);
-console.log(`Avisos de la WebView de Android por la portada por defecto de los videos (no cuentan como fallo): ${webViewConsole.length + webViewFailed.length}.`);
 
 const failures =
   results.filter(result => !result.ok).length +

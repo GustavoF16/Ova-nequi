@@ -18,82 +18,88 @@
       </div>
     }
 
-    <div
-      class="progress-group"
-      role="group"
-      aria-label="Progreso general del curso"
-      aria-live="polite">
-      <div class="progress-bar">
-        <div
-          class="progress-fill"
-          [style.width.%]="progreso() * 100"
-          role="progressbar"
-          [attr.aria-valuenow]="progreso() * 100"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          aria-label="Porcentaje de progreso del curso">
-        </div>
+    @if (cargando()) {
+      <div class="status-note" role="status">
+        Cargando tu progreso…
       </div>
-
-      <div class="progress-value" aria-atomic="true">
-        {{ progreso() * 100 | number:'1.0-0' }}%
-      </div>
-    </div>
-
-    <div class="modules-list">
-      @for (key of moduleKeys; track key) {
-        <div class="module-card">
-          <div class="module-info">
-            <h3>{{ moduleLabels[key] }}</h3>
-            <p>
-              {{
-              key === 'modulos'
-              ? 'Aprende los conceptos básicos de Nequi.'
-              : key === 'sendMoney'
-              ? 'Sigue la guía práctica y valida lo aprendido enviando dinero de forma segura.'
-              : key === 'receivePayments'
-              ? 'Practica cómo recibir dinero con una actividad interactiva.'
-              : key === 'payServices'
-              ? 'Resuelve crucigrama y sopa de letras para dominar los pagos de servicios.'
-              : key === 'simulation'
-              ? 'Ejecuta una prueba práctica de envío de dinero.'
-              : key === 'survey'
-              ? 'Comparte tu experiencia para continuar.'
-              : 'Genera tu certificado de cierre.'
-              }}
-            </p>
-            <p class="module-percentage">
-              Progreso: {{ getModuleProgress(key) * 100 | number:'1.0-0' }}%
-            </p>
+    } @else {
+      <div
+        class="progress-group"
+        role="group"
+        aria-label="Progreso general del curso"
+        aria-live="polite">
+        <div class="progress-bar">
+          <div
+            class="progress-fill"
+            [style.width.%]="progreso() * 100"
+            role="progressbar"
+            [attr.aria-valuenow]="progreso() * 100"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-label="Porcentaje de progreso del curso">
           </div>
-          @if (getModuleProgress(key) === 0) {
-            <span
-              class="module-status not-started"
-              >
-              No iniciado
-            </span>
-          }
-          @if (getModuleProgress(key) > 0 && getModuleProgress(key) < 1) {
-            <span
-              class="module-status in-progress"
-              >
-              En progreso
-            </span>
-          }
-          @if (getModuleProgress(key) >= 1) {
-            <span
-              class="module-status completed"
-              >
-              Completado
-            </span>
-          }
         </div>
-      }
-    </div>
 
-    <div class="status-note" role="status">
-      {{ mensaje() }}
-    </div>
+        <div class="progress-value" aria-atomic="true">
+          {{ progreso() * 100 | number:'1.0-0' }}%
+        </div>
+      </div>
+
+      <div class="modules-list">
+        @for (key of moduleKeys; track key) {
+          <div class="module-card">
+            <div class="module-info">
+              <h3>{{ moduleLabels[key] }}</h3>
+              <p>
+                {{
+                key === 'modulos'
+                ? 'Aprende los conceptos básicos de Nequi.'
+                : key === 'sendMoney'
+                ? 'Sigue la guía práctica y valida lo aprendido enviando dinero de forma segura.'
+                : key === 'receivePayments'
+                ? 'Practica cómo recibir dinero con una actividad interactiva.'
+                : key === 'payServices'
+                ? 'Resuelve crucigrama y sopa de letras para dominar los pagos de servicios.'
+                : key === 'simulation'
+                ? 'Ejecuta una prueba práctica de envío de dinero.'
+                : key === 'survey'
+                ? 'Comparte tu experiencia para continuar.'
+                : 'Genera tu certificado de cierre.'
+                }}
+              </p>
+              <p class="module-percentage">
+                Progreso: {{ getModuleProgress(key) * 100 | number:'1.0-0' }}%
+              </p>
+            </div>
+            @if (getModuleProgress(key) === 0) {
+              <span
+                class="module-status not-started"
+                >
+                No iniciado
+              </span>
+            }
+            @if (getModuleProgress(key) > 0 && getModuleProgress(key) < 1) {
+              <span
+                class="module-status in-progress"
+                >
+                En progreso
+              </span>
+            }
+            @if (getModuleProgress(key) >= 1) {
+              <span
+                class="module-status completed"
+                >
+                Completado
+              </span>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="status-note" role="status">
+        {{ mensaje() }}
+      </div>
+    }
 
     <div class="back-button-wrapper">
       <ion-button

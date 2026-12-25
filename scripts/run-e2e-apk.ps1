@@ -17,7 +17,7 @@
   Documentacion completa: docs/35-e2e-apk-smoke.md
 
 .EXAMPLE
-  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-e2e-apk.ps1 -Serial 171961563R003168
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-e2e-apk.ps1 -Serial <serial>
 
 .EXAMPLE
   $env:E2E_APK_SERIAL='emulator-5554'; npm run test:e2e:apk:guard
@@ -188,7 +188,19 @@ try {
     "===== RESUMEN EJECUTADO (duracion $([int]((Get-Date) - $t0).TotalSeconds) s, exit=$exitCode) ====="
     if (Test-Path -LiteralPath $LogFile) {
       Get-Content -Path $LogFile -Encoding UTF8 | Where-Object {
-        $_ -match '^  (OK|FAIL) ' -or $_ -match '^RESULTADO' -or $_ -match '^Dispositivo:' -or $_ -match '^Paquete:' -or $_ -match '^Evidencias:' -or $_ -match '^Supabase observado' -or $_ -match '^Escrituras API' -or $_ -match 'conexion' -or $_ -match '^(Avisos|Incidencias|Mensajes) de '
+        $_ -match '^  (OK|FAIL) ' -or
+        $_ -match '^RESULTADO' -or
+        $_ -match '^(Dispositivo|Paquete|URL|Usuario de prueba|Segundo usuario de prueba|Evidencias|Memoria):' -or
+        $_ -match '^Supabase observado' -or
+        $_ -match '^Escrituras API' -or
+        $_ -match '^Intentos POST API' -or
+        $_ -match '^Env.os omitidos por idempotencia' -or
+        $_ -match '^syncedOps' -or
+        $_ -match '^Errores de consola' -or
+        $_ -match '^Errores de p.gina' -or
+        $_ -match '^Peticiones fallidas' -or
+        $_ -match '^Respuestas HTTP' -or
+        $_ -match '^(Avisos|Incidencias|Mensajes) de '
       }
     }
     "Log completo: $LogFile"

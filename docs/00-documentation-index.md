@@ -1,8 +1,8 @@
-\# 00 - Documentation Index
+# 00 - Documentation Index
 
 
 
-\# OVA Nequi Documentation Index
+# OVA Nequi Documentation Index
 
 > **Línea base vigente:** consultar primero
 > [`26-current-state-baseline.md`](./26-current-state-baseline.md). Este
@@ -18,7 +18,7 @@
 
 
 
-\## Introducción
+## Introducción
 
 
 
@@ -30,19 +30,19 @@ Su propósito es servir como punto único de entrada para cualquier persona que 
 
 
 
-\- Comprender el proyecto.
+- Comprender el proyecto.
 
-\- Mantener el sistema.
+- Mantener el sistema.
 
-\- Implementar nuevas funcionalidades.
+- Implementar nuevas funcionalidades.
 
-\- Corregir errores.
+- Corregir errores.
 
-\- Desplegar la aplicación.
+- Desplegar la aplicación.
 
-\- Actualizar dependencias.
+- Actualizar dependencias.
 
-\- Planificar futuras versiones.
+- Planificar futuras versiones.
 
 
 
@@ -50,11 +50,11 @@ Toda la documentación oficial debe mantenerse actualizada y alineada con este �
 
 
 
-\---
+---
 
-\# Documento de Estado Vigente
+# Documento de Estado Vigente
 
-\## 26 - Línea Base Técnica Actual
+## 26 - Línea Base Técnica Actual
 
 ```text
 
@@ -71,19 +71,19 @@ Incluye:
 - Comandos reproducibles.
 - Límites actuales y orden recomendado de trabajo.
 
-\---
+---
 
 
 
-\# Visión General
+# Visión General
 
 
 
-\## Documentación de Negocio
+## Documentación de Negocio
 
 
 
-\### 01 - Executive Summary
+### 01 - Executive Summary
 
 
 
@@ -103,21 +103,21 @@ Incluye:
 
 
 
-\- Objetivos.
+- Objetivos.
 
-\- Alcance.
+- Alcance.
 
-\- Estado actual.
+- Estado actual.
 
-\- Tecnologías.
-
-
-
-\---
+- Tecnologías.
 
 
 
-\### 02 - Business Context
+---
+
+
+
+### 02 - Business Context
 
 
 
@@ -137,23 +137,23 @@ Incluye:
 
 
 
-\- Problema identificado.
+- Problema identificado.
 
-\- Público objetivo.
+- Público objetivo.
 
-\- Inclusión digital.
+- Inclusión digital.
 
-\- Personas adultas mayores con discapacidad auditiva.
+- Personas adultas mayores con discapacidad auditiva.
 
-\- Beneficios esperados.
-
-
-
-\---
+- Beneficios esperados.
 
 
 
-\### 03 - Functional Requirements
+---
+
+
+
+### 03 - Functional Requirements
 
 
 
@@ -173,27 +173,27 @@ Incluye:
 
 
 
-\- RF01 a RF20.
+- RF01 a RF20.
 
-\- Estado de implementación.
+- Estado de implementación.
 
-\- Accesibilidad.
+- Accesibilidad.
 
-\- Persistencia.
+- Persistencia.
 
-\- Seguridad.
-
-
-
-\---
+- Seguridad.
 
 
 
-\# Arquitectura
+---
 
 
 
-\### 04 - System Architecture
+# Arquitectura
+
+
+
+### 04 - System Architecture
 
 
 
@@ -213,25 +213,25 @@ Incluye:
 
 
 
-\- Capas.
+- Capas.
 
-\- Componentes.
+- Componentes.
 
-\- Android.
+- Android.
 
-\- Docker.
+- Docker.
 
-\- Persistencia.
+- Persistencia.
 
-\- Seguridad.
-
-
-
-\---
+- Seguridad.
 
 
 
-\### 05 - Repository Inventory
+---
+
+
+
+### 05 - Repository Inventory
 
 
 
@@ -247,11 +247,11 @@ Inventario completo de carpetas y archivos.
 
 
 
-\---
+---
 
 
 
-\### 06 - Frontend Architecture
+### 06 - Frontend Architecture
 
 
 
@@ -271,21 +271,21 @@ Incluye:
 
 
 
-\- Routing.
+- Routing.
 
-\- Componentes.
+- Componentes.
 
-\- Diseño visual.
+- Diseño visual.
 
-\- Responsive.
-
-
-
-\---
+- Responsive.
 
 
 
-\### 07 - Services Architecture
+---
+
+
+
+### 07 - Services Architecture
 
 
 
@@ -305,25 +305,25 @@ Incluye:
 
 
 
-\- StorageService.
+- StorageService.
 
-\- DatabaseService.
+- DatabaseService.
 
-\- NetworkService.
+- NetworkService.
 
-\- ApiService.
-
-
-
-\---
+- ApiService.
 
 
 
-\# Persistencia
+---
 
 
 
-\### 08 - Storage and Database
+# Persistencia
+
+
+
+### 08 - Storage and Database
 
 
 
@@ -343,23 +343,23 @@ Incluye:
 
 
 
-\- SQLite.
+- SQLite.
 
-\- LocalStorage.
+- LocalStorage.
 
-\- Configuración.
+- Configuración.
 
-\- Usuarios.
+- Usuarios.
 
-\- Offline Queue.
-
-
-
-\---
+- Offline Queue.
 
 
 
-\### 09 - Offline First Strategy
+---
+
+
+
+### 09 - Offline First Strategy
 
 
 
@@ -379,25 +379,25 @@ Incluye:
 
 
 
-\- pendingSyncQueue.
+- pendingSyncQueue.
 
-\- Reconexión.
+- Reconexión.
 
-\- Sincronización.
+- Sincronización.
 
-\- Riesgos.
-
-
-
-\---
+- Riesgos.
 
 
 
-\# Seguridad
+---
 
 
 
-\### 10 - Security Architecture
+# Seguridad
+
+
+
+### 10 - Security Architecture
 
 
 
@@ -417,27 +417,27 @@ Incluye:
 
 
 
-\- PBKDF2.
+- PBKDF2.
 
-\- SHA-256.
+- SHA-256.
 
-\- Salt.
+- Salt.
 
-\- Login.
+- Login.
 
-\- Sesiones.
-
-
-
-\---
+- Sesiones.
 
 
 
-\# Funcionalidad
+---
 
 
 
-\### 11 - Modules Detailed
+# Funcionalidad
+
+
+
+### 11 - Modules Detailed
 
 
 
@@ -453,33 +453,33 @@ Documentación funcional de:
 
 
 
-\- Login.
+- Login.
 
-\- Registro.
+- Registro.
 
-\- Configuración.
+- Configuración.
 
-\- Enviar Dinero.
+- Enviar Dinero.
 
-\- Recibir Pagos.
+- Recibir Pagos.
 
-\- Pagar Servicios.
+- Pagar Servicios.
 
-\- Simulación.
+- Simulación.
 
-\- Encuesta.
+- Encuesta.
 
-\- Progreso.
+- Progreso.
 
-\- Certificados.
-
-
-
-\---
+- Certificados.
 
 
 
-\### 12 - User Flows
+---
+
+
+
+### 12 - User Flows
 
 
 
@@ -499,27 +499,27 @@ Incluye:
 
 
 
-\- Registro.
+- Registro.
 
-\- Login.
+- Login.
 
-\- Progreso.
+- Progreso.
 
-\- Certificados.
+- Certificados.
 
-\- Offline.
-
-
-
-\---
+- Offline.
 
 
 
-\# Plataforma
+---
 
 
 
-\### 13 - PWA Architecture
+# Plataforma
+
+
+
+### 13 - PWA Architecture
 
 
 
@@ -539,21 +539,21 @@ Incluye:
 
 
 
-\- Service Worker.
+- Service Worker.
 
-\- Manifest.
+- Manifest.
 
-\- NGSW.
+- NGSW.
 
-\- Estado actual.
-
-
-
-\---
+- Estado actual.
 
 
 
-\### 14 - Android Platform
+---
+
+
+
+### 14 - Android Platform
 
 
 
@@ -573,21 +573,21 @@ Incluye:
 
 
 
-\- Capacitor.
+- Capacitor.
 
-\- Gradle.
+- Gradle.
 
-\- Android SDK.
+- Android SDK.
 
-\- Persistencia móvil.
-
-
-
-\---
+- Persistencia móvil.
 
 
 
-\### 15 - Docker Deployment
+---
+
+
+
+### 15 - Docker Deployment
 
 
 
@@ -607,25 +607,25 @@ Incluye:
 
 
 
-\- Dockerfile.
+- Dockerfile.
 
-\- Docker Compose.
+- Docker Compose.
 
-\- Nginx.
+- Nginx.
 
-\- Publicación.
-
-
-
-\---
+- Publicación.
 
 
 
-\# Calidad
+---
 
 
 
-\### 16 - Testing Strategy
+# Calidad
+
+
+
+### 16 - Testing Strategy
 
 
 
@@ -645,21 +645,21 @@ Incluye:
 
 
 
-\- Vitest.
+- Vitest.
 
-\- Cobertura Istanbul.
+- Cobertura Istanbul.
 
-\- Cobertura.
+- Cobertura.
 
-\- Roadmap Testing.
-
-
-
-\---
+- Roadmap Testing.
 
 
 
-\### 17 - Known Issues and Technical Debt
+---
+
+
+
+### 17 - Known Issues and Technical Debt
 
 
 
@@ -675,25 +675,25 @@ Inventario oficial de:
 
 
 
-\- Bugs.
+- Bugs.
 
-\- Riesgos.
+- Riesgos.
 
-\- Pendientes.
+- Pendientes.
 
-\- Deuda técnica.
-
-
-
-\---
+- Deuda técnica.
 
 
 
-\# Planeación
+---
 
 
 
-\### 18 - Roadmap
+# Planeación
+
+
+
+### 18 - Roadmap
 
 
 
@@ -709,11 +709,11 @@ Plan de evolución futura.
 
 
 
-\---
+---
 
 
 
-\### 19 - Change History
+### 19 - Change History
 
 
 
@@ -729,15 +729,15 @@ Historial de cambios del proyecto.
 
 
 
-\---
+---
 
 
 
-\# Desarrollo
+# Desarrollo
 
 
 
-\### 20 - Development Guide
+### 20 - Development Guide
 
 
 
@@ -753,11 +753,11 @@ Guía para desarrolladores.
 
 
 
-\---
+---
 
 
 
-\### 21 - API Reference
+### 21 - API Reference
 
 
 
@@ -773,11 +773,11 @@ Referencia de integración API.
 
 
 
-\---
+---
 
 
 
-\### 22 - Storage Reference
+### 22 - Storage Reference
 
 
 
@@ -793,11 +793,11 @@ Diccionario oficial de persistencia.
 
 
 
-\---
+---
 
 
 
-\### 23 - Maintenance Guide
+### 23 - Maintenance Guide
 
 
 
@@ -813,11 +813,11 @@ Guía de mantenimiento.
 
 
 
-\---
+---
 
 
 
-\### 24 - CI/CD Strategy
+### 24 - CI/CD Strategy
 
 
 
@@ -831,7 +831,7 @@ docs/24-ci-cd-strategy.md
 
 Estado de CI con Jenkins/SonarQube y pendientes de webhook, registry y despliegue.
 
-\---
+---
 
 ### 27 - Informe de integración de CI y entrega académica
 
@@ -953,13 +953,13 @@ docs/evidencias/sonarqube/
 
 Capturas compartidas del Overview, Quality Gate, métricas e issues abiertos.
 
-\---
+---
 
-\# Auditoría
+# Auditoría
 
 
 
-\### 25 - Audit Report
+### 25 - Audit Report
 
 
 
@@ -975,15 +975,15 @@ Resultado de la auditoría completa del proyecto.
 
 
 
-\---
+---
 
 
 
-\# Documentación Histórica
+# Documentación Histórica
 
 
 
-\## Implementation Gap Report
+## Implementation Gap Report
 
 
 
@@ -999,11 +999,11 @@ Evaluación histórica de brechas de implementación.
 
 
 
-\---
+---
 
 
 
-\## Testing Instructions
+## Testing Instructions
 
 
 
@@ -1019,89 +1019,89 @@ Instrucciones históricas de pruebas.
 
 
 
-\---
+---
 
 
 
-\# Orden Recomendado de Lectura
+# Orden Recomendado de Lectura
 
 
 
-\## Para entender el proyecto
+## Para entender el proyecto
 
 
 
-1\. Executive Summary
+1. Executive Summary
 
-2\. Business Context
+2. Business Context
 
-3\. Functional Requirements
+3. Functional Requirements
 
-4\. System Architecture
-
-
-
-\---
+4. System Architecture
 
 
 
-\## Para desarrollar
+---
 
 
 
-1\. Repository Inventory
-
-2\. Frontend Architecture
-
-3\. Services Architecture
-
-4\. Storage Reference
-
-5\. Development Guide
+## Para desarrollar
 
 
 
-\---
+1. Repository Inventory
+
+2. Frontend Architecture
+
+3. Services Architecture
+
+4. Storage Reference
+
+5. Development Guide
 
 
 
-\## Para despliegue
+---
 
 
 
-1\. Android Platform
-
-2\. Docker Deployment
-
-3\. PWA Architecture
+## Para despliegue
 
 
 
-\---
+1. Android Platform
+
+2. Docker Deployment
+
+3. PWA Architecture
 
 
 
-\## Para mantenimiento
+---
 
 
 
-1\. Known Issues and Technical Debt
-
-2\. Roadmap
-
-3\. Audit Report
+## Para mantenimiento
 
 
 
-\---
+1. Known Issues and Technical Debt
+
+2. Roadmap
+
+3. Audit Report
 
 
 
-\# Estado de la Documentación
+---
 
 
 
-\## Cobertura Actual
+# Estado de la Documentación
+
+
+
+## Cobertura Actual
 
 
 
@@ -1149,11 +1149,11 @@ Instrucciones históricas de pruebas.
 
 
 
-\---
+---
 
 
 
-\# Conclusión
+# Conclusión
 
 
 

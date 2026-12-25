@@ -42,7 +42,7 @@ npm run test:e2e
 node scripts/e2e-web-smoke.mjs
 
 # para la APK instalada en un teléfono o emulador (ver sección siguiente):
-$env:E2E_APK_SERIAL='171961563R003168'
+$env:E2E_APK_SERIAL='<serial>'
 npm run test:e2e:apk
 ```
 
@@ -108,7 +108,7 @@ Uso rápido y lanzador supervisado:
 
 ```powershell
 # Corrida directa (mismo formato de salida y evidencias que el E2E web)
-$env:E2E_APK_SERIAL='171961563R003168'
+$env:E2E_APK_SERIAL='<serial>'
 npm run test:e2e:apk
 
 # Solo ver qué dispositivo, paquete y ambiente resolvería (no toca nada)
@@ -118,7 +118,7 @@ Remove-Item Env:E2E_RESOLVE_ONLY
 
 # Lanzador con latido cada 15 s y guardián: suspende solo (exit 124) si en el
 # primer minuto no hay salida o si pasa >330 s sin avance. Retira el forward al salir.
-npm run test:e2e:apk:guard -- -Serial 171961563R003168
+npm run test:e2e:apk:guard -- -Serial <serial>
 ```
 
 La documentación completa de este ejecutor (variables, variables que NO aplican
@@ -168,7 +168,7 @@ en Supabase, comandos de limpieza y solución de problemas) está en
 37. Logs internos sin entradas de nivel `error`.
 38. Configuración: limpiar registros de diagnóstico (los anteriores desaparecen y la app vuelve a registrar actividad después, sin errores).
 39. Cerrar sesión: cancelar mantiene la sesión; confirmar deja `login` vacío, muestra "Sesión cerrada" y redirige a `/login`; el guard vuelve a proteger `/home`.
-40. Sesión expirada (24 h): con `expires` vencido la app cierra la sesión y redirige a `/login`.
+40. Sesión expirada (24 h): con `expires` vencido la app cierra la sesión, muestra el aviso "Sesión expirada. Inicia sesión de nuevo." y redirige a `/login`, tanto al recargar una ruta privada (guarda) como con la página ya abierta sin navegar (se vence la sesión y se pulsa un interruptor de Configuración).
 
 > Diferencias de estos pasos al ejecutarlos en la APK (`scripts/e2e-apk-smoke.mjs`):
 > los pasos 2 y 12 verifican las claves en su destino real (SQLite / Secure
@@ -193,7 +193,7 @@ en Supabase, comandos de limpieza y solución de problemas) está en
   de evidencias.
 - En la APK el equivalente nativo de la consola es **logcat**:
   ```powershell
-  adb logcat -v time | Select-String -Pattern 'chromium|Capacitor|console'
+  adb -s <serial> logcat -v time | Select-String -Pattern 'chromium|Capacitor|console'
   ```
   y los logs exportables de la app están en **Configuración → Exportar JSON /
   TXT / CSV** (o "Limpiar registros" para vaciarlos).
@@ -225,8 +225,8 @@ misma estructura y añade:
 - `resumen.json` con `device` (`serial`, `kind`, `manufacturer`, `model`,
   `android`, `sdk`, `package`, `environment`, `installedVersionName` e
   `installedVersionCode`), `database` y la ruta de `logcat`;
-- `logcat.txt`: las últimas 4000 líneas de `adb logcat -d` filtradas por el
-  paquete de la app y por `Capacitor`/`chromium`/`FATAL`/`AndroidRuntime`;
+- `logcat.txt`: las últimas 4000 líneas de `adb -s <serial> logcat -d` filtradas
+  por el paquete de la app y por `Capacitor`/`chromium`/`FATAL`/`AndroidRuntime`;
 - `certificado-nequi.pdf` es la copia (`adb exec-out cat`) del PDF que quedó
   guardado en el teléfono tras el diálogo nativo de Android.
 
@@ -263,7 +263,8 @@ al final de la corrida. Con eso se puede correlacionar una caída con:
 
 - la RAM de la máquina (Chrome + Docker + buildkit corren a la vez);
 - el access log de nginx del contenedor (`docker logs ova-nequi-<ambiente>`);
-- logcat en la APK (`adb logcat`).
+- logcat en la APK (`adb -s <serial> logcat`, porque con teléfono y emulador
+  conectados a la vez `adb logcat` sin `-s` falla por ambigüedad).
 
 Si nginx sirve las peticiones con 200 y el navegador reporta
 `ERR_CONNECTION_RESET`, el corte está en la capa de conexión local (Docker
@@ -294,8 +295,10 @@ Desktop/WSL2 o reutilización de keep-alive), no en la aplicación.
   resumen lo marca con `logsClearedAfterCapture: true`.
 - Los pasos marcados como "sin POST" verifican tanto respuestas `2xx` como
   intentos de petición registrados por Playwright (`apiRequests`).
-- Los `401` del sondeo de conectividad a Supabase y las peticiones
-  `ERR_ABORTED` por navegación son esperados y se clasifican aparte.
+- El sondeo de conectividad actual usa `HEAD /storage/v1/version?probe=...` de
+  Supabase, que responde 200 sin credenciales: no deja errores en consola. Los
+  `401`/`504` de sondeo de versiones anteriores (`/rest/v1/?probe=...`) y las
+  peticiones `ERR_ABORTED` por navegación son esperados y se clasifican aparte.
 - Los cortes de red transitorios (`ERR_CONNECTION_RESET`) se reportan como
   incidencias de entorno y no como fallo, siempre que ningún paso de la prueba
   falle: si un módulo no cargara, su paso correspondiente fallaría igualmente.
@@ -303,10 +306,11 @@ Desktop/WSL2 o reutilización de keep-alive), no en la aplicación.
   `E2E_HEADLESS=1`; no se ejecuta en cada build para no escribir filas de
   prueba en cada corrida.
 - Para la **APK** (`npm run test:e2e:apk`) se aplican las mismas exclusiones del
-  sondeo (`401` en `?probe=`) y de los `ERR_ABORTED` al recargar, y además se
-  reportan aparte sin contar como fallo los avisos de la WebView por la portada
-  por defecto de los `<video>` (`android-webview-video-poster:`): 15 avisos en la
-  corrida validada. El criterio y su justificación están en
+  sondeo (`401`/`504` en `?probe=`) y de los `ERR_ABORTED` al recargar. Los avisos
+  de la WebView por la portada por defecto de los `<video>`
+  (`android-webview-video-poster:`) ya **no** se eximen: la app define
+  `poster="assets/video-poster.svg"` en el `<video>` de Módulos y, si esos avisos
+  reaparecen, cuentan como fallo. El criterio y su justificación están en
   [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md#cómo-decide-resultado-ok-y-qué-cuenta-como-fallo).
 - La corrida completa de la APK en TECNO KN8 (24/12/2026, APK Integration
   `1.0.293-integration` de `eb9cece`) cerró **40/40 pasos OK** (`RESULTADO: OK`,

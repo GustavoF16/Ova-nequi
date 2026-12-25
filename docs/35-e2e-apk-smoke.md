@@ -10,6 +10,26 @@ Estado al **24 de diciembre de 2026**: validado en un teléfono físico **TECNO 
 `eb9cece` de `Integration`): **40/40 pasos OK**, `RESULTADO: OK`, código de salida
 `0`, en **195 s**.
 
+El **25 de diciembre de 2026** se repitió en el mismo TECNO KN8 con la APK
+`1.0.296-integration` (versionCode `296`, commit `95a887a` de `Integration`)
+ejecutando el lanzador `scripts/run-e2e-apk.ps1`: **40/40 pasos OK**,
+`RESULTADO: OK`, código de salida `0`, en **204 s** (detalle en
+[Corrida del 25/12/2026 con el lanzador](#corrida-del-25122026-con-el-lanzador-verde)).
+
+La rama `fix/e2e-apk-findings` (correcciones de los hallazgos) se validó además
+con la APK local `1.0.992-local-integration` (versionCode 992):
+
+- **TECNO KN8** (teléfono físico, Android 16 / SDK 36): **40/40 pasos OK**,
+  `RESULTADO: OK`, **0 errores de consola**, **0 errores de página**, **0 respuestas
+  HTTP >= 400**;
+- **emulador** `emulator-5554` (Android 17 / SDK 37): **40/40 pasos OK**,
+  `RESULTADO: OK`, **0 errores de consola**, **0 errores de página**;
+- **E2E web** contra el build local de la rama: **40/40 pasos OK**,
+  `RESULTADO: OK`, 0 errores de página y 1 `504` transitorio del sondeo (clasificado).
+
+Detalle en
+[Corrida final de la rama `fix/e2e-apk-findings` (25/12/2026)](#corrida-final-de-la-rama-fixe2e-apk-findings-25122026).
+
 ## Objetivo y alcance
 
 Recorre con los **mismos 40 pasos** del E2E web todo el curso y los escenarios de
@@ -82,7 +102,7 @@ del sistema que guarda el PDF).
 Instalación manual de la APK (opcional, también se puede con `E2E_APK_PATH`):
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -s 171961563R003168 install -r C:\ruta\app-integration-debug.apk
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -s <serial> install -r C:\ruta\app-integration-debug.apk
 ```
 
 ## Cómo detecta dispositivo y ambiente
@@ -96,13 +116,14 @@ Instalación manual de la APK (opcional, también se puede con `E2E_APK_PATH`):
      disponibles, para no correr contra el dispositivo equivocado.
 3. Si `E2E_APK_PATH` está definido, instala antes esa APK con `adb install -r`
    (timeout de 300 s).
-4. Detecta el paquete a probar (salvo que `E2E_APK_PACKAGE` lo fuerce): mira cuáles
-   de los tres `applicationId` están instalados con `pm list packages
-   io.github.gustavof16.ovanequi` y **elige en este orden de prioridad**:
-   `integration` → `laboratory` → `io.github.gustavof16.ovanequi` (`main`).
-   **Importante**: si en el mismo teléfono conviven Integration y main, sin
-   `E2E_APK_PACKAGE` probará Integration. Para no confundirse, definir siempre
-   `E2E_APK_PACKAGE` o desinstalar el flavor que no se quiera probar.
+4. Detecta el paquete a probar: mira cuáles de los tres `applicationId` están
+   instalados con `pm list packages io.github.gustavof16.ovanequi`:
+   - si `E2E_APK_PACKAGE` está definido, usa ese (debe estar instalado);
+   - si hay **exactamente uno** instalado, usa ese;
+   - si hay **varios** (`integration`, `laboratory` y/o `main`) y no se definió
+     `E2E_APK_PACKAGE`, **falla con un error** que lista los paquetes instalados,
+     para no probar el flavor equivocado por accidente;
+   - si no hay ninguno, falla indicando cómo instalar la APK.
 5. Con el paquete deduce todo lo demás a partir de `supabase/environments.json`
    (la misma fuente que usa la aplicación):
 
@@ -121,7 +142,7 @@ Para ver la configuración resuelta **sin borrar datos, sin lanzar la app y sin
 tocar Supabase**:
 
 ```powershell
-$env:E2E_APK_SERIAL='171961563R003168'
+$env:E2E_APK_SERIAL='<serial>'
 $env:E2E_RESOLVE_ONLY='1'
 npm run test:e2e:apk
 ```
@@ -135,7 +156,7 @@ npm run test:e2e:apk
 npm run test:e2e:apk
 
 # 2. Teléfono físico concreto (recomendado cuando hay emulador o varios teléfonos)
-$env:E2E_APK_SERIAL='171961563R003168'
+$env:E2E_APK_SERIAL='<serial>'
 $env:E2E_APK_PACKAGE='io.github.gustavof16.ovanequi.integration'
 npm run test:e2e:apk
 
@@ -158,10 +179,11 @@ Todas son opcionales:
 | Variable | Default | Para qué |
 | --- | --- | --- |
 | `E2E_APK_SERIAL` | único dispositivo conectado | Serial de `adb` (`emulator-5554` o el serial físico). Obligatoria si hay varios. |
-| `E2E_APK_PACKAGE` | autodetectado (`integration` → `laboratory` → `main`) | Paquete (`applicationId`) de la APK a probar. Fuerza también el ambiente. |
+| `E2E_APK_PACKAGE` | único paquete instalado | Paquete (`applicationId`) de la APK a probar. Obligatorio si hay varios flavors instalados. Fuerza también el ambiente. |
 | `E2E_APK_PATH` | vacío (no instala) | Ruta local de un `.apk` que se instala con `adb install -r` al inicio. |
 | `E2E_APK_KEEP_DATA` | `0` | `1` omite el `pm clear` inicial (conserva sesión y datos locales). Por defecto limpia los datos locales de esa APK. |
 | `E2E_CDP_PORT` | `9222` | Puerto local TCP para el `adb forward` de DevTools. Cambiarlo (p. ej. `9223`) si el 9222 está ocupado por otra sesión. |
+| `E2E_KEEP_FORWARD` | `0` | `1` conserva el `adb forward tcp:<E2E_CDP_PORT>` al terminar (diagnóstico posterior de la WebView). Por defecto el script lo retira al salir. |
 | `E2E_PAGE_TIMEOUT` | `45000` | Timeout en ms por defecto de las páginas y navegaciones (`page.goto`). |
 | `E2E_LOG_TAIL` | `100` | Entradas finales del log interno de la app que se imprimen en consola; `0` imprime todas. |
 | `E2E_BASE_URL` | `https://localhost` | Origen del servidor local de Capacitor (solo para casos excepcionales). |
@@ -220,7 +242,9 @@ Qué hace, en orden:
    - Cualquier guardián se puede desactivar poniéndolo a `0`.
 6. Al final (normal o suspendido) imprime un resumen con todos los pasos
    `OK`/`FAIL`, dispositivo, paquete, evidencias, Supabase observado, escrituras
-   API, avisos/incidencias de red y la línea `RESULTADO`. Retira además el forward
+   API, intentos `POST`, envíos omitidos por idempotencia, `syncedOps`, errores de
+   consola/página, peticiones fallidas, respuestas HTTP >= 400, avisos/incidencias
+   de red y la línea `RESULTADO`. Retira además el forward
    `adb forward tcp:<E2E_CDP_PORT>` salvo que se pase `-KeepForward`.
 7. Devuelve como código de salida **el mismo código del script Node** (`0` si
    `RESULTADO: OK`, `1` si hay fallos).
@@ -229,16 +253,16 @@ Qué hace, en orden:
 
 ```powershell
 # Desde la raíz del repositorio
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-e2e-apk.ps1 -Serial 171961563R003168
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-e2e-apk.ps1 -Serial <serial>
 
 # Equivalente por npm (admite los parámetros con "--")
-npm run test:e2e:apk:guard -- -Serial 171961563R003168
+npm run test:e2e:apk:guard -- -Serial <serial>
 
 # Solo detección (no lanza la app ni toca datos)
 npm run test:e2e:apk:guard -- -Serial emulator-5554 -ResolveOnly -SkipScreenCheck
 
 # Guardián solo del primer minuto, sin límite de silencio posterior
-powershell -ExecutionPolicy Bypass -File scripts/run-e2e-apk.ps1 -Serial 171961563R003168 -StallTimeoutSec 0
+powershell -ExecutionPolicy Bypass -File scripts/run-e2e-apk.ps1 -Serial <serial> -StallTimeoutSec 0
 ```
 
 | Parámetro | Default | Efecto |
@@ -292,8 +316,10 @@ scripts/e2e-apk-smoke.mjs` (o portar el guardián a Node; ver Hallazgos).
    el target se cerró durante la navegación.
 
 Al final de los 40 pasos la prueba cierra el navegador CDP (`context.close()` y
-`browser.close()`), **deja la app abierta en el teléfono** y no cierra el forward
-(salvo que se use el lanzador, que sí lo retira).
+`browser.close()`), **deja la app abierta en el teléfono** y retira el reenvío
+`adb forward tcp:<cdpPort>` al salir (evento `exit`), salvo que se defina
+`E2E_KEEP_FORWARD=1`. El lanzador `scripts/run-e2e-apk.ps1` también lo retira en
+su bloque `finally` (salvo `-KeepForward`).
 
 ### Almacenamiento de la APK vs. navegador
 
@@ -384,13 +410,17 @@ prueba hace lo que haría una persona:
 1. Pulsa "Descargar certificado en PDF" en la WebView.
 2. Espera (hasta 60 s) con `dumpsys activity activities` a que
    `topResumedActivity` sea de `documentsui`.
-3. Lee la jerarquía de la UI del sistema con `uiautomator dump /sdcard/window.xml`
-   (3 intentos por si Android no entrega el primer dump).
+3. Lee la jerarquía de la UI del sistema con
+   `uiautomator dump /data/local/tmp/ova-e2e-window.xml` (3 intentos por si Android
+   no entrega el primer dump) y borra el archivo temporal tras cada lectura.
 4. Busca el botón Guardar (`resource-id="android:id/button1"` o texto
-   `SAVE`/`Save`/`Guardar`) y toca el centro de sus coordenadas (`bounds`) con
-   `adb shell input tap x y`.
-5. Espera 1,5 s; si aparece un diálogo de "archivo existente", busca
-   `REPLACE`/`Replace`/`OK`/`Reemplazar` y lo toca.
+   `SAVE`/`Save`/`Guardar`) **sondeando hasta 25 s** (en emuladores lentos la barra
+   inferior del selector tarda en aparecer) y toca el centro de sus coordenadas
+   (`bounds`) con `adb shell input tap x y`. Si tras el plazo no aparece, pulsa
+   Atrás para cerrar el selector y falla el paso (sin bloquear los siguientes).
+5. Espera a que el selector se cierre o, si aparece un diálogo de "archivo
+   existente", busca `REPLACE`/`Replace`/`OK`/`Reemplazar` durante hasta 5 s y lo
+   toca.
 6. Espera en la app el mensaje `PDF guardado correctamente` (60 s) y verifica que
    **ni siquiera se hizo un intento de `POST`** a Supabase.
 7. Busca el PDF más reciente en `/sdcard/Download/certificado-nequi*.pdf` (o
@@ -442,30 +472,32 @@ fallos = pasos con ok=false
 Clasificación de errores de consola/red que **no** cuentan como fallo (se listan
 aparte con su cantidad):
 
-1. **Sondeo de conectividad**: `Failed to load resource: the server responded with
-   a status of 401` (o 504) — la app sondea `https://<proyecto>.supabase.co/rest/v1/?probe=...`
-   sin sesión, por eso devuelve 401; también `httpErrors` con `/rest/v1/?probe=`.
+1. **Sondeo de conectividad**: la app actual sondea
+   `HEAD https://<proyecto>.supabase.co/storage/v1/version?probe=<nonce>`
+   (`NetworkService`) con `mode: 'cors'`; el endpoint responde **200** sin
+   credenciales y con `Access-Control-Allow-Origin: *`, por lo que el estado HTTP
+   es legible (200 = en línea, 5xx = servicio no disponible) y no deja errores en
+   consola. El script acepta además los `401`/`504` de sondeo de las APK anteriores
+   (que sondeaban `/rest/v1/?probe=...`) y los `504` transitorios del gateway en
+   cualquiera de las dos rutas (`expectedHttp` / `probeConsole`), contándolos aparte
+   en `Mensajes de consola del sondeo de conectividad (esperados): N`.
 2. **Cancelaciones por recarga** (`net::ERR_ABORTED` en `failedRequests`): al
    recargar completa la página (`openPage`) se abortan chunks o imágenes en vuelo.
 3. **Cortes transitorios de conexión** (`ERR_CONNECTION_RESET`,
    `ERR_CONNECTION_REFUSED`, `ERR_EMPTY_RESPONSE`, `ERR_INTERNET_DISCONNECTED` en
    peticiones fallidas, y los de consola equivalentes): se reportan como
    "Incidencias de red transitorias".
-4. **Avisos de portada por defecto de `<video>` en la WebView de Android**
-   (específicos de APK): cuando un `<video>` no tiene `poster`, la WebView pide una
-   imagen interna `android-webview-video-poster:default_video_poster/...` desde
-   el origen `https://localhost` y Chromium la bloquea por CORS. Produce por cada
-   página con video:
-   - el error de consola `Access to image at 'android-webview-video-poster:...' ...
-     has been blocked by CORS policy`;
-   - un `Failed to load resource: net::ERR_FAILED` asociado (por cercanía temporal
-     de ±1 s con el aviso CORS, o por `location.url` igual al esquema
-     `android-webview-video-poster:`);
-   - la petición fallida `GET android-webview-video-poster:... :: net::ERR_FAILED`.
-   Se reportan en la línea `Avisos de la WebView de Android por la portada por
-   defecto de los videos (no cuentan como fallo): N`. Este criterio es una decisión
-   documentada del E2E de APK, está abierto a revisión (ver Hallazgos) y es fácil de
-   cambiar si se prefiere corregir en la app poniendo `poster` en los videos.
+4. **Avisos de portada por defecto de `<video>` en la WebView de Android (ya no
+   se eximen)**: cuando un `<video>` no tiene `poster`, la WebView pide la imagen
+   interna `android-webview-video-poster:default_video_poster/...` desde el origen
+   `https://localhost` y Chromium la bloquea por CORS, dejando un error de consola
+   `Access to image at 'android-webview-video-poster:...' ... blocked by CORS
+   policy`, un `Failed to load resource: net::ERR_FAILED` y una petición fallida.
+   La app ya define `poster="assets/video-poster.svg"` en el `<video>` de Módulos
+   (rama `fix/e2e-apk-findings`), así que estos avisos **deben ser 0**: desde esa
+   rama ya no se eximen y, si reaparecen, cuentan como fallo (útil para detectar
+   regresiones). Una APK anterior sin `poster` (1.0.293/1.0.296) mostraría 15
+   avisos por corrida y fallaría con este criterio.
 
 ## Evidencias generadas
 
@@ -496,11 +528,73 @@ completa) y:
   mencionan el paquete de la app o `Capacitor`, `chromium`, `FATAL`,
   `AndroidRuntime` (para descartar crashes nativos).
 
-## Registro de las corridas de validación (24/12/2026)
+## Registro de las corridas de validación (24 y 25 de diciembre de 2026)
 
-### Corrida final (verde)
+### Corrida final de la rama `fix/e2e-apk-findings` (25/12/2026)
 
-- Dispositivo: **TECNO KN8**, serial `171961563R003168`, tipo `physical`, Android
+APK local `1.0.992-local-integration` (versionCode 992) compilada con
+`:app:assembleIntegrationDebug` tras aplicar los hallazgos K, L, M y O:
+
+| Entorno | Comando | Pasos | Errores de consola | Errores de página | HTTP >= 400 | Duración | Evidencias |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| TECNO KN8 (Android 16, SDK 36) | `npm run test:e2e:apk:guard -- -Serial <serial>` | **40/40 OK** (`RESULTADO: OK`, exit 0) | **0** | 0 | 0 | 200 s | `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T18-19-08-975Z` · log `%LOCALAPPDATA%\Temp\e2e-apk-20261225-131907.log` |
+| Emulador `emulator-5554` (Android 17, SDK 37) | `npm run test:e2e:apk:guard -- -Serial emulator-5554 -SkipScreenCheck` | **40/40 OK** (`RESULTADO: OK`, exit 0) | **0** | 0 | 0 | 569 s | `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T18-22-42-265Z` · log `%LOCALAPPDATA%\Temp\e2e-apk-20261225-132238.log` |
+| Web (build local en `http://127.0.0.1:8090`) | `E2E_ENVIRONMENT=Integration E2E_BASE_URL=http://127.0.0.1:8090 node scripts/e2e-web-smoke.mjs` | **40/40 OK** (`RESULTADO: OK`, exit 0) | 1 (`504` transitorio del sondeo, clasificado) | 0 | 1 (el mismo `504` del sondeo) | 208 s | `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T18-32-19-775Z` · log `%LOCALAPPDATA%\Temp\opencode\e2e-web-integration.log` |
+
+- En las tres corridas: 9 `POST` HTTP 201 (`surveys=3`, `simulations=4`,
+  `certificates=2`), 9 intentos `POST`, 5 omisiones de idempotencia y `syncedOps`
+  con 18 entradas.
+- TECNO KN8: logs internos 1112 entradas (`info=53`, `debug=1059`) sin `error`;
+  PDF `/sdcard/Download/certificado-nequi (19).pdf` (4710 bytes, `%PDF-`) sin
+  escrituras en Supabase; exportaciones JSON 996 entradas, TXT 215 600 caracteres y
+  CSV 997 filas; 25 peticiones `ERR_ABORTED` por recargas.
+- Emulador: logs internos 1193 entradas (`info=52`, `debug=1141`) sin `error`;
+  PDF `/sdcard/Download/certificado-nequi (1).pdf` (4710 bytes); exportaciones JSON
+  1059 entradas, TXT 234 555 caracteres, CSV 1060 filas; 149 `ERR_ABORTED`.
+- Web local: 5 peticiones fallidas `ERR_ABORTED` (incluye el video local al navegar);
+  el único error de consola fue
+  `504 HEAD https://veuiarvqulhtufdedbay.supabase.co/storage/v1/version?probe=...`
+  (respuesta transitoria del gateway de Supabase, clasificada como sondeo esperado).
+- Tras las corridas: `adb forward --list` vacío en ambos dispositivos
+  (`E2E_KEEP_FORWARD` no se definió), `/sdcard/window.xml` y
+  `/data/local/tmp/ova-e2e-window.xml` no existen en ninguno, y se borraron los
+  archivos de prueba que estas corridas dejaron en `Download` y `Documents/OVA-Nequi`
+  (PDF `(19)` y 3 logs en el teléfono; PDF `(1)` y 3 logs en el emulador).
+- La corrida con la APK `1.0.991-local-integration` (sección siguiente) fue la
+  validación intermedia; en una de sus corridas apareció el hallazgo J (selector de
+  documentos lento), corregido en `a9982d0`.
+
+### Corrida del 25/12/2026 con el lanzador (verde)
+
+- Dispositivo: **TECNO KN8**, serial `<serial>`, tipo `physical`, Android
+  **16** (SDK 36).
+- APK: `io.github.gustavof16.ovanequi.integration`,
+  `versionName=1.0.296-integration`, `versionCode=296` (GitHub Actions run #296
+  del commit `95a887a` de `Integration`), *debuggable*.
+- Comando: `npm run test:e2e:apk:guard -- -Serial <serial>`
+  (`scripts/run-e2e-apk.ps1`).
+- Duración: **204 s**. Salida: **`RESULTADO: OK`**, código `0`, **40/40 pasos OK**.
+  El lanzador imprimió un latido cada 15 s, no tuvo que suspender la corrida y
+  retiró el `adb forward` al terminar (`adb forward --list` quedó vacío).
+- Escrituras HTTP 201: **9** (`surveys=3`, `simulations=4`, `certificates=2`);
+  intentos `POST`: **9**; omisiones de idempotencia: **5**; `syncedOps`: 18.
+- Errores de página: **0**. Logs internos de la app: **1103 entradas**
+  (`info=52`, `debug=1051`), 0 de nivel `error`.
+- PDF nativo: `/sdcard/Download/certificado-nequi (21).pdf` (4710 bytes, cabecera
+  `%PDF-`), sin escrituras en Supabase. Exportaciones nativas: JSON 987 entradas,
+  TXT 215 068 caracteres y CSV 988 filas.
+- Clasificados aparte: 62 mensajes/HTTP `401` del sondeo de conectividad, 15
+  avisos de la WebView por la portada por defecto de los videos (10 de consola + 5
+  peticiones fallidas), 0 incidencias de red transitorias.
+- Evidencias: `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T15-32-46-136Z` (33
+  archivos) y log completo `%LOCALAPPDATA%\Temp\e2e-apk-20261225-103244.log`.
+- Nota: esta corrida se hizo con la versión anterior del script, que eximía los 15
+  avisos de portada de video de la APK `1.0.296-integration` (sin `poster`). Desde
+  la rama `fix/e2e-apk-findings` esos avisos ya cuentan como fallo.
+
+### Corrida del 24/12/2026 sin lanzador (verde)
+
+- Dispositivo: **TECNO KN8**, serial `<serial>`, tipo `physical`, Android
   **16** (SDK 36), WebView 159, batería 74 %, pantalla despierta y desbloqueada.
 - APK: `io.github.gustavof16.ovanequi.integration`, `versionName=1.0.293-integration`,
   `versionCode=293`, compilada desde `Integration` (`eb9cece`), *debuggable*.
@@ -526,6 +620,54 @@ completa) y:
 Evidencias locales de esa corrida (en la máquina donde se ejecutó):
 `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-24T19-40-53-471Z` (33 archivos) y
 `%LOCALAPPDATA%\Temp\opencode\e2e-apk-tecno.log`.
+
+### Corrida del 25/12/2026 en emulador con la rama `fix/e2e-apk-findings` (verde)
+
+Validación de todas las correcciones de los hallazgos con una APK compilada
+localmente desde la rama:
+
+- Dispositivo: `emulator-5554`, `Google sdk_gphone16k_x86_64`, Android **17**
+  (SDK 37), tipo `emulator`.
+- APK: `io.github.gustavof16.ovanequi.integration`,
+  `versionName=1.0.991-local-integration`, `versionCode=991` (compilada con
+  `:app:assembleIntegrationDebug` tras aplicar los commits de la rama).
+- Comando: `npm run test:e2e:apk:guard -- -Serial emulator-5554 -SkipScreenCheck`.
+- Duración: **705 s** (emulador más lento). **40/40 pasos OK**, `RESULTADO: OK`,
+  exit `0`.
+- **0 avisos** de la WebView por portada de video (antes 15): confirma la portada
+  local `poster="assets/video-poster.svg"` y que el aviso ya no se exime.
+- 0 errores de página, 0 `warn`/`error` en los logs internos (1221 entradas:
+  `info=52`, `debug=1169`), `logcat` (1180 líneas) sin `FATAL`/`AndroidRuntime`.
+- 9 `POST` HTTP 201, 9 intentos, 5 omisiones de idempotencia, `syncedOps` 18.
+- 1 error de consola/HTTP: un `504 (Gateway Timeout)` transitorio del gateway de
+  Supabase sobre el sondeo `/storage/v1/version?probe=...`; 141 `ERR_ABORTED` por
+  recargas (emulador lento). Todos clasificados, 0 incidencias no esperadas.
+- El paso 40 validó las dos variantes: expiración detectada al recargar `/home`
+  (guarda) y expiración detectada con la página de Configuración ya abierta sin
+  navegar (interruptor de modo oscuro) → `/login` y toast "Sesión expirada".
+- Evidencias: `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T17-40-14-255Z` y log
+  `%LOCALAPPDATA%\Temp\e2e-apk-20261225-124010.log`.
+
+Corridas intermedias de la misma rama:
+
+- Con la APK local `1.0.990-local-integration` (versionCode 990), antes de ampliar
+  el paso 40 y quitar la exención del poster: **40/40 OK**, 628 s, 0 avisos de
+  portada de video. Evidencias:
+  `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T16-37-14-715Z`.
+- Una corrida con `1.0.991-local-integration` falló en el paso 29 porque la barra
+  inferior del selector de documentos (`SAVE`) tardó en renderizarse y el dump se hizo
+  demasiado pronto; el selector quedó abierto tapando la WebView y los pasos siguientes
+  se bloquearon hasta que el guardián de silencio (330 s) suspendió la corrida con
+  código 124. Se corrigió en el script (`a9982d0`): el paso 29 sondea la jerarquía
+  hasta 25 s y, si no encuentra Guardar, pulsa Atrás para cerrar el selector antes de
+  fallar. Evidencias: log `%LOCALAPPDATA%\Temp\e2e-apk-20261225-122341.log`.
+
+E2E web contra el build local de la rama (`www` servido en `http://127.0.0.1:8090`,
+`E2E_ENVIRONMENT=Integration E2E_BASE_URL=http://127.0.0.1:8090`): **40/40 pasos OK**,
+`RESULTADO: OK`, exit 0, 198 s, **0 errores de consola**, 0 errores de página, 0
+respuestas HTTP >= 400, 9 `POST` HTTP 201, 8 peticiones fallidas `ERR_ABORTED`.
+Evidencias: `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T17-52-18-945Z` y log
+`%LOCALAPPDATA%\Temp\opencode\e2e-web-integration.log`.
 
 ### Primera corrida (35/40) y causa de los fallos
 
@@ -574,28 +716,41 @@ En el **teléfono**, además:
   el selector del sistema y puede ser útil como evidencia.
 - En `/sdcard/Documents/OVA-Nequi/` quedan los `.json`, `.txt` y `.csv` exportados
   (`ova-nequi-logs-<marca>.json|txt|csv`).
-- Queda abierto el `adb forward tcp:9222` (inofensivo; el lanzador lo retira).
+- El `adb forward tcp:9222` se retira al terminar (salvo `E2E_KEEP_FORWARD=1` o
+  `-KeepForward`), así que no queda túnel abierto.
 - La app queda abierta en la última pantalla (`/login` tras el paso de sesión
   expirada).
 
-Para limpiar **solo los archivos de una corrida concreta** del teléfono (ejemplo
-sobre los generados el 24/12/2026 a las 14:31 y 14:43, cuyas marcas UTC empiezan
-por `2026-12-24T19-31` y `2026-12-24T19-43`), sin tocar PDF ni logs anteriores:
+Para limpiar **solo los archivos de nuestras corridas** del teléfono (ejemplo con
+las del 24 y 25/12/2026: PDF `(19)`, `(20)` y `(21)`, y exportaciones con marcas
+UTC `2026-12-24T19-31-*`, `2026-12-24T19-43-*` y `2026-12-25T15-35-*`), sin tocar
+PDF ni logs anteriores:
 
 ```powershell
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
-$s = '171961563R003168'
-& $adb -s $s shell rm -f '/sdcard/Download/certificado-nequi (19).pdf' '/sdcard/Download/certificado-nequi (20).pdf'
-& $adb -s $s shell "rm -f /sdcard/Documents/OVA-Nequi/ova-nequi-logs-2026-12-24T19-31-* /sdcard/Documents/OVA-Nequi/ova-nequi-logs-2026-12-24T19-43-*"
+$s = '<serial>'
+# OJO: toda la orden remota entre comillas dobles y el nombre del PDF entre
+# comillas simples DENTRO de ellas (el nombre tiene espacios y paréntesis).
+& $adb -s $s shell "rm -f '/sdcard/Download/certificado-nequi (19).pdf' '/sdcard/Download/certificado-nequi (20).pdf' '/sdcard/Download/certificado-nequi (21).pdf'"
+& $adb -s $s shell "rm -f /sdcard/Documents/OVA-Nequi/ova-nequi-logs-2026-12-24T19-31-* /sdcard/Documents/OVA-Nequi/ova-nequi-logs-2026-12-24T19-43-* /sdcard/Documents/OVA-Nequi/ova-nequi-logs-2026-12-25T15-35-*"
+# Comprobar qué queda y retirar el reenvío CDP si existe
+& $adb -s $s shell "ls /sdcard/Download/ | grep certificado-nequi"
+& $adb -s $s shell "ls /sdcard/Documents/OVA-Nequi/"
 & $adb -s $s forward --remove tcp:9222
 ```
+
+En Windows PowerShell, escribir la orden remota como `adb shell rm -f
+'/sdcard/Download/certificado-nequi (19).pdf'` **no funciona**: PowerShell
+consume las comillas simples antes de pasar los argumentos a `adb` y el shell del
+teléfono recibe el nombre sin comillas y responde
+`/system/bin/sh: syntax error: unexpected '('`. La forma validada es la de
+arriba (comillas dobles exteriores, simples interiores).
 
 No uses `rm -f /sdcard/Download/certificado-nequi*` a ciegas en un teléfono de
 desarrollo/personal: ahí pueden estar PDF generados manualmente en otras fechas.
 Las filas de prueba de Supabase se pueden borrar desde el **dashboard de Supabase**
-del ambiente (tablas `surveys`, `simulations`, `certificates` y la tabla de
-usuarios/perfiles correspondiente), filtrando por los correos `e2e.*@example.com`
-o las marcas de tiempo de las corridas.
+del ambiente (tablas `surveys`, `simulations`, `certificates`), filtrando por la
+columna `user_email` con los correos `e2e.*@example.com` de las corridas.
 
 ## Solución de problemas
 
@@ -603,79 +758,121 @@ o las marcas de tiempo de las corridas.
 | --- | --- | --- |
 | `Hay varios dispositivos conectados; define E2E_APK_SERIAL...` (exit 1 del `.mjs`) o `ESTADO=VARIOS_DISPOSITIVOS` (exit 2 del lanzador) | Hay teléfono y emulador encendidos a la vez. | Definir `$env:E2E_APK_SERIAL='...'` o pasar `-Serial`. |
 | `El dispositivo ... no está conectado` / `SERIAL_NO_CONECTADO` (exit 2) | Se desconectó el USB, el teléfono pasó a `unauthorized` o el serial cambió. | `adb devices -l`, reconectar y aceptar el aviso de depuración USB en la pantalla del teléfono. |
-| `No está instalada ninguna APK de OVA Nequi...` | La APK debug no está instalada o se instaló otra flavor. | Instalar con `adb install -r` o `$env:E2E_APK_PATH='...'`; comprobar `E2E_APK_PACKAGE`. |
+| `No está instalada ninguna APK de OVA Nequi...` o `La APK ... no está instalada` | La APK debug no está instalada o se instaló otra flavor. | Instalar con `adb install -r` o `$env:E2E_APK_PATH='...'`; comprobar `E2E_APK_PACKAGE`. |
+| `Hay varias APK de OVA Nequi instaladas (...)` | Conviven varios flavors en el dispositivo y no se indicó cuál probar. | Definir `$env:E2E_APK_PACKAGE='io.github.gustavof16.ovanequi.integration'` (o el flavor deseado) o usar el lanzador con `-Package`. |
 | `ESTADO=TELEFONO_BLOQUEADO_O_APAGADO` (exit 3 del lanzador) | Pantalla apagada o lockscreen activo. | Encender y desbloquear el teléfono a mano (el script no lo hace por seguridad); en emuladores, `-SkipScreenCheck`. |
-| `No apareció el socket webview_devtools_remote_... de ...` (tras hasta 180 s) | APK **release** (no debuggable), app que se cierra sola (crash nativo), u otra app en primer plano. | Usar la APK **debug** del ambiente; revisar `logcat` (`adb logcat -d \| Select-String AndroidRuntime`); comprobar que la app abre normalmente a mano. |
+| `No apareció el socket webview_devtools_remote_... de ...` (tras hasta 180 s) | APK **release** (no debuggable), app que se cierra sola (crash nativo), u otra app en primer plano. | Usar la APK **debug** del ambiente; revisar `logcat` (`adb -s <serial> logcat -d \| Select-String AndroidRuntime`); comprobar que la app abre normalmente a mano. |
 | `El endpoint CDP http://127.0.0.1:9222/json/list no respondió` | Puerto local 9222 ocupado por otro forward o proceso, o target aún no creado. | `$env:E2E_CDP_PORT='9223'` y volver a lanzar; revisar `adb forward --list`. |
 | `La app no abrió la base de datos ... en 20 s` | La WebView no llegó a ejecutar `initDB()` (por ejemplo, app bloqueada en una pantalla nativa o recargándose en bucle). | Revisar qué pantalla tiene el teléfono (o la captura en evidencias); probar `E2E_APK_KEEP_DATA=1` para observar el estado conservado. |
-| Falla el paso 29: `no se encontró el botón Guardar del selector` | El diálogo de Android tiene otro idioma o layout (p. ej. tablet/versión distinta de DocumentsUI). | El mensaje de error ya lista los textos visibles del selector en ese teléfono; ajustar las expresiones de `saveNode` en `scripts/e2e-apk-smoke.mjs`. |
+| Falla el paso 29: `no se encontró el botón Guardar del selector` | El diálogo de Android tiene otro idioma o layout (p. ej. tablet/versión distinta de DocumentsUI), o el dispositivo es muy lento. | El paso sondea la jerarquía hasta 25 s (y pulsa Atrás para cerrar el selector si no lo encuentra, para no bloquear el resto). El mensaje de error lista los textos visibles del selector en ese teléfono; ajustar las expresiones de `findSaveNode` en `scripts/e2e-apk-smoke.mjs` si el layout es distinto. |
 | Falla el paso 29 por reemplazo de archivo | No apareció el diálogo esperado o el botón tiene otro rótulo. | Revisar `13-final.png`/captura y `logcat`; el paso acepta `REPLACE/Replace/OK/Reemplazar`. |
 | Falla el paso offline por timeout de "Sin conexión" | El dispositivo tardó en propagar el `setOffline` de CDP. | Normalmente es transitorio; comprobar Wi‑Fi/datos del teléfono y repetir la corrida. |
 | Paso 40 falla intermitentemente con URL `/home` | Reloj del teléfono muy desfasado respecto al reloj de la WebView (no debería pasar desde que `expires` usa el reloj de la WebView). | Verificar hora automática en el teléfono (`date`) y que no se haya modificado el cálculo de `deviceNow`. |
 | La corrida queda sin avanzar | Silencio por espera CDP o diálogo nativo inesperado tapando la WebView. | Usar `scripts/run-e2e-apk.ps1`: muestra el paso actual cada 15 s y suspende sola tras 60 s sin salida inicial o 330 s sin avance. |
 
+## Análisis estático (SonarQube)
+
+`sonar-project.properties` analiza únicamente `src` (`sonar.sources=src`,
+`sonar.tests=src`). Los scripts de prueba de este documento
+(`scripts/e2e-apk-smoke.mjs`), el E2E web (`scripts/e2e-web-smoke.mjs`) y el
+lanzador (`scripts/run-e2e-apk.ps1`) no forman parte del bundle que se despliega y
+quedan fuera del análisis de SonarQube; se validan con `node --check`, la ejecución
+real de la suite y las corridas E2E en web, teléfono y emulador.
+
+En el último análisis de Integration (`95a887a`, build Jenkins #55) el Quality Gate
+quedó en **OK** con 0 incidencias abiertas: el export contiene 37 incidencias y las
+37 están `CLOSED/FIXED`, ninguna en los scripts nuevos.
+
 ## Hallazgos y decisiones pendientes (para discutir después)
 
-Ninguno de estos puntos impide hoy que el E2E pase (40/40 en TECNO KN8). Quedan
-registrados aquí y en `docs/17` para decidir más adelante qué hacer con cada uno:
+Ninguno de estos puntos impide que el E2E pase (40/40 en TECNO KN8 y 40/40 en
+emulador). Estado tras la rama `fix/e2e-apk-findings`: los puntos 1, 2, 4, 5, 6, 8
+y 9 quedaron corregidos o limpiados/validados; 3, 7 y 10 son informativos o
+decisiones futuras. Los hallazgos adicionales A-P están en la sección siguiente: A-E,
+G-J y K-P resueltos; F queda para limpieza manual del usuario.
 
-1. **Portada por defecto de `<video>` en la WebView (avisos CORS / `ERR_FAILED`).**
-   Hoy el script los separa y no los cuenta como fallo. Sin embargo, en la
-   aplicación instalada esos mensajes aparecen en la consola de la WebView cada vez
-   que se abre una página con video. Si se quisiera eliminarlos de raíz (no solo
-   ocultarlos en la prueba), habría que poner `poster` en los `<video>` de los
-   módulos (por ejemplo una miniatura del asset o un data URI) y generar/validar
-   una APK nueva. Coste pequeño en el código de la app; requiere nueva compilación
-   para comprobar que el aviso desaparece.
-2. **Comportamiento cuando expira la sesión con la página ya abierta.** El guard
-   (`auth.guard.ts`) redirige a `/login` cuando se **navega** a una ruta protegida,
-   y `StorageService.loadLogin()` cierra la sesión cuando se consulta y está
-   vencida. Pero si `loadLogin()` se ejecuta dentro de una página ya montada (por
-   ejemplo la bienvenida de `HomePage` o el flujo de sincronización) no hay ninguna
-   navegación automática: en `/home` se llegó a ver `login` borrado en Secure
-   Storage y la pantalla quedándose en `/home` mostrando la bienvenida genérica.
-   Decidir si basta con el guard en navegación (comportamiento actual y probado) o
-   se quiere un cierre de sesión reactivo con redirección inmediata.
-3. **Desfase de reloj entre PC y teléfono.** Se midió un retraso de **1,54 s** del
-   reloj del TECNO KN8 respecto al del PC. Para el paso 40 ya se calcula `expires`
-   con el reloj del dispositivo. Si en el futuro se añaden pruebas que comparen
-   marcas de tiempo escritas desde el PC con las del dispositivo, conviene hacer lo
-   mismo (usar `page.evaluate(() => Date.now())`) o margenes holgados.
-4. **Estado inicial durante la apertura de SQLite.** Tras una recarga, la interfaz
-   Angular se pinta antes de que `DatabaseService.initDB()` termine: en el paso 27
-   se llegó a observar un `0 %` transitorio en Progreso antes de pasar a `83 %`.
-   La prueba ya espera al valor estable. Queda como pregunta de UX si en Progreso se
-   prefiere mostrar un indicador de "cargando" hasta leer el progreso guardado en
-   lugar del valor inicial.
-5. **Acumulación de archivos en el teléfono de pruebas.** Cada corrida deja un PDF
-   numerado en `Download` y tres exportaciones en `Documents/OVA-Nequi`. En un
-   teléfono que también se usa a mano puede ensuciar las carpetas. Se podría
-   añadir una opción al lanzador/script (p. ej. `-CleanDeviceExports`) que borre
-   únicamente los archivos cuyo nombre coincida con las marcas de tiempo de esa
-   corrida.
-6. **Validación en emulador todavía no hecha de extremo a extremo.** El script
-   admite emuladores (`kind: emulator` si el serial empieza por `emulator-`) y el
-   lanzador acepta `-SkipScreenCheck`, pero el 40/40 validado es en TECNO KN8
-   físico. El emulador disponible (`emulator-5554`, Android 17/API 37) solo se usó
-   para probar la detección (`-ResolveOnly`, exit 0). En emulador conviene revisar
-   especialmente el diálogo `documentsui` del PDF y el arranque inicial.
-7. **Lanzador multiplataforma y CI.** `scripts/run-e2e-apk.ps1` depende de
-   Windows (`cmd.exe`, `taskkill`). Para llevarlo a CI Linux (Jenkins o GitHub
-   Actions con emulador KVM) lo limpio sería llevar los guardianes de avance al
-   propio `scripts/e2e-apk-smoke.mjs` en Node (temporizador de salida con
-   `setTimeout`/`clearTimeout` y cierre limpio del navegador), de modo que el
-   `.mjs` se autolimite sin depender del sistema operativo.
-8. **Cierre del `adb forward` al acabar.** El `.mjs` deja abierto `tcp:9222`
-   (permite reconexiones y diagnóstico posterior, pero deja un túnel local
-   abierto). El lanzador sí lo retira en su bloque `finally`. Se podría añadir al
-   `.mjs` un cierre en `finally` controlado por una variable.
-9. **Prioridad de paquete cuando conviven varios flavors instalados.** Hoy, sin
-   `E2E_APK_PACKAGE`, elige `integration` antes que `laboratory` o `main`. Está
-   documentado y es predecible, pero puede sorprender en un teléfono con las tres
-   APK: decidir si es preferible fallar también por "varios paquetes de OVA Nequi
-   instalados" en lugar de elegir uno.
-10. **Qué guarda la APK al borrar `login` (Secure Storage vs SQLite).** Al leer
-    `login` en nativo, si Secure Storage no tiene la clave la app consulta la fila
-    histórica en SQLite y la migra. Hoy los datos van directamente a Secure
-    Storage y no hubo `login` residual en SQLite; si algún día se importan datos
-    antiguos conviene recordar ese respaldo al simular logout o expiración.
+### Lista original (corrida del 24/12/2026)
+
+1. **Portada por defecto de `<video>` en la WebView (avisos CORS / `ERR_FAILED`) —
+   resuelto (`461f7fb`).** El `<video>` de `src/app/pages/modulos/modulos.page.html`
+   tiene `poster="assets/video-poster.svg"` (`src/assets/video-poster.svg`). En la
+   APK local `1.0.992-local-integration` las corridas 40/40 en TECNO KN8 y emulador
+   mostraron **0 avisos** (antes, 15 en TECNO KN8). El E2E ya no exime estos avisos
+   (ver hallazgo I).
+2. **Comportamiento cuando expira la sesión con la página ya abierta — resuelto
+   (`b85944a`).** `StorageService.loadLogin()` emite `sessionExpired$` al cerrar una
+   sesión vencida (además de registrarlo en el log como `login: Sesión expirada; se
+   cierra la sesión`) y `AppComponent` muestra el aviso "Sesión expirada. Inicia
+   sesión de nuevo." y navega a `/login` con `replaceUrl` si no está ya allí.
+   Cubierto por pruebas unitarias y por el paso 40 ampliado (ver hallazgo H).
+3. **Desfase de reloj entre PC y teléfono.** Medido el 24/12 y de nuevo el 25/12:
+   el TECNO KN8 iba **−1,489 s / −1,586 s / −1,572 s** respecto al PC y el
+   emulador `emulator-5554` **−38,791 s**. Para el paso 40 ya se calcula `expires`
+   con el reloj de la WebView del dispositivo menos 60 s. No requiere cambios en la
+   app; si se añaden pruebas que comparen fechas entre PC y dispositivo, usar
+   `page.evaluate(() => Date.now())` o márgenes holgados.
+4. **Estado inicial durante la apertura de SQLite — resuelto (`e1d824d`,
+   `812c301`).** (a) `StorageService.init()` comparte la promesa de inicialización en
+   curso (`initPromise` + `runInit()`), de modo que una segunda operación espera en
+   vez de usar `DatabaseService` antes de `createConnection`/`open()`. (b)
+   `ProgresoPage` muestra "Cargando tu progreso…" hasta terminar de leer SQLite, en
+   lugar del `0 %` / "No iniciado" transitorio. Con pruebas unitarias nuevas para
+   ambos.
+5. **Acumulación de archivos en el teléfono de pruebas — limpiado.** Se borraron
+   los 12 archivos generados por nuestras corridas en el TECNO KN8: PDF `(19)`,
+   `(20)` y `(21)` en `Download`, y 9 exportaciones en `Documents/OVA-Nequi`
+   (marcas `2026-12-24T19-31-*`, `2026-12-24T19-43-*` y `2026-12-25T15-35-*`).
+   Se conservaron los 19 PDF anteriores (`certificado-nequi.pdf` y `(1)`…`(18)`).
+   También se corrigió el comando de limpieza de este documento (`da22eca`). No se
+   implementó una opción de limpieza automática en el lanzador.
+6. **Validación en emulador — hecha el 25/12/2026.** APK local
+   `1.0.992-local-integration` (versionCode 992) en `emulator-5554` (Android 17, SDK
+   37), con el lanzador y `-SkipScreenCheck`: **40/40 OK**, `RESULTADO: OK`, exit 0,
+   569 s, **0 avisos de portada de video**, 0 errores de página, logs internos sin
+   errores y `logcat` sin `FATAL`/`AndroidRuntime`. Evidencias:
+   `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T18-22-42-265Z` y log
+   `%LOCALAPPDATA%\Temp\e2e-apk-20261225-132238.log`. La misma APK se validó en el
+   TECNO KN8 (40/40, 200 s, 0 errores de consola).
+7. **Lanzador multiplataforma y CI — sin cambios (opcional).**
+   `scripts/run-e2e-apk.ps1` sigue siendo específico de Windows (`cmd.exe`,
+   `taskkill`) y el E2E no se ejecuta en Jenkins ni en GitHub Actions. No es un fallo
+   (el Jenkins de este proyecto corre en Windows). Si se quisiera ejecutar el E2E en
+   CI: llevar los guardianes al `.mjs` en Node y decidir qué dispositivo/emulador
+   usaría el pipeline.
+8. **Cierre del `adb forward` al acabar — resuelto (`30d4535`, `f0c53a5`).** El
+   `.mjs` registra el cierre al salir cuando crea el reenvío y ejecuta
+   `adb forward --remove tcp:<cdpPort>`; con `E2E_KEEP_FORWARD=1` se conserva.
+   El lanzador sigue retirándolo también en su bloque `finally`. Validado con un
+   forward ficticio: `E2E_RESOLVE_ONLY=1` lo conserva, una corrida real lo retira
+   al salir y `E2E_KEEP_FORWARD=1` lo conserva.
+9. **Prioridad de paquete cuando conviven varios flavors instalados — resuelto
+   (`e16ebdb`).** Sin `E2E_APK_PACKAGE` y con más de un paquete de OVA Nequi
+   instalado (`integration`, `laboratory`, `main`), el script falla indicando los
+   instalados en lugar de elegir Integration en silencio.
+10. **Qué guarda la APK al borrar `login` (Secure Storage vs SQLite) — sin cambios
+    (decisión).** Al leer `login` en nativo, si Secure Storage no tiene la clave la
+    app consulta la fila histórica en SQLite y la migra. Hoy los datos van
+    directamente a Secure Storage y no hubo `login` residual en SQLite; el respaldo
+    es una migración intencional para usuarios que actualicen desde versiones
+    previas y conviene conservarlo.
+
+### Hallazgos adicionales revisados el 25/12/2026
+
+| Id | Hallazgo | Estado |
+| --- | --- | --- |
+| A | El video educativo apuntaba a `https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4` (dependencia externa; sin Internet no se reproduce y el Service Worker no cacheaba `mp4`) | **Resuelto (`cc1af74`)**: copia local en `src/assets/video/video-educativo.mp4` (1 128 375 bytes), `<source src="assets/video/video-educativo.mp4">`, se quitó `crossorigin="anonymous"` y se añadió `mp4` al grupo `assets` de `ngsw-config.json`. Validado en Chrome: `currentSrc` local, `readyState=4`, 0 peticiones externas |
+| B | El sondeo de conectividad a `/rest/v1/?probe=...` devolvía 401 cada 20 s y dejaba errores en consola | **Resuelto (`f3986f3`)**: sondea `HEAD /storage/v1/version?probe=<nonce>`, que responde 200 sin credenciales. Validado: 0 errores de consola en el E2E web local; en el emulador solo un 504 transitorio del gateway. El E2E sigue aceptando los 401/504 de la ruta antigua para APK previas |
+| C | El serial real del teléfono aparecía en 14 lugares de docs y ejemplo del lanzador | **Resuelto (`85c5c34`)**: reemplazado por `<serial>` |
+| D | Ejemplos de `adb logcat` sin `-s <serial>` (fallan si hay teléfono y emulador conectados) | **Resuelto (`5c1c6c7`)**: ejemplos con `adb -s <serial> logcat` en `docs/33` y `docs/35` |
+| E | SonarQube no analiza `scripts/` (`sonar.sources=src`) | **Decisión documentada (`6b5a9de`)**: los scripts de E2E no forman parte del bundle; se validan con `node --check` y ejecuciones reales. Quality Gate de `95a887a`: OK, 37 incidencias exportadas y 37 `CLOSED/FIXED`, 0 abiertas |
+| F | Filas ficticias en Supabase (`e2e.*@example.com`): según los `resumen.json` locales, Integration 233 filas / 41 corridas (`surveys=82`, `simulations=95`, `certificates=56`), Laboratory 24 / 4 y main 18 / 3 (275 en total; no incluye la corrida fallida del 25/12 que no llegó a guardar `resumen.json`) | **Pendiente del usuario**: limpieza manual en el dashboard de Supabase de cada ambiente filtrando `user_email` tipo `e2e.*@example.com`. La app no puede borrarlas con la clave pública (RLS) |
+| G | Estado de dispositivos tras las pruebas | **Limpiado**: teléfono TECNO KN8 con APK local `1.0.992-local-integration` (versionCode 992) y emulador `emulator-5554` con la misma APK; sin archivos de prueba nuestros en ninguno (se conservan los PDF previos del teléfono y el `certificado-nequi.pdf` de 9 bytes del emulador). Sin `adb forward` abiertos |
+| H | El E2E no comprobaba el aviso de sesión expirada ni la redirección con la página ya abierta | **Resuelto (`dec55b2`)**: el paso 40 de `e2e-web-smoke.mjs` y `e2e-apk-smoke.mjs` verifica el toast "Sesión expirada" y repite el caso con Configuración abierta (interruptor de modo oscuro, sin navegar) → `/login`. Validado 40/40 en web local y emulador |
+| I | El E2E de APK eximía los avisos `android-webview-video-poster:` | **Resuelto (`8ee7593`)**: la exención se retiró; si los avisos reaparecen, cuentan como fallo |
+| J | El paso 29 (selector nativo del PDF) leía la jerarquía una sola vez: en emulador lento el botón `SAVE` apareció después, el selector quedó abierto tapando la WebView y la corrida se colgó hasta el guardián de 330 s (código 124) | **Resuelto (`a9982d0`)**: el paso 29 sondea la jerarquía hasta 25 s en busca de Guardar, espera hasta 5 s el diálogo de reemplazo y, si no encuentra Guardar, pulsa Atrás para cerrar el selector antes de fallar. Validado en emulador: paso 29 OK en las corridas finales |
+| K | `E2E_RESOLVE_ONLY=1` borraba un `adb forward` ajeno al salir (el cierre se registraba antes del retorno temprano) | **Resuelto (`f0c53a5`)**: el cierre del forward se registra solo cuando `forwardDevtools()` crea el reenvío. Validado: con un forward ficticio, `E2E_RESOLVE_ONLY=1` lo conserva; una corrida real lo retira al salir (`adb forward --list` vacío) |
+| L | El sondeo `mode: 'no-cors'` devolvía respuestas opacas (`status 0`) en la WebView y la rama de 5xx casi no se evaluaba | **Resuelto (`d58c08d`)**: `NetworkService` sondea con `mode: 'cors'` (el endpoint responde `Access-Control-Allow-Origin: *`). Validado en Chrome (`type: cors`, `status 200`, 0 errores de consola) y en las corridas finales de APK (0 errores de consola) |
+| M | El resumen del lanzador omitía errores de consola/página, peticiones fallidas, HTTP >= 400, intentos POST, envíos omitidos y `syncedOps` | **Resuelto (`e9772db`)**: el filtro imprime todas esas líneas y se quitó la cláusula muerta `'conexion'`; validado en las corridas finales |
+| N | Documentación con cifras/estado E2E desactualizados (README, docs/16, docs/17, tabla F) | **Resuelto en el commit de documentación**: README 249 pruebas / 95.97 % líneas / 95.11 % sentencias; docs/16 actualizado (82 Pester, E2E implementado); docs/17 249/95.97 %; tabla F con los totales actuales |
+| O | `dumpUi()` dejaba `/sdcard/window.xml` en el dispositivo | **Resuelto (`29c6776`)**: usa `/data/local/tmp/ova-e2e-window.xml` y lo borra tras cada lectura; validado: no existe en teléfono ni emulador tras las corridas finales; se borraron los `/sdcard/window.xml` previos |
+| P | Faltaba validar la APK final en el teléfono físico | **Hecho (25/12/2026)**: APK local `1.0.992-local-integration` en TECNO KN8 y en emulador: **40/40 OK** en ambos, 0 errores de consola y 0 errores de página; E2E web local **40/40 OK** (detalle en la corrida final) |

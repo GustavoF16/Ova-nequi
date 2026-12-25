@@ -1,5 +1,5 @@
 import { DestroyRef, Injectable, inject } from '@angular/core';
-import { BehaviorSubject, firstValueFrom } from 'rxjs';
+import { BehaviorSubject, Subject, firstValueFrom } from 'rxjs';
 import { Capacitor } from '@capacitor/core';
 import { SecureStorage } from '@aparajita/capacitor-secure-storage';
 import { DatabaseService } from './database.service';
@@ -95,7 +95,7 @@ export interface PendingSyncItem {
 })
 export class StorageService {
   private initialized = false;
-  private initializing = false;
+  private initPromise: Promise<void> | null = null;
   private isNative = false;
 
   private databaseService = inject(DatabaseService);
@@ -112,6 +112,9 @@ export class StorageService {
   private simulationSaveInProgress = false;
   private certificateSaveInProgress = false;
   public pendingSyncCount$ = this.pendingSyncSubject.asObservable();
+  /** Se emite cuando `loadLogin()` detecta una sesión vencida y la cierra. */
+  private sessionExpiredSubject = new Subject<void>();
+  public sessionExpired$ = this.sessionExpiredSubject.asObservable();
 
   constructor() {
     this.networkService.online$.subscribe(async online => {
@@ -163,24 +166,31 @@ export class StorageService {
   }
 
   async init() {
-    if (this.initialized || this.initializing) {
+    if (this.initialized) {
       return;
     }
 
-    this.initializing = true;
-    try {
-      this.isNative = Capacitor.getPlatform() !== 'web';
-
-      if (this.isNative) {
-        await this.databaseService.initDB();
-      }
-
-      this.initialized = true;
-    } finally {
-      // Si initDB falla, permitir que el próximo acceso lo vuelva a intentar
-      // en lugar de dejar la app sin base de datos para siempre.
-      this.initializing = false;
+    // Si otra operación ya está inicializando el almacenamiento, se espera a la
+    // misma promesa: retornar antes de tiempo dejaría usar SQLite sin abrir.
+    if (!this.initPromise) {
+      this.initPromise = this.runInit().finally(() => {
+        // Si initDB falla, permitir que el próximo acceso lo vuelva a intentar
+        // en lugar de dejar la app sin base de datos para siempre.
+        this.initPromise = null;
+      });
     }
+
+    await this.initPromise;
+  }
+
+  private async runInit() {
+    this.isNative = Capacitor.getPlatform() !== 'web';
+
+    if (this.isNative) {
+      await this.databaseService.initDB();
+    }
+
+    this.initialized = true;
 
     await this.updatePendingSyncCount();
 
@@ -553,6 +563,8 @@ export class StorageService {
 
       if (parsed.expires && Date.now() > parsed.expires) {
         await this.logout();
+        this.loggingService.info('login', 'Sesión expirada; se cierra la sesión');
+        this.sessionExpiredSubject.next();
         return null;
       }
 

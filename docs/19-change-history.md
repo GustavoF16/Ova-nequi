@@ -1,8 +1,181 @@
-\# 19 - Change History
+# 19 - Change History
 
 
 
-\# Historial de Cambios
+# Historial de Cambios
+
+## Actualización 25 de diciembre de 2026 (15) — Hallazgos del E2E de la APK: correcciones en la app y en el script
+
+Rama local `fix/e2e-apk-findings` sobre `origin/Integration` (`95a887a`, tras
+fusionar el PR #109). No se modifica ningún archivo de configuración de Supabase
+ni de Docker; solo código de la app, pruebas, scripts y documentación.
+
+- **Hallazgo 1 — `<video>` sin portada (avisos CORS / `ERR_FAILED` en la WebView de Android):**
+  - `src/app/pages/modulos/modulos.page.html`: se añade
+    `poster="assets/video-poster.svg"` al `<video>`.
+  - Nuevo `src/assets/video-poster.svg` (1280×720, fondo degradado morado/magenta,
+    botón de reproducción y texto "Video educativo / OVA Nequi").
+  - Motivo: sin `poster`, Chromium de la WebView pide
+    `android-webview-video-poster:default_video_poster/...` y lo bloquea por CORS
+    (15 avisos por corrida: 10 de consola + 5 peticiones fallidas).
+  - Validación: APK local y corrida E2E en emulador → **0 avisos** de portada de
+    video.
+- **Hallazgo 2 — sesión expirada sin redirección con la página ya abierta:**
+  - `StorageService` expone `sessionExpired$` (`Subject`) y lo emite en
+    `loadLogin()` cuando detecta `expires` vencido, además de cerrar la sesión y
+    registrar `login: Sesión expirada; se cierra la sesión`.
+  - `AppComponent` se suscribe en `ngOnInit` (con `takeUntilDestroyed`) y al
+    recibirlo muestra el toast "Sesión expirada. Inicia sesión de nuevo." y navega
+    a `/login` con `replaceUrl` si no está ya allí.
+  - Pruebas: nuevo caso en `app.component.spec.ts` y comprobación de la emisión
+    `sessionExpired$` en `storage.service.spec.ts`.
+- **Hallazgo 4 — SQLite asíncrono al recargar:**
+  - `StorageService.init()` comparte la promesa de inicialización en curso
+    (`initPromise` + `runInit()`) en lugar de retornar de inmediato cuando
+    `initializing` era `true` (eso podía dejar que una segunda operación usara
+    `DatabaseService` antes de `createConnection`/`open()`).
+  - `ProgresoPage` añade `cargando = signal(true)` y muestra "Cargando tu
+    progreso…" hasta completar la lectura de SQLite (evita el `0 %` /
+    "No iniciado" transitorio).
+  - Pruebas: nueva prueba de inicialización concurrente en
+    `storage.service.spec.ts` y nueva prueba de la página en
+    `progreso.page.spec.ts` → **249 pruebas** en total.
+- **Hallazgo 5 — limpieza de archivos de prueba y documentación:**
+  - En el TECNO KN8 se borraron los **12 archivos** dejados por las corridas E2E:
+    PDF `certificado-nequi (19).pdf`, `(20).pdf` y `(21).pdf` en `Download`, y 9
+    exportaciones `ova-nequi-logs-*` en `Documents/OVA-Nequi` (marcas
+    `2026-12-24T19-31-*`, `2026-12-24T19-43-*` y `2026-12-25T15-35-*`). No se
+    tocaron los 19 PDF anteriores (`certificado-nequi.pdf` y `(1)`…`(18)`).
+  - `docs/35-e2e-apk-smoke.md`: corregido el comando de limpieza (la forma anterior,
+    con comillas simples pasadas directamente a `adb` desde PowerShell, fallaba con
+    `/system/bin/sh: syntax error: unexpected '('`); añadida la corrida del lanzador
+    del 25/12 (`1.0.296-integration`, 40/40, 204 s).
+- **Hallazgo 8 — detalles del script:**
+  - `scripts/e2e-apk-smoke.mjs`: retira el `adb forward tcp:<E2E_CDP_PORT>` al salir
+    (evento `exit`), salvo que se defina `E2E_KEEP_FORWARD=1`. Validado con un
+    forward ficticio: sin la variable se elimina; con `E2E_KEEP_FORWARD=1` se
+    conserva.
+  - Si hay más de un paquete de OVA Nequi instalado y no se definió
+    `E2E_APK_PACKAGE`, el script falla listando los instalados en lugar de elegir
+    Integration en silencio.
+  - El respaldo histórico de `login` en SQLite no se modifica (migración intencional).
+- **Hallazgo A — video educativo local (sin MDN):**
+  - Nuevo `src/assets/video/video-educativo.mp4` (1 128 375 bytes, copia de
+    `https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4`).
+  - `src/app/pages/modulos/modulos.page.html`:
+    `<source src="assets/video/video-educativo.mp4" type="video/mp4">` y se retira
+    `crossorigin="anonymous"`.
+  - `ngsw-config.json`: se añade `mp4` al grupo `assets` para que la PWA también lo
+    cachee.
+  - Motivo: sin Internet el video no se reproducía (validado bloqueando el host de
+    MDN: `readyState=0`, `networkState=3`, `net::ERR_INTERNET_DISCONNECTED`); ahora
+    `currentSrc` es local, `readyState=4` y 0 peticiones externas.
+- **Hallazgo B — sondeo de conectividad sin 401:**
+  - `src/app/services/network.service.ts`: `buildProbeUrl()` pasa de
+    `${origin}/rest/v1/?probe=${nonce}` a `${origin}/storage/v1/version?probe=${nonce}`
+    (mismo `HEAD` y `cache: 'no-store'`; después se cambió a `mode: 'cors'`, ver
+    hallazgo L). Ese endpoint responde **200 sin credenciales** en los tres
+    proyectos Supabase.
+  - `src/app/services/network.service.spec.ts`: expectativa actualizada a
+    `/storage/v1/version?probe=`.
+  - `scripts/e2e-web-smoke.mjs` y `scripts/e2e-apk-smoke.mjs`: `expectedHttp` acepta
+    `/rest/v1/?probe=` (APK anteriores) y `/storage/v1/version?probe=` (actual).
+  - Validado: en Chrome `HEAD .../storage/v1/version?probe=...` → HTTP 200 y 0
+    errores de consola; en el E2E web local, 0 errores de consola.
+- **Hallazgo C — serial real fuera de la documentación:** sustituido el serial real
+  del teléfono por `<serial>` en `docs/19`, `docs/33`, `docs/35` y el ejemplo de
+  `scripts/run-e2e-apk.ps1`.
+- **Hallazgo D — `adb logcat` con `-s <serial>`:** actualizado `docs/33` (3 sitios)
+  y `docs/35` (solución de problemas).
+- **Hallazgo E — Sonar y scripts de E2E:** `sonar-project.properties` documenta que
+  `sonar.sources=src` excluye deliberadamente `scripts/` (herramientas de prueba, no
+  del bundle). El Quality Gate de `95a887a` (Jenkins #55) quedó OK con 37 incidencias
+  exportadas, todas `CLOSED/FIXED`, 0 abiertas.
+- **Hallazgo H — paso 40 ampliado:** `e2e-web-smoke.mjs` y `e2e-apk-smoke.mjs`
+  verifican el toast "Sesión expirada" y repiten el escenario con la página de
+  Configuración ya abierta (se vence la sesión y se pulsa el interruptor de modo
+  oscuro, sin navegar) → `/login` y `login` vacío.
+- **Hallazgo I — sin exención para la portada de video:** en `e2e-apk-smoke.mjs` se
+  eliminó la clasificación especial de `android-webview-video-poster:`; si los avisos
+  reaparecen, cuentan como fallo.
+- **Hallazgo J — paso 29 más robusto:** el paso del PDF sondea hasta 25 s la
+  jerarquía UI del selector de documentos hasta encontrar Guardar, espera hasta 5 s
+  el diálogo de reemplazo y, si no encuentra Guardar, pulsa Atrás para cerrar el
+  selector antes de fallar. Motivo: en una corrida en emulador el botón `SAVE` tardó
+  en renderizarse, el selector quedó abierto tapando la WebView y el guardián de
+  silencio (330 s) suspendió la corrida (exit 124).
+- **Hallazgo G — dispositivos limpios:** se borraron los archivos de prueba que
+  dejaron nuestras corridas en el teléfono (PDF `(19)`, `(20)`, `(21)` y 9 logs) y en
+  el emulador (PDF `(1)`, `(2)` y las exportaciones `2026-12-25T16-45-*`,
+  `17-48-*`, `18-29-*`). Se conservaron los PDF previos (19 en el teléfono;
+  `certificado-nequi.pdf` de 9 bytes en el emulador). Ambos dispositivos tienen
+  instalada la APK local `1.0.992-local-integration`.
+- **Hallazgo K — cierre del `adb forward` acotado:** `scripts/e2e-apk-smoke.mjs`
+  registra el cierre del `adb forward` solo cuando `forwardDevtools()` crea el
+  reenvío; con `E2E_RESOLVE_ONLY=1` ya no se borra un forward ajeno (validado con un
+  forward ficticio).
+- **Hallazgo L — sondeo en `mode: 'cors'`:** `NetworkService.probeConnectivity()`
+  usa `mode: 'cors'` en lugar de `mode: 'no-cors'`; `/storage/v1/version` responde
+  `Access-Control-Allow-Origin: *`, así que el estado HTTP es legible (200 en línea,
+  5xx caído). Validado en Chrome (`type: cors`, `status 200`, 0 errores de consola)
+  y en las corridas finales de APK (0 errores de consola).
+- **Hallazgo M — resumen completo del lanzador:** `scripts/run-e2e-apk.ps1` imprime
+  también URL, usuarios de prueba, memoria, intentos POST, envíos omitidos,
+  `syncedOps`, errores de consola/página, peticiones fallidas y respuestas HTTP
+  >= 400; se quitó la cláusula muerta `'conexion'`.
+- **Hallazgo N — documentación actualizada:** README (249 pruebas, 95,97 % de
+  líneas, 95,11 % de sentencias), `docs/16` (82 pruebas Pester, E2E implementado),
+  `docs/17` (249/95,97 %) y la tabla F de `docs/35` con los totales actuales.
+- **Hallazgo O — volcado de UI sin residuos:** `dumpUi()` usa
+  `/data/local/tmp/ova-e2e-window.xml` y lo borra tras cada lectura; se borraron los
+  `/sdcard/window.xml` que dejaron las corridas previas en teléfono y emulador.
+- **Hallazgo P — validación final con la APK `1.0.992-local-integration`** en
+  TECNO KN8 y en emulador (40/40 OK en ambos, 0 errores de consola) y en el E2E web
+  local (40/40 OK).
+- **Validación final:**
+  - `node --check` en ambos `.mjs` ✅, `npm run lint` ✅, `npm test` ✅ **249/249**
+    (95,97 % de líneas), `npm run build` ✅.
+  - **TECNO KN8** (Android 16, SDK 36), APK local `1.0.992-local-integration`
+    (versionCode 992), `npm run test:e2e:apk:guard -- -Serial <serial>` →
+    **40/40 pasos OK**, `RESULTADO: OK`, exit 0, 200 s, **0 errores de consola**,
+    0 errores de página, 0 respuestas HTTP >= 400, 25 `ERR_ABORTED`, logs internos
+    1112 (`info=53`, `debug=1059`) sin errores, PDF nativo de 4710 bytes sin
+    escrituras en Supabase, 9 `POST` HTTP 201, 9 intentos, 5 omisiones. Evidencias:
+    `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T18-19-08-975Z` y log
+    `%LOCALAPPDATA%\Temp\e2e-apk-20261225-131907.log`.
+  - **emulador `emulator-5554`** (Android 17, SDK 37), misma APK,
+    `npm run test:e2e:apk:guard -- -Serial emulator-5554 -SkipScreenCheck` →
+    **40/40 pasos OK**, `RESULTADO: OK`, exit 0, 569 s, **0 errores de consola**,
+    0 errores de página, 0 HTTP >= 400, 149 `ERR_ABORTED`, logs internos 1193
+    (`info=52`, `debug=1141`) sin errores, PDF nativo de 4710 bytes, 9 `POST` HTTP
+    201, 9 intentos, 5 omisiones. Evidencias:
+    `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T18-22-42-265Z` y log
+    `%LOCALAPPDATA%\Temp\e2e-apk-20261225-132238.log`.
+  - **E2E web** contra el build local de la rama (`http://127.0.0.1:8090`,
+    `E2E_ENVIRONMENT=Integration E2E_BASE_URL=http://127.0.0.1:8090`): **40/40 pasos
+    OK**, `RESULTADO: OK`, exit 0, 208 s, 0 errores de página, 1 error de consola
+    `504` transitorio del sondeo (clasificado), 5 peticiones fallidas `ERR_ABORTED`,
+    9 `POST` HTTP 201. Evidencias:
+    `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T18-32-19-775Z` y log
+    `%LOCALAPPDATA%\Temp\opencode\e2e-web-integration.log`.
+  - Corrida intermedia con `1.0.991-local-integration` en el emulador: 40/40 OK
+    (705 s, 0 avisos de poster, 1 `504` de sondeo). Una corrida previa de esa
+    versión falló por el timing del selector de documentos (hallazgo J, corregido en
+    `a9982d0`).
+  - Diagnóstico en Chrome contra el build local: portada local
+    (`/assets/video-poster.svg` 200 `image/svg+xml`), video local
+    (`/assets/video/video-educativo.mp4`, `readyState=4`, 0 peticiones externas) y
+    redirección reactiva por sesión vencida en página abierta (toast + `/login`).
+- **Escape Markdown de la base documental:** se corrigió el escapado preexistente
+  de `docs/` (desde el commit `9df8531` de la base documental): encabezados `\#`,
+  listas `\-`, separadores `\---`, numeraciones `1\.`, checkboxes/`\[`, `\_`, `\&`,
+  backticks `\`` y caracteres reemplazados por `\*` en `docs/14`,
+  `docs/15` y `docs/16` (reconstruidos por contexto). Se conservaron los escapes
+  intencionales: `\|` en tablas y `\<`/`\.` en rutas de Windows.
+- Documentación actualizada:
+  [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md),
+  [17 - Known Issues and Technical Debt](./17-known-issues-and-tech-debt.md) y este
+  historial.
 
 ## Actualización 24 de diciembre de 2026 (14) — E2E de la APK Android por CDP y lanzador supervisado
 
@@ -52,8 +225,8 @@ y documentación.
   - Validado en este mismo ciclo: `-ResolveOnly` en `emulator-5554` → exit `0` y
     rutas de error de serial inexistente/no conectado → exit `2`. El bucle de
     guardián es el mismo que controló la corrida completa en el TECNO KN8.
-- Validación sobre el teléfono **TECNO KN8** (`171961563R003168`, Android 16 SDK
-  36) con APK Integration `1.0.293-integration` (versionCode 293, de `eb9cece`):
+- Validación sobre el teléfono **TECNO KN8** (Android 16 SDK 36) con APK
+  Integration `1.0.293-integration` (versionCode 293, de `eb9cece`):
   - Primera corrida completa: **35/40** pasos OK, `RESULTADO: FALLOS (21)`.
     Todos los fallos fueron de sincronización del propio script de prueba con el
     arranque asíncrono de Android (lectura inmediata de progreso offline; consulta
@@ -639,7 +812,7 @@ permanecen como trabajo futuro.
 
 
 
-\## Introducción
+## Introducción
 
 
 
@@ -659,31 +832,31 @@ Su propósito es permitir comprender:
 
 
 
-\- Decisiones tomadas.
+- Decisiones tomadas.
 
-\- Cambios implementados.
+- Cambios implementados.
 
-\- Evolución de arquitectura.
+- Evolución de arquitectura.
 
-\- Incorporación de nuevas funcionalidades.
+- Incorporación de nuevas funcionalidades.
 
-\- Deuda técnica pendiente.
-
-
-
-\---
+- Deuda técnica pendiente.
 
 
 
-\# Fase 0
+---
 
 
 
-\## Proyecto Inicial
+# Fase 0
 
 
 
-\### Estado
+## Proyecto Inicial
+
+
+
+### Estado
 
 
 
@@ -691,7 +864,7 @@ Aplicación Ionic básica generada desde plantilla estándar.
 
 
 
-\### Tecnologías Iniciales
+### Tecnologías Iniciales
 
 
 
@@ -707,7 +880,7 @@ Capacitor
 
 
 
-\### Identificadores Iniciales
+### Identificadores Iniciales
 
 
 
@@ -719,19 +892,19 @@ io.ionic.starter
 
 
 
-\---
+---
 
 
 
-\# Fase 1
+# Fase 1
 
 
 
-\## Construcción Académica Inicial
+## Construcción Académica Inicial
 
 
 
-\### Objetivo
+### Objetivo
 
 
 
@@ -739,15 +912,15 @@ Crear una plataforma educativa basada en Nequi.
 
 
 
-\---
+---
 
 
 
-\## Implementaciones
+## Implementaciones
 
 
 
-\### Login
+### Login
 
 
 
@@ -755,11 +928,11 @@ Primer sistema de autenticación local.
 
 
 
-\---
+---
 
 
 
-\### Registro
+### Registro
 
 
 
@@ -767,11 +940,11 @@ Primer flujo de usuarios.
 
 
 
-\---
+---
 
 
 
-\### Home
+### Home
 
 
 
@@ -779,11 +952,11 @@ Creación del dashboard principal.
 
 
 
-\---
+---
 
 
 
-\### Rutas Angular
+### Rutas Angular
 
 
 
@@ -799,19 +972,19 @@ app.routes.ts
 
 
 
-\---
+---
 
 
 
-\# Fase 2
+# Fase 2
 
 
 
-\## Módulos Educativos
+## Módulos Educativos
 
 
 
-\### Objetivo
+### Objetivo
 
 
 
@@ -819,33 +992,11 @@ Transformar la aplicación en un OVA.
 
 
 
-\---
+---
 
 
 
-\## Módulo Enviar Dinero
-
-
-
-Implementado:
-
-
-
-\- Guía educativa.
-
-\- Evaluación.
-
-\- Puntaje.
-
-\- Persistencia.
-
-
-
-\---
-
-
-
-\## Módulo Recibir Pagos
+## Módulo Enviar Dinero
 
 
 
@@ -853,19 +1004,21 @@ Implementado:
 
 
 
-\- Actividad Drag \& Drop.
+- Guía educativa.
 
-\- Historial.
+- Evaluación.
 
-\- Evaluación.
+- Puntaje.
 
-
-
-\---
+- Persistencia.
 
 
 
-\## Módulo Pagar Servicios
+---
+
+
+
+## Módulo Recibir Pagos
 
 
 
@@ -873,27 +1026,47 @@ Implementado:
 
 
 
-\- Crucigrama.
+- Actividad Drag & Drop.
 
-\- Sopa de letras.
+- Historial.
 
-\- Sistema de puntuación.
-
-
-
-\---
+- Evaluación.
 
 
 
-\# Fase 3
+---
 
 
 
-\## Persistencia Local
+## Módulo Pagar Servicios
 
 
 
-\### Objetivo
+Implementado:
+
+
+
+- Crucigrama.
+
+- Sopa de letras.
+
+- Sistema de puntuación.
+
+
+
+---
+
+
+
+# Fase 3
+
+
+
+## Persistencia Local
+
+
+
+### Objetivo
 
 
 
@@ -901,11 +1074,11 @@ Permitir continuidad de uso.
 
 
 
-\---
+---
 
 
 
-\## StorageService
+## StorageService
 
 
 
@@ -925,11 +1098,11 @@ como núcleo de persistencia.
 
 
 
-\---
+---
 
 
 
-\## LocalStorage
+## LocalStorage
 
 
 
@@ -937,11 +1110,11 @@ Soporte para entorno Web.
 
 
 
-\---
+---
 
 
 
-\## SQLite
+## SQLite
 
 
 
@@ -957,19 +1130,19 @@ Integración mediante:
 
 
 
-\---
+---
 
 
 
-\# Fase 4
+# Fase 4
 
 
 
-\## Android
+## Android
 
 
 
-\### Objetivo
+### Objetivo
 
 
 
@@ -977,11 +1150,11 @@ Convertir OVA Nequi en aplicación móvil.
 
 
 
-\---
+---
 
 
 
-\## Capacitor
+## Capacitor
 
 
 
@@ -989,11 +1162,11 @@ Integración Android.
 
 
 
-\---
+---
 
 
 
-\## MainActivity
+## MainActivity
 
 
 
@@ -1009,11 +1182,11 @@ BridgeActivity
 
 
 
-\---
+---
 
 
 
-\## Android Build
+## Android Build
 
 
 
@@ -1033,19 +1206,19 @@ targetSdkVersion 36
 
 
 
-\---
+---
 
 
 
-\# Fase 5
+# Fase 5
 
 
 
-\## Progreso Académico
+## Progreso Académico
 
 
 
-\### Objetivo
+### Objetivo
 
 
 
@@ -1053,11 +1226,11 @@ Medir el aprendizaje.
 
 
 
-\---
+---
 
 
 
-\## UserProgressMap
+## UserProgressMap
 
 
 
@@ -1065,11 +1238,11 @@ Implementado.
 
 
 
-\---
+---
 
 
 
-\## Progreso por módulo
+## Progreso por módulo
 
 
 
@@ -1095,11 +1268,11 @@ certificate
 
 
 
-\---
+---
 
 
 
-\## Progreso Global
+## Progreso Global
 
 
 
@@ -1107,19 +1280,19 @@ Implementado.
 
 
 
-\---
+---
 
 
 
-\# Fase 6
+# Fase 6
 
 
 
-\## Seguridad
+## Seguridad
 
 
 
-\### Objetivo
+### Objetivo
 
 
 
@@ -1127,23 +1300,11 @@ Eliminar almacenamiento inseguro.
 
 
 
-\---
+---
 
 
 
-\## PBKDF2
-
-
-
-Implementado.
-
-
-
-\---
-
-
-
-\## SHA-256
+## PBKDF2
 
 
 
@@ -1151,11 +1312,11 @@ Implementado.
 
 
 
-\---
+---
 
 
 
-\## Salt Aleatorio
+## SHA-256
 
 
 
@@ -1163,11 +1324,23 @@ Implementado.
 
 
 
-\---
+---
 
 
 
-\## Migración Legacy
+## Salt Aleatorio
+
+
+
+Implementado.
+
+
+
+---
+
+
+
+## Migración Legacy
 
 
 
@@ -1179,11 +1352,11 @@ Usuarios antiguos pueden migrarse automáticamente.
 
 
 
-\---
+---
 
 
 
-\## Expiración de Sesión
+## Expiración de Sesión
 
 
 
@@ -1203,19 +1376,19 @@ Duración:
 
 
 
-\---
+---
 
 
 
-\# Fase 7
+# Fase 7
 
 
 
-\## Offline First
+## Offline First
 
 
 
-\### Objetivo
+### Objetivo
 
 
 
@@ -1223,11 +1396,11 @@ Permitir funcionamiento sin Internet.
 
 
 
-\---
+---
 
 
 
-\## NetworkService
+## NetworkService
 
 
 
@@ -1235,11 +1408,11 @@ Creado.
 
 
 
-\---
+---
 
 
 
-\## Offline Queue
+## Offline Queue
 
 
 
@@ -1255,11 +1428,11 @@ pendingSyncQueue
 
 
 
-\---
+---
 
 
 
-\## Sincronización
+## Sincronización
 
 
 
@@ -1275,11 +1448,11 @@ flushPendingSyncQueue()
 
 
 
-\---
+---
 
 
 
-\## Operaciones soportadas
+## Operaciones soportadas
 
 
 
@@ -1295,19 +1468,19 @@ certificate
 
 
 
-\---
+---
 
 
 
-\# Fase 8
+# Fase 8
 
 
 
-\## Certificados PDF
+## Certificados PDF
 
 
 
-\### Objetivo
+### Objetivo
 
 
 
@@ -1315,23 +1488,11 @@ Generar evidencia de aprendizaje.
 
 
 
-\---
+---
 
 
 
-\## jsPDF
-
-
-
-Integrado.
-
-
-
-\---
-
-
-
-\## Filesystem Android
+## jsPDF
 
 
 
@@ -1339,11 +1500,23 @@ Integrado.
 
 
 
-\---
+---
 
 
 
-\## Impresión
+## Filesystem Android
+
+
+
+Integrado.
+
+
+
+---
+
+
+
+## Impresión
 
 
 
@@ -1351,11 +1524,11 @@ Soporte añadido.
 
 
 
-\---
+---
 
 
 
-\## Vista previa
+## Vista previa
 
 
 
@@ -1363,19 +1536,19 @@ Implementada.
 
 
 
-\---
+---
 
 
 
-\# Fase 9
+# Fase 9
 
 
 
-\## Configuración de Usuario
+## Configuración de Usuario
 
 
 
-\### Objetivo
+### Objetivo
 
 
 
@@ -1383,23 +1556,11 @@ Mejorar accesibilidad.
 
 
 
-\---
+---
 
 
 
-\## Modo Oscuro
-
-
-
-Implementado.
-
-
-
-\---
-
-
-
-\## Tamaño de Texto
+## Modo Oscuro
 
 
 
@@ -1407,11 +1568,23 @@ Implementado.
 
 
 
-\---
+---
 
 
 
-\## Persistencia por Usuario
+## Tamaño de Texto
+
+
+
+Implementado.
+
+
+
+---
+
+
+
+## Persistencia por Usuario
 
 
 
@@ -1419,19 +1592,19 @@ Implementada.
 
 
 
-\---
+---
 
 
 
-\# Fase 10
+# Fase 10
 
 
 
-\## Dockerización
+## Dockerización
 
 
 
-\### Objetivo
+### Objetivo
 
 
 
@@ -1439,11 +1612,11 @@ Portabilidad y despliegue.
 
 
 
-\---
+---
 
 
 
-\## Dockerfile
+## Dockerfile
 
 
 
@@ -1451,11 +1624,11 @@ Implementación Multi Stage.
 
 
 
-\---
+---
 
 
 
-\## Docker Compose
+## Docker Compose
 
 
 
@@ -1463,11 +1636,11 @@ Implementado.
 
 
 
-\---
+---
 
 
 
-\## Nginx
+## Nginx
 
 
 
@@ -1475,11 +1648,11 @@ Configurado para SPA Routing.
 
 
 
-\---
+---
 
 
 
-\## Exposición
+## Exposición
 
 
 
@@ -1491,37 +1664,37 @@ Configurado para SPA Routing.
 
 
 
-\---
+---
 
 
 
-\# Fase 11
+# Fase 11
 
 
 
-\## PWA
+## PWA
 
 
 
-\### Componentes Implementados
+### Componentes Implementados
 
 
 
-\- Manifest.
+- Manifest.
 
-\- Iconos.
+- Iconos.
 
-\- Service Worker.
+- Service Worker.
 
-\- NGSW Config.
-
-
-
-\---
+- NGSW Config.
 
 
 
-\### Estado
+---
+
+
+
+### Estado
 
 
 
@@ -1529,31 +1702,19 @@ Parcialmente configurada.
 
 
 
-\---
+---
 
 
 
-\# Fase 12
+# Fase 12
 
 
 
-\## Testing
+## Testing
 
 
 
-\### Jasmine
-
-
-
-Implementado.
-
-
-
-\---
-
-
-
-\### Karma
+### Jasmine
 
 
 
@@ -1561,11 +1722,11 @@ Implementado.
 
 
 
-\---
+---
 
 
 
-\### Angular TestBed
+### Karma
 
 
 
@@ -1573,11 +1734,23 @@ Implementado.
 
 
 
-\---
+---
 
 
 
-\### Estado
+### Angular TestBed
+
+
+
+Implementado.
+
+
+
+---
+
+
+
+### Estado
 
 
 
@@ -1589,19 +1762,19 @@ No existen pruebas funcionales completas.
 
 
 
-\---
+---
 
 
 
-\# Fase 13
+# Fase 13
 
 
 
-\## Auditoría Técnica Completa
+## Auditoría Técnica Completa
 
 
 
-\### Rama
+### Rama
 
 
 
@@ -1613,11 +1786,11 @@ feature/entrega-semana3-docker
 
 
 
-\---
+---
 
 
 
-\### Alcance
+### Alcance
 
 
 
@@ -1625,39 +1798,39 @@ Auditoría de:
 
 
 
-\- Angular.
+- Angular.
 
-\- Ionic.
+- Ionic.
 
-\- Capacitor.
+- Capacitor.
 
-\- Android.
+- Android.
 
-\- Docker.
+- Docker.
 
-\- Servicios.
+- Servicios.
 
-\- Persistencia.
+- Persistencia.
 
-\- Seguridad.
+- Seguridad.
 
-\- Assets.
+- Assets.
 
-\- Testing.
+- Testing.
 
-\- Documentación.
-
-
-
-\---
+- Documentación.
 
 
 
-\### Documentación Generada
+---
 
 
 
-\#### Executive Summary
+### Documentación Generada
+
+
+
+#### Executive Summary
 
 
 
@@ -1669,11 +1842,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Arquitectura
+#### Arquitectura
 
 
 
@@ -1685,11 +1858,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Inventario
+#### Inventario
 
 
 
@@ -1701,11 +1874,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Frontend
+#### Frontend
 
 
 
@@ -1717,11 +1890,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Servicios
+#### Servicios
 
 
 
@@ -1733,11 +1906,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Persistencia
+#### Persistencia
 
 
 
@@ -1749,11 +1922,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Offline First
+#### Offline First
 
 
 
@@ -1765,11 +1938,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Seguridad
+#### Seguridad
 
 
 
@@ -1781,11 +1954,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Módulos
+#### Módulos
 
 
 
@@ -1797,11 +1970,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Flujos
+#### Flujos
 
 
 
@@ -1813,11 +1986,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### PWA
+#### PWA
 
 
 
@@ -1829,11 +2002,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Android
+#### Android
 
 
 
@@ -1845,11 +2018,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Docker
+#### Docker
 
 
 
@@ -1861,11 +2034,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Testing
+#### Testing
 
 
 
@@ -1877,11 +2050,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Deuda Técnica
+#### Deuda Técnica
 
 
 
@@ -1893,11 +2066,11 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\#### Roadmap
+#### Roadmap
 
 
 
@@ -1909,15 +2082,15 @@ Auditoría de:
 
 
 
-\---
+---
 
 
 
-\# Hallazgos Relevantes
+# Hallazgos Relevantes
 
 
 
-\## Backend
+## Backend
 
 
 
@@ -1925,11 +2098,11 @@ Pendiente implementación.
 
 
 
-\---
+---
 
 
 
-\## Secure Storage
+## Secure Storage
 
 
 
@@ -1937,11 +2110,11 @@ Preparado pero no instalado.
 
 
 
-\---
+---
 
 
 
-\## PWA
+## PWA
 
 
 
@@ -1949,23 +2122,11 @@ Parcial.
 
 
 
-\---
+---
 
 
 
-\## Jenkins
-
-
-
-No implementado.
-
-
-
-\---
-
-
-
-\## SonarQube
+## Jenkins
 
 
 
@@ -1973,15 +2134,27 @@ No implementado.
 
 
 
-\---
+---
 
 
 
-\# Estado Actual
+## SonarQube
 
 
 
-\## Componentes Completos
+No implementado.
+
+
+
+---
+
+
+
+# Estado Actual
+
+
+
+## Componentes Completos
 
 
 
@@ -2025,11 +2198,11 @@ No implementado.
 
 
 
-\---
+---
 
 
 
-\## Componentes Pendientes
+## Componentes Pendientes
 
 
 
@@ -2053,11 +2226,11 @@ No implementado.
 
 
 
-\---
+---
 
 
 
-\# Conclusión
+# Conclusión
 
 
 

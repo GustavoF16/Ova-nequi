@@ -15,7 +15,8 @@ class DummyPage {}
 
 describe('AppComponent', () => {
     let component: AppComponent;
-    let storageService: MockedObject<Pick<StorageService, 'logout'>>;
+    let storageService: MockedObject<Pick<StorageService, 'logout' | 'sessionExpired$'>>;
+    let sessionExpiredSubject: Subject<void>;
     let router: Router;
     let alertController: {
         create: Mock;
@@ -40,8 +41,10 @@ describe('AppComponent', () => {
             unrecoverable: new Subject<{ reason: string }>(),
             activateUpdate: vi.fn().mockResolvedValue(true)
         };
+        sessionExpiredSubject = new Subject<void>();
         storageService = {
-            logout: vi.fn().mockName("StorageService.logout")
+            logout: vi.fn().mockName("StorageService.logout"),
+            sessionExpired$: sessionExpiredSubject.asObservable()
         };
         storageService.logout.mockResolvedValue();
 
@@ -104,6 +107,14 @@ describe('AppComponent', () => {
         });
         expect(component.toastMessage()).toBe('Sesión cerrada');
         expect(component.showToast()).toBe(true);
+    });
+
+    it('avisa y redirige al login cuando la sesión expira', () => {
+        sessionExpiredSubject.next();
+
+        expect(component.toastMessage()).toBe('Sesión expirada. Inicia sesión de nuevo.');
+        expect(component.showToast()).toBe(true);
+        expect(router.navigate).toHaveBeenCalledWith(['/login'], { replaceUrl: true });
     });
 
     it('prompts to update when a new version of the PWA is ready', async () => {
@@ -180,7 +191,7 @@ describe('AppComponent sin service worker', () => {
                 provideRouter([]),
                 { provide: AlertController, useValue: { create: vi.fn() } },
                 { provide: NetworkService, useValue: { online$: of(true), isOnline: true, init: vi.fn() } },
-                { provide: StorageService, useValue: { logout: vi.fn() } }
+                { provide: StorageService, useValue: { logout: vi.fn(), sessionExpired$: of(undefined) } }
             ]
         }).compileComponents();
 

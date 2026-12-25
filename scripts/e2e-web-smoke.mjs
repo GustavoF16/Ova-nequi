@@ -1419,18 +1419,41 @@ await check('Cerrar sesión: cancelar mantiene la sesión y confirmar redirige a
 });
 
 await check('Sesión expirada (24 h): se cierra y se pide login', async () => {
-  await loginFromUi(testEmailB);
   const loginKey = `${expectedPrefix}login`;
-  await page.evaluate(key => {
-    const data = JSON.parse(localStorage.getItem(key) || '{}');
-    data.expires = Date.now() - 1000;
-    localStorage.setItem(key, JSON.stringify(data));
-  }, loginKey);
+  const expireStoredLogin = async () => {
+    await page.evaluate(key => {
+      const data = JSON.parse(localStorage.getItem(key) || '{}');
+      data.expires = Date.now() - 60 * 1000;
+      localStorage.setItem(key, JSON.stringify(data));
+    }, loginKey);
+  };
+  const waitForExpiredToast = () => waitForCondition('toast de sesión expirada', async () => {
+    const message = await page.locator('ion-toast').first().evaluate(el => String(el.message || '')).catch(() => '');
+    return message.includes('Sesión expirada');
+  }, 10000);
+
+  // 1) Sesión vencida al recargar una ruta privada: la guarda redirige al login
+  await loginFromUi(testEmailB);
+  await expireStoredLogin();
   await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded' });
   await page.waitForURL('**/login', { timeout: 15000 });
   const loginAfter = await readLocal(loginKey);
   assert(!loginAfter || loginAfter === '' || loginAfter === '""', `la clave login debería quedar vacía tras expirar: ${loginAfter}`);
-  return 'sesión con expires vencido → login vacío y redirección a /login';
+  await waitForExpiredToast();
+
+  // 2) Con la página ya abierta (sin navegar): un interruptor de Configuración consulta
+  //    la sesión, la app la cierra y debe volver sola al login con el aviso.
+  await loginFromUi(testEmailB);
+  await openPage(`${baseUrl}/configuracion`, { waitUntil: 'domcontentloaded' });
+  await page.locator('app-configuracion').getByRole('heading', { name: 'Opciones de accesibilidad' }).waitFor({ timeout: 15000 });
+  await expireStoredLogin();
+  await page.locator('ion-toggle[aria-label="Activar modo oscuro"]').click();
+  await page.waitForURL('**/login', { timeout: 15000 });
+  const loginAfterOpenPage = await readLocal(loginKey);
+  assert(!loginAfterOpenPage || loginAfterOpenPage === '' || loginAfterOpenPage === '""', `la clave login debería quedar vacía tras expirar con la página abierta: ${loginAfterOpenPage}`);
+  await waitForExpiredToast();
+
+  return 'sesión con expires vencido → login vacío y redirección a /login (también en página abierta) con aviso "Sesión expirada"';
 });
 
 await page.screenshot({ path: join(evidenceDir, '13-final.png') });
@@ -1489,7 +1512,9 @@ failedRequests.forEach(entry => console.log(`  fallida: ${entry}`));
 console.log(`Respuestas HTTP >= 400: ${httpErrors.length}`);
 httpErrors.forEach(entry => console.log(`  http: ${entry}`));
 
-const expectedHttp = entry => /^\d{3} .*\/rest\/v1\/\?probe=/.test(entry);
+// Sondeo de conectividad: las versiones anteriores sondeaban /rest/v1/ (401) y
+// las actuales /storage/v1/version (200); se aceptan ambos por compatibilidad.
+const expectedHttp = entry => /^\d{3} .*\/(?:rest\/v1\/|storage\/v1\/version)\?probe=/.test(entry);
 const unexpectedHttp = httpErrors.filter(entry => !expectedHttp(entry));
 // ERR_INTERNET_DISCONNECTED es esperado mientras la prueba se pone en modo sin conexión.
 const transientNet = /net::ERR_CONNECTION_RESET|net::ERR_CONNECTION_REFUSED|net::ERR_EMPTY_RESPONSE|net::ERR_INTERNET_DISCONNECTED/;
