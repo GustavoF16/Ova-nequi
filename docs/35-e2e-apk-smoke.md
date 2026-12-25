@@ -168,6 +168,7 @@ Todas son opcionales:
 | `E2E_APK_PATH` | vacío (no instala) | Ruta local de un `.apk` que se instala con `adb install -r` al inicio. |
 | `E2E_APK_KEEP_DATA` | `0` | `1` omite el `pm clear` inicial (conserva sesión y datos locales). Por defecto limpia los datos locales de esa APK. |
 | `E2E_CDP_PORT` | `9222` | Puerto local TCP para el `adb forward` de DevTools. Cambiarlo (p. ej. `9223`) si el 9222 está ocupado por otra sesión. |
+| `E2E_KEEP_FORWARD` | `0` | `1` conserva el `adb forward tcp:<E2E_CDP_PORT>` al terminar (diagnóstico posterior de la WebView). Por defecto el script lo retira al salir. |
 | `E2E_PAGE_TIMEOUT` | `45000` | Timeout en ms por defecto de las páginas y navegaciones (`page.goto`). |
 | `E2E_LOG_TAIL` | `100` | Entradas finales del log interno de la app que se imprimen en consola; `0` imprime todas. |
 | `E2E_BASE_URL` | `https://localhost` | Origen del servidor local de Capacitor (solo para casos excepcionales). |
@@ -298,8 +299,10 @@ scripts/e2e-apk-smoke.mjs` (o portar el guardián a Node; ver Hallazgos).
    el target se cerró durante la navegación.
 
 Al final de los 40 pasos la prueba cierra el navegador CDP (`context.close()` y
-`browser.close()`), **deja la app abierta en el teléfono** y no cierra el forward
-(salvo que se use el lanzador, que sí lo retira).
+`browser.close()`), **deja la app abierta en el teléfono** y retira el reenvío
+`adb forward tcp:<cdpPort>` al salir (evento `exit`), salvo que se defina
+`E2E_KEEP_FORWARD=1`. El lanzador `scripts/run-e2e-apk.ps1` también lo retira en
+su bloque `finally` (salvo `-KeepForward`).
 
 ### Almacenamiento de la APK vs. navegador
 
@@ -605,7 +608,8 @@ En el **teléfono**, además:
   el selector del sistema y puede ser útil como evidencia.
 - En `/sdcard/Documents/OVA-Nequi/` quedan los `.json`, `.txt` y `.csv` exportados
   (`ova-nequi-logs-<marca>.json|txt|csv`).
-- Queda abierto el `adb forward tcp:9222` (inofensivo; el lanzador lo retira).
+- El `adb forward tcp:9222` se retira al terminar (salvo `E2E_KEEP_FORWARD=1` o
+  `-KeepForward`), así que no queda túnel abierto.
 - La app queda abierta en la última pantalla (`/login` tras el paso de sesión
   expirada).
 
@@ -708,10 +712,10 @@ registrados aquí y en `docs/17` para decidir más adelante qué hacer con cada 
    propio `scripts/e2e-apk-smoke.mjs` en Node (temporizador de salida con
    `setTimeout`/`clearTimeout` y cierre limpio del navegador), de modo que el
    `.mjs` se autolimite sin depender del sistema operativo.
-8. **Cierre del `adb forward` al acabar.** El `.mjs` deja abierto `tcp:9222`
-   (permite reconexiones y diagnóstico posterior, pero deja un túnel local
-   abierto). El lanzador sí lo retira en su bloque `finally`. Se podría añadir al
-   `.mjs` un cierre en `finally` controlado por una variable.
+8. **Cierre del `adb forward` al acabar (resuelto en la rama
+   `fix/e2e-apk-findings`).** El `.mjs` registra un cierre al salir que ejecuta
+   `adb forward --remove tcp:<cdpPort>`; con `E2E_KEEP_FORWARD=1` se conserva el
+   reenvío. El lanzador sigue retirándolo también en su bloque `finally`.
 9. **Prioridad de paquete cuando conviven varios flavors instalados.** Hoy, sin
    `E2E_APK_PACKAGE`, elige `integration` antes que `laboratory` o `main`. Está
    documentado y es predecible, pero puede sorprender en un teléfono con las tres

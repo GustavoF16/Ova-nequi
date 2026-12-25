@@ -6,8 +6,9 @@
 // Requisitos: adb, la APK debug instalada (p. ej. app-integration-debug.apk)
 // y la depuración de WebView habilitada (la APK debug la habilita sola).
 // Variables opcionales: E2E_APK_PACKAGE, E2E_APK_SERIAL, E2E_APK_PATH,
-// E2E_APK_KEEP_DATA, E2E_CDP_PORT, E2E_LOG_TAIL, E2E_PAGE_TIMEOUT, ADB_PATH,
-// E2E_BASE_URL, E2E_STORAGE_PREFIX, E2E_SUPABASE_HOST, E2E_RESOLVE_ONLY.
+// E2E_APK_KEEP_DATA, E2E_CDP_PORT, E2E_KEEP_FORWARD, E2E_LOG_TAIL,
+// E2E_PAGE_TIMEOUT, ADB_PATH, E2E_BASE_URL, E2E_STORAGE_PREFIX,
+// E2E_SUPABASE_HOST, E2E_RESOLVE_ONLY.
 // Documentación: docs/35-e2e-apk-smoke.md
 //
 // La WebView de la APK se controla por CDP
@@ -133,7 +134,16 @@ const environmentName = expectedPrefix.split(':')[1] || environmentEntry.namespa
 const dbName = `ova_nequi_db_${environmentEntry.namespace}`;
 const cdpPort = Number(process.env.E2E_CDP_PORT || 9222);
 const keepData = process.env.E2E_APK_KEEP_DATA === '1';
+const keepForward = process.env.E2E_KEEP_FORWARD === '1';
 const pageTimeout = Number(process.env.E2E_PAGE_TIMEOUT || 45000);
+
+// Al terminar (también si la prueba falla) se retira el reenvío local del puerto
+// CDP. Con E2E_KEEP_FORWARD=1 se conserva para inspeccionar la WebView después.
+if (!keepForward) {
+  process.once('exit', () => {
+    adb(['forward', '--remove', `tcp:${cdpPort}`], { allowFail: true, timeout: 15000 });
+  });
+}
 
 const deviceInfo = {
   serial,
