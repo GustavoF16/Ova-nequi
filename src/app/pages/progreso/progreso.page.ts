@@ -28,6 +28,8 @@ export class ProgresoPage implements OnInit {
   });
 
   readonly progreso = signal(0);
+  /** En la APK el progreso se lee de SQLite de forma asíncrona. */
+  readonly cargando = signal(true);
 
   readonly moduleProgress = signal<UserProgressMap>({
     modulos: 0,
@@ -68,31 +70,34 @@ export class ProgresoPage implements OnInit {
   }
 
   async cargarProgreso() {
+    try {
+      this.moduleProgress.set(
+        await this.storageService.loadAllModuleProgressForCurrentUser()
+      );
 
-    this.moduleProgress.set(
-      await this.storageService.loadAllModuleProgressForCurrentUser()
-    );
+      let progreso =
+        await this.storageService.loadOverallProgressForCurrentUser();
 
-    let progreso =
-      await this.storageService.loadOverallProgressForCurrentUser();
+      if (progreso > 1) {
+        progreso = 1;
+      }
 
-    if (progreso > 1) {
-      progreso = 1;
-    }
+      this.progreso.set(progreso);
 
-    this.progreso.set(progreso);
+      if (progreso >= 1) {
 
-    if (progreso >= 1) {
+        this.mensaje.set('🎉 Has completado todo el curso.');
 
-      this.mensaje.set('🎉 Has completado todo el curso.');
+      } else if (progreso >= 0.5) {
 
-    } else if (progreso >= 0.5) {
+        this.mensaje.set('👍 Vas muy bien, sigue así.');
 
-      this.mensaje.set('👍 Vas muy bien, sigue así.');
+      } else {
 
-    } else {
-
-      this.mensaje.set('🚀 Comienza a aprender con los módulos.');
+        this.mensaje.set('🚀 Comienza a aprender con los módulos.');
+      }
+    } finally {
+      this.cargando.set(false);
     }
   }
 
