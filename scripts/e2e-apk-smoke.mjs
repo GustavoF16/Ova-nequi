@@ -147,12 +147,18 @@ const keepForward = process.env.E2E_KEEP_FORWARD === '1';
 const pageTimeout = Number(process.env.E2E_PAGE_TIMEOUT || 45000);
 
 // Al terminar (también si la prueba falla) se retira el reenvío local del puerto
-// CDP. Con E2E_KEEP_FORWARD=1 se conserva para inspeccionar la WebView después.
-if (!keepForward) {
+// CDP que haya creado esta corrida. Con E2E_KEEP_FORWARD=1 se conserva para
+// inspeccionar la WebView después. Se registra solo cuando se crea el reenvío,
+// para no tocar un forward ajeno en una ejecución que no llega a usarlo (por
+// ejemplo E2E_RESOLVE_ONLY=1).
+let forwardCleanupRegistered = false;
+const registerForwardCleanup = () => {
+  if (keepForward || forwardCleanupRegistered) return;
+  forwardCleanupRegistered = true;
   process.once('exit', () => {
     adb(['forward', '--remove', `tcp:${cdpPort}`], { allowFail: true, timeout: 15000 });
   });
-}
+};
 
 const deviceInfo = {
   serial,
@@ -307,6 +313,7 @@ const forwardDevtools = async (timeoutMs = 180000) => {
       if (unix.includes(`@webview_devtools_remote_${pid}`)) {
         adb(['forward', '--remove', `tcp:${cdpPort}`], { allowFail: true });
         adb(['forward', `tcp:${cdpPort}`, `localabstract:webview_devtools_remote_${pid}`]);
+        registerForwardCleanup();
         console.log(`  [cdp] WebView de ${pkg} (pid ${pid}) reenviada a tcp:${cdpPort}`);
         return pid;
       }
