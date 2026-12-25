@@ -69,6 +69,10 @@ export class AppComponent implements OnInit {
   ngOnInit() {
     this.networkService.init();
 
+    this.storageService.sessionExpired$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.handleSessionExpired());
+
     this.networkService.online$
       .pipe(skip(1), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe(status => {
@@ -133,6 +137,15 @@ export class AppComponent implements OnInit {
 
   private reloadApplication(): void {
     location.reload();
+  }
+
+  /** La sesión de 24 h venció: se avisa y se vuelve al login. */
+  private handleSessionExpired(): void {
+    this.toastMessage.set('Sesión expirada. Inicia sesión de nuevo.');
+    this.showToast.set(true);
+    if (!this.router.url.startsWith('/login')) {
+      void this.router.navigate(['/login'], { replaceUrl: true });
+    }
   }
 
   async logout() {

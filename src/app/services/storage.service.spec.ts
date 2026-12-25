@@ -148,6 +148,8 @@ describe('StorageService', () => {
     });
 
     it('rechaza una sesión expirada', async () => {
+        const expired = vi.fn();
+        service.sessionExpired$.subscribe(expired);
         localStorage.setItem(storageKey('login'), JSON.stringify({
             email: 'ana@example.com',
             token: 'expired',
@@ -156,6 +158,7 @@ describe('StorageService', () => {
 
         expect(await service.loadLogin()).toBeNull();
         expect(localStorage.getItem(storageKey('login'))).toBe('');
+        expect(expired).toHaveBeenCalledTimes(1);
     });
 
     it('guarda y lee los ajustes por usuario', async () => {

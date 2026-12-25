@@ -1,5 +1,5 @@
 import { DestroyRef, Injectable, inject } from '@angular/core';
-import { BehaviorSubject, firstValueFrom } from 'rxjs';
+import { BehaviorSubject, Subject, firstValueFrom } from 'rxjs';
 import { Capacitor } from '@capacitor/core';
 import { SecureStorage } from '@aparajita/capacitor-secure-storage';
 import { DatabaseService } from './database.service';
@@ -112,6 +112,9 @@ export class StorageService {
   private simulationSaveInProgress = false;
   private certificateSaveInProgress = false;
   public pendingSyncCount$ = this.pendingSyncSubject.asObservable();
+  /** Se emite cuando `loadLogin()` detecta una sesión vencida y la cierra. */
+  private sessionExpiredSubject = new Subject<void>();
+  public sessionExpired$ = this.sessionExpiredSubject.asObservable();
 
   constructor() {
     this.networkService.online$.subscribe(async online => {
@@ -553,6 +556,8 @@ export class StorageService {
 
       if (parsed.expires && Date.now() > parsed.expires) {
         await this.logout();
+        this.loggingService.info('login', 'Sesión expirada; se cierra la sesión');
+        this.sessionExpiredSubject.next();
         return null;
       }
 
