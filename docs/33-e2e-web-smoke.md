@@ -42,7 +42,7 @@ npm run test:e2e
 node scripts/e2e-web-smoke.mjs
 
 # para la APK instalada en un teléfono o emulador (ver sección siguiente):
-$env:E2E_APK_SERIAL='171961563R003168'
+$env:E2E_APK_SERIAL='<serial>'
 npm run test:e2e:apk
 ```
 
@@ -108,7 +108,7 @@ Uso rápido y lanzador supervisado:
 
 ```powershell
 # Corrida directa (mismo formato de salida y evidencias que el E2E web)
-$env:E2E_APK_SERIAL='171961563R003168'
+$env:E2E_APK_SERIAL='<serial>'
 npm run test:e2e:apk
 
 # Solo ver qué dispositivo, paquete y ambiente resolvería (no toca nada)
@@ -118,7 +118,7 @@ Remove-Item Env:E2E_RESOLVE_ONLY
 
 # Lanzador con latido cada 15 s y guardián: suspende solo (exit 124) si en el
 # primer minuto no hay salida o si pasa >330 s sin avance. Retira el forward al salir.
-npm run test:e2e:apk:guard -- -Serial 171961563R003168
+npm run test:e2e:apk:guard -- -Serial <serial>
 ```
 
 La documentación completa de este ejecutor (variables, variables que NO aplican

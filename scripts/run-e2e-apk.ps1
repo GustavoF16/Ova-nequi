@@ -17,7 +17,7 @@
   Documentacion completa: docs/35-e2e-apk-smoke.md
 
 .EXAMPLE
-  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-e2e-apk.ps1 -Serial 171961563R003168
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-e2e-apk.ps1 -Serial <serial>
 
 .EXAMPLE
   $env:E2E_APK_SERIAL='emulator-5554'; npm run test:e2e:apk:guard

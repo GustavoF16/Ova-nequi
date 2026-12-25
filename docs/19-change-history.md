@@ -135,8 +135,8 @@ y documentación.
   - Validado en este mismo ciclo: `-ResolveOnly` en `emulator-5554` → exit `0` y
     rutas de error de serial inexistente/no conectado → exit `2`. El bucle de
     guardián es el mismo que controló la corrida completa en el TECNO KN8.
-- Validación sobre el teléfono **TECNO KN8** (`171961563R003168`, Android 16 SDK
-  36) con APK Integration `1.0.293-integration` (versionCode 293, de `eb9cece`):
+- Validación sobre el teléfono **TECNO KN8** (Android 16 SDK 36) con APK
+  Integration `1.0.293-integration` (versionCode 293, de `eb9cece`):
   - Primera corrida completa: **35/40** pasos OK, `RESULTADO: FALLOS (21)`.
     Todos los fallos fueron de sincronización del propio script de prueba con el
     arranque asíncrono de Android (lectura inmediata de progreso offline; consulta

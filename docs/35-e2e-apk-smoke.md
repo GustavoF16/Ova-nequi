@@ -93,7 +93,7 @@ del sistema que guarda el PDF).
 Instalación manual de la APK (opcional, también se puede con `E2E_APK_PATH`):
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -s 171961563R003168 install -r C:\ruta\app-integration-debug.apk
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -s <serial> install -r C:\ruta\app-integration-debug.apk
 ```
 
 ## Cómo detecta dispositivo y ambiente
@@ -133,7 +133,7 @@ Para ver la configuración resuelta **sin borrar datos, sin lanzar la app y sin
 tocar Supabase**:
 
 ```powershell
-$env:E2E_APK_SERIAL='171961563R003168'
+$env:E2E_APK_SERIAL='<serial>'
 $env:E2E_RESOLVE_ONLY='1'
 npm run test:e2e:apk
 ```
@@ -147,7 +147,7 @@ npm run test:e2e:apk
 npm run test:e2e:apk
 
 # 2. Teléfono físico concreto (recomendado cuando hay emulador o varios teléfonos)
-$env:E2E_APK_SERIAL='171961563R003168'
+$env:E2E_APK_SERIAL='<serial>'
 $env:E2E_APK_PACKAGE='io.github.gustavof16.ovanequi.integration'
 npm run test:e2e:apk
 
@@ -242,16 +242,16 @@ Qué hace, en orden:
 
 ```powershell
 # Desde la raíz del repositorio
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-e2e-apk.ps1 -Serial 171961563R003168
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-e2e-apk.ps1 -Serial <serial>
 
 # Equivalente por npm (admite los parámetros con "--")
-npm run test:e2e:apk:guard -- -Serial 171961563R003168
+npm run test:e2e:apk:guard -- -Serial <serial>
 
 # Solo detección (no lanza la app ni toca datos)
 npm run test:e2e:apk:guard -- -Serial emulator-5554 -ResolveOnly -SkipScreenCheck
 
 # Guardián solo del primer minuto, sin límite de silencio posterior
-powershell -ExecutionPolicy Bypass -File scripts/run-e2e-apk.ps1 -Serial 171961563R003168 -StallTimeoutSec 0
+powershell -ExecutionPolicy Bypass -File scripts/run-e2e-apk.ps1 -Serial <serial> -StallTimeoutSec 0
 ```
 
 | Parámetro | Default | Efecto |
@@ -518,12 +518,12 @@ completa) y:
 
 ### Corrida del 25/12/2026 con el lanzador (verde)
 
-- Dispositivo: **TECNO KN8**, serial `171961563R003168`, tipo `physical`, Android
+- Dispositivo: **TECNO KN8**, serial `<serial>`, tipo `physical`, Android
   **16** (SDK 36).
 - APK: `io.github.gustavof16.ovanequi.integration`,
   `versionName=1.0.296-integration`, `versionCode=296` (GitHub Actions run #296
   del commit `95a887a` de `Integration`), *debuggable*.
-- Comando: `npm run test:e2e:apk:guard -- -Serial 171961563R003168`
+- Comando: `npm run test:e2e:apk:guard -- -Serial <serial>`
   (`scripts/run-e2e-apk.ps1`).
 - Duración: **204 s**. Salida: **`RESULTADO: OK`**, código `0`, **40/40 pasos OK**.
   El lanzador imprimió un latido cada 15 s, no tuvo que suspender la corrida y
@@ -543,7 +543,7 @@ completa) y:
 
 ### Corrida del 24/12/2026 sin lanzador (verde)
 
-- Dispositivo: **TECNO KN8**, serial `171961563R003168`, tipo `physical`, Android
+- Dispositivo: **TECNO KN8**, serial `<serial>`, tipo `physical`, Android
   **16** (SDK 36), WebView 159, batería 74 %, pantalla despierta y desbloqueada.
 - APK: `io.github.gustavof16.ovanequi.integration`, `versionName=1.0.293-integration`,
   `versionCode=293`, compilada desde `Integration` (`eb9cece`), *debuggable*.
@@ -651,7 +651,7 @@ PDF ni logs anteriores:
 
 ```powershell
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
-$s = '171961563R003168'
+$s = '<serial>'
 # OJO: toda la orden remota entre comillas dobles y el nombre del PDF entre
 # comillas simples DENTRO de ellas (el nombre tiene espacios y paréntesis).
 & $adb -s $s shell "rm -f '/sdcard/Download/certificado-nequi (19).pdf' '/sdcard/Download/certificado-nequi (20).pdf' '/sdcard/Download/certificado-nequi (21).pdf'"
