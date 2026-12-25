@@ -628,14 +628,18 @@ const waitForTopActivity = async (pattern, description, timeoutMs = 60000) => {
   }
   throw new Error(`Timeout esperando ${description} (última actividad: ${topActivity() || 'desconocida'})`);
 };
+// Archivo temporal propio en /data/local/tmp (no en el almacenamiento compartido);
+// se borra después de cada lectura para no dejar residuos en el dispositivo.
+const uiDumpPath = '/data/local/tmp/ova-e2e-window.xml';
 const dumpUi = async () => {
   let xml = '';
   for (let attempt = 0; attempt < 3; attempt++) {
-    adbShell('uiautomator dump /sdcard/window.xml', { allowFail: true, timeout: 60000 });
-    xml = adbShell('cat /sdcard/window.xml', { allowFail: true });
+    adbShell(`uiautomator dump ${uiDumpPath}`, { allowFail: true, timeout: 60000 });
+    xml = adbShell(`cat ${uiDumpPath}`, { allowFail: true });
     if (xml.includes('<node')) break;
     await sleep(700);
   }
+  adbShell(`rm -f ${uiDumpPath}`, { allowFail: true });
   const nodes = [];
   for (const match of xml.matchAll(/<node\b[^>]*>/g)) {
     const tag = match[0];
