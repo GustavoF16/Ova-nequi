@@ -107,11 +107,20 @@ const installedPackages = adbShell('pm list packages io.github.gustavof16.ovaneq
   .map(line => line.replace(/^package:/, '').trim())
   .filter(Boolean);
 
-const pkg = process.env.E2E_APK_PACKAGE
-  || packageCandidates.find(candidate => installedPackages.includes(candidate));
+const installedCandidates = packageCandidates.filter(candidate => installedPackages.includes(candidate));
+const requestedPackage = process.env.E2E_APK_PACKAGE;
+if (!requestedPackage && installedCandidates.length > 1) {
+  throw new Error(
+    `Hay varias APK de OVA Nequi instaladas (${installedCandidates.join(', ')}). Define E2E_APK_PACKAGE con la que quieras probar.`
+  );
+}
+
+const pkg = requestedPackage || installedCandidates[0];
 if (!pkg || !installedPackages.includes(pkg)) {
   throw new Error(
-    `No está instalada ninguna APK de OVA Nequi (instaladas: ${installedPackages.join(', ') || 'ninguna'}). Instálala con "adb install -r <apk>" o define E2E_APK_PATH.`
+    requestedPackage
+      ? `La APK ${requestedPackage} no está instalada (instaladas: ${installedPackages.join(', ') || 'ninguna'}).`
+      : `No está instalada ninguna APK de OVA Nequi (instaladas: ${installedPackages.join(', ') || 'ninguna'}). Instálala con "adb install -r <apk>" o define E2E_APK_PATH.`
   );
 }
 

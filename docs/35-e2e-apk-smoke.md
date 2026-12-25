@@ -102,13 +102,14 @@ Instalación manual de la APK (opcional, también se puede con `E2E_APK_PATH`):
      disponibles, para no correr contra el dispositivo equivocado.
 3. Si `E2E_APK_PATH` está definido, instala antes esa APK con `adb install -r`
    (timeout de 300 s).
-4. Detecta el paquete a probar (salvo que `E2E_APK_PACKAGE` lo fuerce): mira cuáles
-   de los tres `applicationId` están instalados con `pm list packages
-   io.github.gustavof16.ovanequi` y **elige en este orden de prioridad**:
-   `integration` → `laboratory` → `io.github.gustavof16.ovanequi` (`main`).
-   **Importante**: si en el mismo teléfono conviven Integration y main, sin
-   `E2E_APK_PACKAGE` probará Integration. Para no confundirse, definir siempre
-   `E2E_APK_PACKAGE` o desinstalar el flavor que no se quiera probar.
+4. Detecta el paquete a probar: mira cuáles de los tres `applicationId` están
+   instalados con `pm list packages io.github.gustavof16.ovanequi`:
+   - si `E2E_APK_PACKAGE` está definido, usa ese (debe estar instalado);
+   - si hay **exactamente uno** instalado, usa ese;
+   - si hay **varios** (`integration`, `laboratory` y/o `main`) y no se definió
+     `E2E_APK_PACKAGE`, **falla con un error** que lista los paquetes instalados,
+     para no probar el flavor equivocado por accidente;
+   - si no hay ninguno, falla indicando cómo instalar la APK.
 5. Con el paquete deduce todo lo demás a partir de `supabase/environments.json`
    (la misma fuente que usa la aplicación):
 
@@ -164,7 +165,7 @@ Todas son opcionales:
 | Variable | Default | Para qué |
 | --- | --- | --- |
 | `E2E_APK_SERIAL` | único dispositivo conectado | Serial de `adb` (`emulator-5554` o el serial físico). Obligatoria si hay varios. |
-| `E2E_APK_PACKAGE` | autodetectado (`integration` → `laboratory` → `main`) | Paquete (`applicationId`) de la APK a probar. Fuerza también el ambiente. |
+| `E2E_APK_PACKAGE` | único paquete instalado | Paquete (`applicationId`) de la APK a probar. Obligatorio si hay varios flavors instalados. Fuerza también el ambiente. |
 | `E2E_APK_PATH` | vacío (no instala) | Ruta local de un `.apk` que se instala con `adb install -r` al inicio. |
 | `E2E_APK_KEEP_DATA` | `0` | `1` omite el `pm clear` inicial (conserva sesión y datos locales). Por defecto limpia los datos locales de esa APK. |
 | `E2E_CDP_PORT` | `9222` | Puerto local TCP para el `adb forward` de DevTools. Cambiarlo (p. ej. `9223`) si el 9222 está ocupado por otra sesión. |
@@ -650,7 +651,8 @@ columna `user_email` con los correos `e2e.*@example.com` de las corridas.
 | --- | --- | --- |
 | `Hay varios dispositivos conectados; define E2E_APK_SERIAL...` (exit 1 del `.mjs`) o `ESTADO=VARIOS_DISPOSITIVOS` (exit 2 del lanzador) | Hay teléfono y emulador encendidos a la vez. | Definir `$env:E2E_APK_SERIAL='...'` o pasar `-Serial`. |
 | `El dispositivo ... no está conectado` / `SERIAL_NO_CONECTADO` (exit 2) | Se desconectó el USB, el teléfono pasó a `unauthorized` o el serial cambió. | `adb devices -l`, reconectar y aceptar el aviso de depuración USB en la pantalla del teléfono. |
-| `No está instalada ninguna APK de OVA Nequi...` | La APK debug no está instalada o se instaló otra flavor. | Instalar con `adb install -r` o `$env:E2E_APK_PATH='...'`; comprobar `E2E_APK_PACKAGE`. |
+| `No está instalada ninguna APK de OVA Nequi...` o `La APK ... no está instalada` | La APK debug no está instalada o se instaló otra flavor. | Instalar con `adb install -r` o `$env:E2E_APK_PATH='...'`; comprobar `E2E_APK_PACKAGE`. |
+| `Hay varias APK de OVA Nequi instaladas (...)` | Conviven varios flavors en el dispositivo y no se indicó cuál probar. | Definir `$env:E2E_APK_PACKAGE='io.github.gustavof16.ovanequi.integration'` (o el flavor deseado) o usar el lanzador con `-Package`. |
 | `ESTADO=TELEFONO_BLOQUEADO_O_APAGADO` (exit 3 del lanzador) | Pantalla apagada o lockscreen activo. | Encender y desbloquear el teléfono a mano (el script no lo hace por seguridad); en emuladores, `-SkipScreenCheck`. |
 | `No apareció el socket webview_devtools_remote_... de ...` (tras hasta 180 s) | APK **release** (no debuggable), app que se cierra sola (crash nativo), u otra app en primer plano. | Usar la APK **debug** del ambiente; revisar `logcat` (`adb logcat -d \| Select-String AndroidRuntime`); comprobar que la app abre normalmente a mano. |
 | `El endpoint CDP http://127.0.0.1:9222/json/list no respondió` | Puerto local 9222 ocupado por otro forward o proceso, o target aún no creado. | `$env:E2E_CDP_PORT='9223'` y volver a lanzar; revisar `adb forward --list`. |
@@ -716,11 +718,10 @@ registrados aquí y en `docs/17` para decidir más adelante qué hacer con cada 
    `fix/e2e-apk-findings`).** El `.mjs` registra un cierre al salir que ejecuta
    `adb forward --remove tcp:<cdpPort>`; con `E2E_KEEP_FORWARD=1` se conserva el
    reenvío. El lanzador sigue retirándolo también en su bloque `finally`.
-9. **Prioridad de paquete cuando conviven varios flavors instalados.** Hoy, sin
-   `E2E_APK_PACKAGE`, elige `integration` antes que `laboratory` o `main`. Está
-   documentado y es predecible, pero puede sorprender en un teléfono con las tres
-   APK: decidir si es preferible fallar también por "varios paquetes de OVA Nequi
-   instalados" en lugar de elegir uno.
+9. **Prioridad de paquete cuando conviven varios flavors instalados (resuelto en
+   la rama `fix/e2e-apk-findings`).** Sin `E2E_APK_PACKAGE` y con más de un
+   paquete de OVA Nequi instalado (`integration`, `laboratory`, `main`), el script
+   falla indicando los instalados en lugar de elegir Integration en silencio.
 10. **Qué guarda la APK al borrar `login` (Secure Storage vs SQLite).** Al leer
     `login` en nativo, si Secure Storage no tiene la clave la app consulta la fila
     histórica en SQLite y la migra. Hoy los datos van directamente a Secure
