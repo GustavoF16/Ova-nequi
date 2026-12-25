@@ -1003,44 +1003,59 @@ está detallado en [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md).
 **Correcciones derivadas de esos hallazgos (rama `fix/e2e-apk-findings`, 25/12/2026):**
 
 - **Portada del `<video>`:** `src/app/pages/modulos/modulos.page.html` añade
-  `poster="assets/video-poster.svg"` (`src/assets/video-poster.svg`). En la APK
-  local `1.0.990-local-integration` los avisos CORS/`ERR_FAILED` de
+  `poster="assets/video-poster.svg"` (`src/assets/video-poster.svg`) y el video pasa
+  a ser local (`src/assets/video/video-educativo.mp4`, ya no el host de MDN; `mp4`
+  añadido al grupo `assets` de `ngsw-config.json`). En la APK local
+  `1.0.991-local-integration` los avisos CORS/`ERR_FAILED` de
   `android-webview-video-poster:` pasaron de 15 a **0**.
 - **Sesión expirada:** `StorageService` emite `sessionExpired$` al cerrar una sesión
   vencida en `loadLogin()` y `AppComponent` muestra "Sesión expirada. Inicia sesión
-  de nuevo." y redirige a `/login` (con `replaceUrl`).
+  de nuevo." y redirige a `/login` (con `replaceUrl`). El paso 40 del E2E web y del
+  E2E APK verifica el aviso y repite el caso con la página ya abierta (sin navegar).
 - **SQLite asíncrono:** `StorageService.init()` comparte la promesa en curso
   (`initPromise`/`runInit`) para que otra operación espere en vez de usar SQLite antes
   de `open()`; `ProgresoPage` muestra "Cargando tu progreso…" hasta leer el progreso.
+- **Sondeo de conectividad:** `NetworkService` sondea
+  `HEAD /storage/v1/version?probe=<nonce>` (HTTP 200 sin credenciales) en lugar de
+  `/rest/v1/?probe=...` (401 en cada sondeo, error de consola cada 20 s). El E2E
+  sigue clasificando los `401`/`504` de la ruta antigua para APK previas.
 - **Script E2E:** el `.mjs` retira el `adb forward` al salir
-  (`E2E_KEEP_FORWARD=1` lo conserva) y falla si hay varios flavors instalados sin
-  `E2E_APK_PACKAGE`.
-- **Validación:** `npm run lint` OK, `npm test` **249/249** (95,45 % de líneas),
-  `npm run build` OK y corrida completa en `emulator-5554` (Android 17) con la APK
-  local: **40/40 OK**, 0 avisos de portada de video, 0 errores de página.
+  (`E2E_KEEP_FORWARD=1` lo conserva), falla si hay varios flavors instalados sin
+  `E2E_APK_PACKAGE`, ya no exime los avisos de portada de `<video>` y el paso 29
+  espera hasta 25 s a que el selector nativo muestre Guardar (y pulsa Atrás si no
+  aparece) para no bloquear la corrida.
+- **Documentación:** serial real reemplazado por `<serial>` en ejemplos, `adb -s
+  <serial> logcat` en todos los ejemplos, y comentario en `sonar-project.properties`
+  explicando que `scripts/` (herramientas de prueba, no del bundle) queda fuera del
+  análisis de Sonar.
+- **Validación:** `npm run lint` OK, `npm test` **249/249** (95,97 % de líneas),
+  `npm run build` OK; corrida completa en `emulator-5554` (Android 17) con la APK
+  local `1.0.991-local-integration`: **40/40 OK**, `RESULTADO: OK`, 705 s, 0 avisos
+  de portada de video, 0 errores de página, 0 errores internos; E2E web contra el
+  build local: **40/40 OK** con 0 errores de consola.
 
 **Hallazgos del E2E de APK (estado tras esa rama):**
 
 - **Avisos de portada por defecto de `<video>` en la WebView de Android.**
-  **Corregido** en la rama `fix/e2e-apk-findings` con `poster` local en el
-  `<video>`; validado con 0 avisos en la APK local. Se explica aquí porque, en
-  versiones anteriores (1.0.293/1.0.296), aparecían 15 avisos por corrida
-  (`android-webview-video-poster:...` bloqueado por CORS).
-- **Expiración de sesión con la página ya abierta.** **Corregido** en la rama
-  `fix/e2e-apk-findings`: `sessionExpired$` + aviso y redirección a `/login` desde
-  `AppComponent`.
-- **Estado inicial mientras SQLite abre.** **Corregido** en la rama
-  `fix/e2e-apk-findings`: `initPromise` compartida en `StorageService.init()` y
-  mensaje "Cargando tu progreso…" en `ProgresoPage`.
-- **Archivos de prueba en el teléfono y en Supabase.** Los 12 archivos de nuestras
-  corridas en el TECNO KN8 fueron borrados (se conservaron los 19 PDF previos). En
-  Supabase del ambiente siguen las filas ficticias `e2e.*@example.com` (se borran
-  desde el dashboard; ver [35](./35-e2e-apk-smoke.md)).
-- **Validación en emulador y CI.** La corrida completa ya está validada en TECNO
-  KN8 físico (1.0.293 y 1.0.296) **y en el emulador** (`emulator-5554`, Android 17,
-  APK local `1.0.990-local-integration`: 40/40 OK). El lanzador sigue siendo de
-  Windows PowerShell (`cmd.exe`/`taskkill`); llevar los guardianes al `.mjs` en Node
-  queda como opción si se quisiera usar en CI Linux.
+  **Corregido** con `poster` local y video local; validado con 0 avisos en la APK
+  local.
+- **Expiración de sesión con la página ya abierta.** **Corregido** y cubierto por el
+  paso 40 del E2E (web y APK).
+- **Estado inicial mientras SQLite abre.** **Corregido** (`initPromise` compartida y
+  mensaje "Cargando tu progreso…").
+- **Video externo de MDN dependiente de Internet.** **Corregido** (asset local
+  `src/assets/video/video-educativo.mp4`; 0 peticiones externas).
+- **Sonido de consola por sondeo 401.** **Corregido** (`/storage/v1/version` → 200).
+- **Archivos de prueba en el teléfono y en Supabase.** Los archivos de nuestras
+  corridas en el TECNO KN8 y en el emulador fueron borrados (se conservaron los PDF
+  previos). En Supabase de los ambientes siguen las filas ficticias
+  `e2e.*@example.com` (se borran desde el dashboard; ver
+  [35](./35-e2e-apk-smoke.md)).
+- **Validación en emulador y CI.** La corrida completa está validada en TECNO KN8
+  físico (1.0.293 y 1.0.296) **y en el emulador** (`emulator-5554`, Android 17, APK
+  local `1.0.991-local-integration`: 40/40 OK). El lanzador sigue siendo de Windows
+  PowerShell (`cmd.exe`/`taskkill`); llevar los guardianes al `.mjs` en Node queda
+  como opción si se quisiera usar en CI Linux.
 
 
 

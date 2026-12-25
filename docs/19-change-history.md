@@ -59,29 +59,78 @@ ni de Docker; solo código de la app, pruebas, scripts y documentación.
     `E2E_APK_PACKAGE`, el script falla listando los instalados en lugar de elegir
     Integration en silencio.
   - El respaldo histórico de `login` en SQLite no se modifica (migración intencional).
-- **Validación:**
-  - `npm run lint` ✅, `npm test` ✅ **249/249** (95,45 % de líneas), `npm run build` ✅,
-    `node --check scripts/e2e-apk-smoke.mjs` ✅.
-  - APK local `1.0.990-local-integration` (versionCode 990) compilada con
-    `:app:assembleIntegrationDebug` e instalada en `emulator-5554` (Android 17, SDK
-    37). Comando:
+- **Hallazgo A — video educativo local (sin MDN):**
+  - Nuevo `src/assets/video/video-educativo.mp4` (1 128 375 bytes, copia de
+    `https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4`).
+  - `src/app/pages/modulos/modulos.page.html`:
+    `<source src="assets/video/video-educativo.mp4" type="video/mp4">` y se retira
+    `crossorigin="anonymous"`.
+  - `ngsw-config.json`: se añade `mp4` al grupo `assets` para que la PWA también lo
+    cachee.
+  - Motivo: sin Internet el video no se reproducía (validado bloqueando el host de
+    MDN: `readyState=0`, `networkState=3`, `net::ERR_INTERNET_DISCONNECTED`); ahora
+    `currentSrc` es local, `readyState=4` y 0 peticiones externas.
+- **Hallazgo B — sondeo de conectividad sin 401:**
+  - `src/app/services/network.service.ts`: `buildProbeUrl()` pasa de
+    `${origin}/rest/v1/?probe=${nonce}` a `${origin}/storage/v1/version?probe=${nonce}`
+    (mismo `HEAD`, `mode: 'no-cors'` y `cache: 'no-store'`). Ese endpoint responde
+    **200 sin credenciales** en los tres proyectos Supabase.
+  - `src/app/services/network.service.spec.ts`: expectativa actualizada a
+    `/storage/v1/version?probe=`.
+  - `scripts/e2e-web-smoke.mjs` y `scripts/e2e-apk-smoke.mjs`: `expectedHttp` acepta
+    `/rest/v1/?probe=` (APK anteriores) y `/storage/v1/version?probe=` (actual).
+  - Validado: en Chrome `HEAD .../storage/v1/version?probe=...` → HTTP 200 y 0
+    errores de consola; en el E2E web local, 0 errores de consola.
+- **Hallazgo C — serial real fuera de la documentación:** sustituido el serial real
+  del teléfono por `<serial>` en `docs/19`, `docs/33`, `docs/35` y el ejemplo de
+  `scripts/run-e2e-apk.ps1`.
+- **Hallazgo D — `adb logcat` con `-s <serial>`:** actualizado `docs/33` (3 sitios)
+  y `docs/35` (solución de problemas).
+- **Hallazgo E — Sonar y scripts de E2E:** `sonar-project.properties` documenta que
+  `sonar.sources=src` excluye deliberadamente `scripts/` (herramientas de prueba, no
+  del bundle). El Quality Gate de `95a887a` (Jenkins #55) quedó OK con 37 incidencias
+  exportadas, todas `CLOSED/FIXED`, 0 abiertas.
+- **Hallazgo H — paso 40 ampliado:** `e2e-web-smoke.mjs` y `e2e-apk-smoke.mjs`
+  verifican el toast "Sesión expirada" y repiten el escenario con la página de
+  Configuración ya abierta (se vence la sesión y se pulsa el interruptor de modo
+  oscuro, sin navegar) → `/login` y `login` vacío.
+- **Hallazgo I — sin exención para la portada de video:** en `e2e-apk-smoke.mjs` se
+  eliminó la clasificación especial de `android-webview-video-poster:`; si los avisos
+  reaparecen, cuentan como fallo.
+- **Hallazgo J — paso 29 más robusto:** el paso del PDF sondea hasta 25 s la
+  jerarquía UI del selector de documentos hasta encontrar Guardar, espera hasta 5 s
+  el diálogo de reemplazo y, si no encuentra Guardar, pulsa Atrás para cerrar el
+  selector antes de fallar. Motivo: en una corrida en emulador el botón `SAVE` tardó
+  en renderizarse, el selector quedó abierto tapando la WebView y el guardián de
+  silencio (330 s) suspendió la corrida (exit 124).
+- **Hallazgo G — emulador limpio:** borrados los 8 archivos de prueba generados por
+  las corridas en `emulator-5554` (PDF `(1)` y `(2)`, y 6 exportaciones
+  `2026-12-25T16-45-*` y `2026-12-25T17-48-*`); queda el `certificado-nequi.pdf`
+  previo de 9 bytes y la APK local `1.0.991-local-integration` instalada.
+- **Validación final:**
+  - `node --check` en ambos `.mjs` ✅, `npm run lint` ✅, `npm test` ✅ **249/249**
+    (95,97 % de líneas), `npm run build` ✅.
+  - APK local `1.0.991-local-integration` (versionCode 991) en `emulator-5554`
+    (Android 17, SDK 37) con
     `npm run test:e2e:apk:guard -- -Serial emulator-5554 -SkipScreenCheck` →
-    **40/40 pasos OK**, `RESULTADO: OK`, exit 0, 628 s, **0 avisos de portada de
-    video**, 0 errores de página, 119 `401` del sondeo, 144 `ERR_ABORTED` (recargas
-    en un emulador lento), logs internos sin errores y `logcat` sin
-    `FATAL`/`AndroidRuntime`. Evidencias:
-    `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T16-37-14-715Z`.
+    **40/40 pasos OK**, `RESULTADO: OK`, exit 0, 705 s, **0 avisos de portada de
+    video**, 0 errores de página, logs internos 1221 entradas (`info=52`,
+    `debug=1169`) sin errores, `logcat` sin `FATAL`/`AndroidRuntime`, 9 `POST` HTTP
+    201, 9 intentos, 5 omisiones, 1 `504` transitorio del sondeo y 141
+    `ERR_ABORTED`. Evidencias:
+    `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T17-40-14-255Z` y log
+    `%LOCALAPPDATA%\Temp\e2e-apk-20261225-124010.log`.
   - E2E web contra el build local de la rama (servido en `http://127.0.0.1:8090`
     con `E2E_ENVIRONMENT=Integration E2E_BASE_URL=http://127.0.0.1:8090`):
-    **40/40 pasos OK**, `RESULTADO: OK`, exit 0, 204 s, 9 `POST` HTTP 201, 0 errores
-    de página. Evidencias:
-    `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T16-52-23-229Z`.
-  - Diagnóstico manual en Chrome contra el build local: con sesión vencida escrita
-    mientras la página de Configuración estaba abierta, al pulsar el interruptor de
-    modo oscuro la app redirige a `/login` y muestra el toast
-    "Sesión expirada. Inicia sesión de nuevo." (antes se quedaba en la página); el
-    `<video>` de Módulos muestra la portada local (`assets/video-poster.svg`, HTTP
-    200 `image/svg+xml`) y, en línea, el video carga (`readyState` 4, 0 avisos CORS).
+    **40/40 pasos OK**, `RESULTADO: OK`, exit 0, 198 s, **0 errores de consola**,
+    0 errores de página, 0 respuestas HTTP >= 400, 9 `POST` HTTP 201, 8
+    `ERR_ABORTED`. Evidencias:
+    `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T17-52-18-945Z` y log
+    `%LOCALAPPDATA%\Temp\opencode\e2e-web-integration.log`.
+  - Diagnóstico en Chrome contra el build local: portada local
+    (`/assets/video-poster.svg` 200 `image/svg+xml`), video local
+    (`/assets/video/video-educativo.mp4`, `readyState=4`, 0 peticiones externas) y
+    redirección reactiva por sesión vencida en página abierta (toast + `/login`).
 - Documentación actualizada:
   [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md),
   [17 - Known Issues and Technical Debt](./17-known-issues-and-tech-debt.md) y este
