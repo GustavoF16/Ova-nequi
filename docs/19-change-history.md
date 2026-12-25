@@ -4,6 +4,27 @@
 
 # Historial de Cambios
 
+## Actualización 25 de diciembre de 2026 (16) — Video fuera del Service Worker (Angular SW no soporta HTTP 206)
+
+Rama local `fix/ngsw-video-206` sobre `origin/Integration` (`ef47164`, merge del PR #110).
+
+- **Problema detectado al validar el despliegue de Integration (`ef47164`):** el E2E web contra el Integration desplegado falló **2/2** veces en el paso 27 (modo sin conexión), en `page.goto('/certificados')` con `net::ERR_HTTP_RESPONSE_CODE_FAILURE` y un `504` sintético del Service Worker de Angular.
+  - Causa raíz leída en `http://integration.localhost:8082/ngsw/state`:
+    ```text
+    Driver state: EXISTING_CLIENTS_ONLY (Degraded due to: Failed to update the caches for request to
+    'http://integration.localhost:8082/assets/video/video-educativo.mp4' (fetchAndCacheOnce):
+    Failed to execute 'put' on 'Cache': Partial response (status code 206) is unsupported
+    ```
+  - El commit `cc1af74` (hallazgo A) añadió `mp4` al grupo `assets` de `ngsw-config.json`. El `<video>` pide el archivo con `Range: bytes=...`, nginx responde `206 Partial Content` y la Cache API del navegador no admite guardar respuestas parciales; el Service Worker de Angular queda degradado (`EXISTING_CLIENTS_ONLY`) y desde ese momento las navegaciones offline devuelven un `504 Gateway Timeout` sintético de `ngsw-worker.js`.
+  - En el servidor estático local de validación no se reprodujo porque no implementaba `Range` (respondía 200 completo).
+- **Corrección (`2f0eed2`):** se retira `mp4` del patrón del grupo `assets` de `ngsw-config.json` (vuelve el patrón original `svg|cur|jpg|jpeg|png|apng|webp|avif|gif|otf|ttf|woff|woff2|vtt`). El video se sirve como archivo estático normal (en la APK va dentro del APK y lo sirve el servidor local de Capacitor) y el Service Worker no intenta cachearlo.
+- **Validación:**
+  - Servidor estático local con soporte de `Range` (`206 Partial Content`, `Content-Range: bytes 0-1023/1128375`): E2E web **40/40 OK**, `RESULTADO: OK`, exit 0, **0 errores de consola**, 0 errores de página, 0 HTTP >= 400; `/ngsw/state` = `Driver state: NORMAL`. Evidencias: `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T20-04-03-348Z`.
+  - APK local `1.0.993-local-integration` (versionCode 993) en **TECNO KN8**: **40/40 OK**, `RESULTADO: OK`, exit 0, 205 s, 0 errores de página, 0 errores internos, 1 `504` transitorio del sondeo (clasificado), 28 `ERR_ABORTED`, 0 avisos de portada de video; PDF nativo 4710 bytes. Evidencias: `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T20-09-16-432Z`, log `%LOCALAPPDATA%\Temp\e2e-apk-20261225-150914.log`.
+  - APK local `1.0.993-local-integration` en **emulador `emulator-5554`** (Android 17): **40/40 OK**, `RESULTADO: OK`, exit 0, 559 s, 0 errores de página, 0 errores internos, 1 `504` transitorio del sondeo (clasificado), 153 `ERR_ABORTED`, 0 avisos de portada de video; PDF nativo 4710 bytes. Evidencias: `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T20-13-01-166Z`, log `%LOCALAPPDATA%\Temp\e2e-apk-20261225-151258.log`.
+  - `node --check` en ambos `.mjs` ✅, `npm run lint` ✅, `npm test` ✅ **249/249** (95,97 % de líneas), `npm run build` ✅.
+- **Documentación:** `docs/35-e2e-apk-smoke.md` (sección "Service Worker y video (HTTP 206)", tabla de hallazgos con el hallazgo Q y corridas finales), `docs/17-known-issues-and-tech-debt.md` y este historial.
+
 ## Actualización 25 de diciembre de 2026 (15) — Hallazgos del E2E de la APK: correcciones en la app y en el script
 
 Rama local `fix/e2e-apk-findings` sobre `origin/Integration` (`95a887a`, tras
