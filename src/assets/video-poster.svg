@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-label="Video educativo de OVA Nequi">
+  <defs>
+    <linearGradient id="fondo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2b0b5e"/>
+      <stop offset="0.55" stop-color="#7a1fa2"/>
+      <stop offset="1" stop-color="#e6007e"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#fondo)"/>
+  <circle cx="640" cy="320" r="92" fill="#ffffff" fill-opacity="0.95"/>
+  <path d="M610 272 L610 368 L704 320 Z" fill="#7a1fa2"/>
+  <text x="640" y="492" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="52" font-weight="700" fill="#ffffff">Video educativo</text>
+  <text x="640" y="550" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="32" fill="#ffffff" fill-opacity="0.9">OVA Nequi</text>
+</svg>
