@@ -1485,18 +1485,40 @@ await check('Certificado: PDF nativo (selector de documentos) sin escribir en Su
   const picker = await waitForTopActivity(/documentsui/i, 'el selector de documentos para guardar el PDF', 60000);
   console.log(`  [sistema] ${picker}`);
 
-  const nodes = await dumpUi();
-  const saveNode = nodes.find(node => node.resourceId === 'android:id/button1')
+  const findSaveNode = nodes => nodes.find(node => node.resourceId === 'android:id/button1')
     || nodes.find(node => /^(SAVE|Save|Guardar)$/i.test(node.text));
-  assert(saveNode, `no se encontró el botón Guardar del selector: ${nodes.filter(node => node.text).map(node => node.text).join(' | ')}`);
+
+  // En emuladores lentos la barra inferior del selector (nombre + SAVE) tarda en
+  // aparecer: se sondea la jerarquía hasta 25 s en lugar de leerla una sola vez.
+  let nodes = [];
+  let saveNode = null;
+  const saveDeadline = Date.now() + 25000;
+  while (Date.now() < saveDeadline) {
+    nodes = await dumpUi();
+    saveNode = findSaveNode(nodes);
+    if (saveNode) break;
+    await sleep(700);
+  }
+  if (!saveNode) {
+    // Si el selector quedó abierto, se cierra para no bloquear los pasos siguientes.
+    if (/documentsui/i.test(topActivity())) {
+      adbShell('input keyevent 4', { allowFail: true });
+    }
+    throw new Error(`no se encontró el botón Guardar del selector: ${nodes.filter(node => node.text).map(node => node.text).join(' | ')}`);
+  }
   tapBounds(saveNode.bounds);
 
   // Si el archivo ya existe, el selector pide reemplazarlo.
-  await sleep(1500);
-  if (/documentsui/i.test(topActivity())) {
+  const replaceDeadline = Date.now() + 5000;
+  while (Date.now() < replaceDeadline) {
+    await sleep(500);
+    if (!/documentsui/i.test(topActivity())) break;
     const dialogNodes = await dumpUi();
     const replaceNode = dialogNodes.find(node => /^(REPLACE|Replace|OK|Reemplazar)$/i.test(node.text));
-    if (replaceNode) tapBounds(replaceNode.bounds);
+    if (replaceNode) {
+      tapBounds(replaceNode.bounds);
+      break;
+    }
   }
 
   await scope.getByText('PDF guardado correctamente').waitFor({ timeout: 60000 });
