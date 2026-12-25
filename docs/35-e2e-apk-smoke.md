@@ -10,6 +10,12 @@ Estado al **24 de diciembre de 2026**: validado en un teléfono físico **TECNO 
 `eb9cece` de `Integration`): **40/40 pasos OK**, `RESULTADO: OK`, código de salida
 `0`, en **195 s**.
 
+El **25 de diciembre de 2026** se repitió en el mismo TECNO KN8 con la APK
+`1.0.296-integration` (versionCode `296`, commit `95a887a` de `Integration`)
+ejecutando el lanzador `scripts/run-e2e-apk.ps1`: **40/40 pasos OK**,
+`RESULTADO: OK`, código de salida `0`, en **204 s** (detalle en
+[Corrida del 25/12/2026 con el lanzador](#corrida-del-25122026-con-el-lanzador-verde)).
+
 ## Objetivo y alcance
 
 Recorre con los **mismos 40 pasos** del E2E web todo el curso y los escenarios de
@@ -496,9 +502,34 @@ completa) y:
   mencionan el paquete de la app o `Capacitor`, `chromium`, `FATAL`,
   `AndroidRuntime` (para descartar crashes nativos).
 
-## Registro de las corridas de validación (24/12/2026)
+## Registro de las corridas de validación (24 y 25 de diciembre de 2026)
 
-### Corrida final (verde)
+### Corrida del 25/12/2026 con el lanzador (verde)
+
+- Dispositivo: **TECNO KN8**, serial `171961563R003168`, tipo `physical`, Android
+  **16** (SDK 36).
+- APK: `io.github.gustavof16.ovanequi.integration`,
+  `versionName=1.0.296-integration`, `versionCode=296` (GitHub Actions run #296
+  del commit `95a887a` de `Integration`), *debuggable*.
+- Comando: `npm run test:e2e:apk:guard -- -Serial 171961563R003168`
+  (`scripts/run-e2e-apk.ps1`).
+- Duración: **204 s**. Salida: **`RESULTADO: OK`**, código `0`, **40/40 pasos OK**.
+  El lanzador imprimió un latido cada 15 s, no tuvo que suspender la corrida y
+  retiró el `adb forward` al terminar (`adb forward --list` quedó vacío).
+- Escrituras HTTP 201: **9** (`surveys=3`, `simulations=4`, `certificates=2`);
+  intentos `POST`: **9**; omisiones de idempotencia: **5**; `syncedOps`: 18.
+- Errores de página: **0**. Logs internos de la app: **1103 entradas**
+  (`info=52`, `debug=1051`), 0 de nivel `error`.
+- PDF nativo: `/sdcard/Download/certificado-nequi (21).pdf` (4710 bytes, cabecera
+  `%PDF-`), sin escrituras en Supabase. Exportaciones nativas: JSON 987 entradas,
+  TXT 215 068 caracteres y CSV 988 filas.
+- Clasificados aparte: 62 mensajes/HTTP `401` del sondeo de conectividad, 15
+  avisos de la WebView por la portada por defecto de los videos (10 de consola + 5
+  peticiones fallidas), 0 incidencias de red transitorias.
+- Evidencias: `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T15-32-46-136Z` (33
+  archivos) y log completo `%LOCALAPPDATA%\Temp\e2e-apk-20261225-103244.log`.
+
+### Corrida del 24/12/2026 sin lanzador (verde)
 
 - Dispositivo: **TECNO KN8**, serial `171961563R003168`, tipo `physical`, Android
   **16** (SDK 36), WebView 159, batería 74 %, pantalla despierta y desbloqueada.
@@ -578,24 +609,36 @@ En el **teléfono**, además:
 - La app queda abierta en la última pantalla (`/login` tras el paso de sesión
   expirada).
 
-Para limpiar **solo los archivos de una corrida concreta** del teléfono (ejemplo
-sobre los generados el 24/12/2026 a las 14:31 y 14:43, cuyas marcas UTC empiezan
-por `2026-12-24T19-31` y `2026-12-24T19-43`), sin tocar PDF ni logs anteriores:
+Para limpiar **solo los archivos de nuestras corridas** del teléfono (ejemplo con
+las del 24 y 25/12/2026: PDF `(19)`, `(20)` y `(21)`, y exportaciones con marcas
+UTC `2026-12-24T19-31-*`, `2026-12-24T19-43-*` y `2026-12-25T15-35-*`), sin tocar
+PDF ni logs anteriores:
 
 ```powershell
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 $s = '171961563R003168'
-& $adb -s $s shell rm -f '/sdcard/Download/certificado-nequi (19).pdf' '/sdcard/Download/certificado-nequi (20).pdf'
-& $adb -s $s shell "rm -f /sdcard/Documents/OVA-Nequi/ova-nequi-logs-2026-12-24T19-31-* /sdcard/Documents/OVA-Nequi/ova-nequi-logs-2026-12-24T19-43-*"
+# OJO: toda la orden remota entre comillas dobles y el nombre del PDF entre
+# comillas simples DENTRO de ellas (el nombre tiene espacios y paréntesis).
+& $adb -s $s shell "rm -f '/sdcard/Download/certificado-nequi (19).pdf' '/sdcard/Download/certificado-nequi (20).pdf' '/sdcard/Download/certificado-nequi (21).pdf'"
+& $adb -s $s shell "rm -f /sdcard/Documents/OVA-Nequi/ova-nequi-logs-2026-12-24T19-31-* /sdcard/Documents/OVA-Nequi/ova-nequi-logs-2026-12-24T19-43-* /sdcard/Documents/OVA-Nequi/ova-nequi-logs-2026-12-25T15-35-*"
+# Comprobar qué queda y retirar el reenvío CDP si existe
+& $adb -s $s shell "ls /sdcard/Download/ | grep certificado-nequi"
+& $adb -s $s shell "ls /sdcard/Documents/OVA-Nequi/"
 & $adb -s $s forward --remove tcp:9222
 ```
+
+En Windows PowerShell, escribir la orden remota como `adb shell rm -f
+'/sdcard/Download/certificado-nequi (19).pdf'` **no funciona**: PowerShell
+consume las comillas simples antes de pasar los argumentos a `adb` y el shell del
+teléfono recibe el nombre sin comillas y responde
+`/system/bin/sh: syntax error: unexpected '('`. La forma validada es la de
+arriba (comillas dobles exteriores, simples interiores).
 
 No uses `rm -f /sdcard/Download/certificado-nequi*` a ciegas en un teléfono de
 desarrollo/personal: ahí pueden estar PDF generados manualmente en otras fechas.
 Las filas de prueba de Supabase se pueden borrar desde el **dashboard de Supabase**
-del ambiente (tablas `surveys`, `simulations`, `certificates` y la tabla de
-usuarios/perfiles correspondiente), filtrando por los correos `e2e.*@example.com`
-o las marcas de tiempo de las corridas.
+del ambiente (tablas `surveys`, `simulations`, `certificates`), filtrando por la
+columna `user_email` con los correos `e2e.*@example.com` de las corridas.
 
 ## Solución de problemas
 
