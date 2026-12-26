@@ -1042,7 +1042,11 @@ está detallado en [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md).
   `HEAD /storage/v1/version?probe=<nonce>` con `mode: 'cors'` (HTTP 200 sin
   credenciales; el endpoint responde `Access-Control-Allow-Origin: *`) en lugar de
   `/rest/v1/?probe=...` (401 en cada sondeo, error de consola cada 20 s). El E2E
-  sigue clasificando los `401`/`504` de la ruta antigua para APK previas.
+  sigue clasificando los `401`/`504` de la ruta antigua para APK previas. Además,
+  `NetworkService` descarta el resultado de un sondeo en vuelo si llega una señal de
+  offline (`offlineGeneration` en `markOffline`), para no volver a marcar "en línea"
+  después del evento `offline`; cubierto con dos pruebas nuevas en
+  `network.service.spec.ts`.
 - **Script E2E:** el `.mjs` retira al salir solo el `adb forward` que creó
   (`E2E_KEEP_FORWARD=1` lo conserva; `E2E_RESOLVE_ONLY=1` ya no toca forwards
   ajenos), falla si hay varios flavors instalados sin `E2E_APK_PACKAGE`, ya no exime
