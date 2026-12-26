@@ -9,8 +9,8 @@ describe('ConfiguracionPage', () => {
   let component: ConfiguracionPage;
   let fixture: ComponentFixture<ConfiguracionPage>;
   let storageService: MockedObject<Pick<StorageService,
-    'loadLogin' | 'loadSettingsForUser' | 'loadSettings' | 'saveSettingsForUser' | 'saveSettings'>>;
-  let loggingService: MockedObject<Pick<LoggingService, 'export' | 'error' | 'clear' | 'isDevEchoEnabled' | 'setDevEcho'>>;
+    'loadLogin' | 'loadSettingsForUser' | 'loadSettings' | 'saveSettingsForUser' | 'saveSettings' | 'changePassword'>>;
+  let loggingService: MockedObject<Pick<LoggingService, 'export' | 'error' | 'trace' | 'clear' | 'isDevEchoEnabled' | 'setDevEcho'>>;
 
   beforeEach(async () => {
     storageService = {
@@ -18,17 +18,20 @@ describe('ConfiguracionPage', () => {
       loadSettingsForUser: vi.fn().mockName("StorageService.loadSettingsForUser"),
       loadSettings: vi.fn().mockName("StorageService.loadSettings"),
       saveSettingsForUser: vi.fn().mockName("StorageService.saveSettingsForUser"),
-      saveSettings: vi.fn().mockName("StorageService.saveSettings")
+      saveSettings: vi.fn().mockName("StorageService.saveSettings"),
+      changePassword: vi.fn().mockName("StorageService.changePassword")
     };
     storageService.loadLogin.mockResolvedValue(null);
     storageService.loadSettingsForUser.mockResolvedValue(null);
     storageService.loadSettings.mockResolvedValue(null);
     storageService.saveSettingsForUser.mockResolvedValue();
     storageService.saveSettings.mockResolvedValue();
+    storageService.changePassword.mockResolvedValue('ok');
 
     loggingService = {
       export: vi.fn().mockName("LoggingService.export"),
       error: vi.fn().mockName("LoggingService.error"),
+      trace: vi.fn().mockName("LoggingService.trace"),
       clear: vi.fn().mockName("LoggingService.clear"),
       isDevEchoEnabled: vi.fn().mockName("LoggingService.isDevEchoEnabled"),
       setDevEcho: vi.fn().mockName("LoggingService.setDevEcho")
@@ -186,5 +189,84 @@ describe('ConfiguracionPage', () => {
 
     await vi.waitFor(() => expect(error).toHaveBeenCalled());
     error.mockRestore();
+  });
+
+  it('cambia la contraseña del usuario verificado por la sesión activa', async () => {
+    storageService.loadLogin.mockResolvedValue({ email: 'ana@example.com' });
+    component.contrasenaActual.set('Password1');
+    component.nuevaContrasena.set('NuevaClave2');
+    component.confirmarNuevaContrasena.set('NuevaClave2');
+
+    await component.cambiarContrasena();
+
+    expect(storageService.changePassword).toHaveBeenCalledWith('ana@example.com', 'Password1', 'NuevaClave2');
+    expect(component.mensajeContrasena()).toContain('actualizada correctamente');
+    expect(component.contrasenaActual()).toBe('');
+    expect(component.nuevaContrasena()).toBe('');
+    expect(component.confirmarNuevaContrasena()).toBe('');
+  });
+
+  it('rechaza contraseñas nuevas débiles o que no coinciden sin llamar al servicio', async () => {
+    storageService.loadLogin.mockResolvedValue({ email: 'ana@example.com' });
+    component.contrasenaActual.set('Password1');
+    component.nuevaContrasena.set('debil');
+    component.confirmarNuevaContrasena.set('debil');
+
+    await component.cambiarContrasena();
+
+    expect(component.mensajeContrasena()).toContain('mínimo 8 caracteres');
+    expect(storageService.changePassword).not.toHaveBeenCalled();
+
+    component.nuevaContrasena.set('NuevaClave2');
+    component.confirmarNuevaContrasena.set('OtraClave3');
+
+    await component.cambiarContrasena();
+
+    expect(component.mensajeContrasena()).toContain('no coinciden');
+    expect(storageService.changePassword).not.toHaveBeenCalled();
+  });
+
+  it('informa cuando la contraseña actual no es correcta', async () => {
+    storageService.loadLogin.mockResolvedValue({ email: 'ana@example.com' });
+    storageService.changePassword.mockResolvedValue('contrasena-actual-incorrecta');
+    component.contrasenaActual.set('Password1');
+    component.nuevaContrasena.set('NuevaClave2');
+    component.confirmarNuevaContrasena.set('NuevaClave2');
+
+    await component.cambiarContrasena();
+
+    expect(component.mensajeContrasena()).toContain('actual no es correcta');
+    expect(component.nuevaContrasena()).toBe('NuevaClave2');
+  });
+
+  it('pide los campos completos y una sesión activa para cambiar la contraseña', async () => {
+    component.contrasenaActual.set('Password1');
+
+    await component.cambiarContrasena();
+
+    expect(component.mensajeContrasena()).toContain('Ingresa la contraseña actual y la nueva');
+
+    storageService.loadLogin.mockResolvedValue(null);
+    component.contrasenaActual.set('Password1');
+    component.nuevaContrasena.set('NuevaClave2');
+    component.confirmarNuevaContrasena.set('NuevaClave2');
+
+    await component.cambiarContrasena();
+
+    expect(component.mensajeContrasena()).toContain('iniciar sesión');
+    expect(storageService.changePassword).not.toHaveBeenCalled();
+  });
+
+  it('registra un error si falla el cambio de contraseña', async () => {
+    storageService.loadLogin.mockResolvedValue({ email: 'ana@example.com' });
+    storageService.changePassword.mockRejectedValue(new Error('fallo'));
+    component.contrasenaActual.set('Password1');
+    component.nuevaContrasena.set('NuevaClave2');
+    component.confirmarNuevaContrasena.set('NuevaClave2');
+
+    await component.cambiarContrasena();
+
+    expect(component.mensajeContrasena()).toContain('No se pudo cambiar');
+    expect(loggingService.error).toHaveBeenCalledWith('password', 'No se pudo cambiar la contraseña', 'fallo');
   });
 });

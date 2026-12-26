@@ -63,6 +63,46 @@ ion-segment {
   margin-top: 1rem;
 }
 
+.password-panel {
+  margin-top: 1.5rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.password-panel h3 {
+  margin: 0 0 0.35rem;
+  color: var(--ion-color-dark);
+  font-weight: 700;
+}
+
+.password-panel > p {
+  margin: 0 0 1rem;
+  color: var(--ion-color-medium);
+  font-size: 0.9rem;
+}
+
+.password-panel .form-field {
+  margin-bottom: 0.9rem;
+}
+
+.password-panel .form-field label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.password-panel .form-field input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.8rem 1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #111827;
+  box-sizing: border-box;
+}
+
 .back-button {
   margin-top: 1rem;
   margin-bottom: 4rem;

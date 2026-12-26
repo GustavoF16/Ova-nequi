@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { StorageService, AppSettings } from '../../services/storage.service';
 import { LoggingService, LogExportFormat } from '../../services/logging.service';
+import { isStrongPassword, PASSWORD_REQUIREMENTS } from '../../utils/password';
 
 // El tamaño se guarda en español ('pequeno' | 'medio' | 'grande'), pero las
 // clases CSS de global.scss son text-small | text-medium | text-large.
@@ -34,6 +35,12 @@ export class ConfiguracionPage implements OnInit {
   readonly mensaje = signal('');
 
   readonly ecoDepuracion = signal(false);
+
+  readonly contrasenaActual = signal('');
+  readonly nuevaContrasena = signal('');
+  readonly confirmarNuevaContrasena = signal('');
+  readonly mensajeContrasena = signal('');
+  readonly cambiandoContrasena = signal(false);
 
   ngOnInit(): void {
     this.ecoDepuracion.set(this.loggingService.isDevEchoEnabled());
@@ -97,6 +104,64 @@ export class ConfiguracionPage implements OnInit {
     this.aplicarConfiguracion(settings);
     this.mensaje.set('🔤 Tamaño de texto cambiado');
 
+  }
+
+  async cambiarContrasena(): Promise<void> {
+    if (this.cambiandoContrasena()) {
+      return;
+    }
+
+    const actual = this.contrasenaActual().trim();
+    const nueva = this.nuevaContrasena().trim();
+    const confirmacion = this.confirmarNuevaContrasena().trim();
+
+    if (!actual || !nueva || !confirmacion) {
+      this.mensajeContrasena.set('⚠️ Ingresa la contraseña actual y la nueva');
+      return;
+    }
+
+    if (!isStrongPassword(nueva)) {
+      this.mensajeContrasena.set(`⚠️ Usa ${PASSWORD_REQUIREMENTS}`);
+      return;
+    }
+
+    if (nueva !== confirmacion) {
+      this.mensajeContrasena.set('⚠️ Las contraseñas nuevas no coinciden');
+      return;
+    }
+
+    this.cambiandoContrasena.set(true);
+    try {
+      const login = await this.storageService.loadLogin();
+      if (!login?.email) {
+        this.mensajeContrasena.set('⚠️ Debes iniciar sesión para cambiar tu contraseña');
+        return;
+      }
+
+      const result = await this.storageService.changePassword(login.email, actual, nueva);
+      if (result === 'usuario-no-encontrado') {
+        this.mensajeContrasena.set('⚠️ Usuario no encontrado. Inicia sesión de nuevo.');
+      } else if (result === 'contrasena-actual-incorrecta') {
+        this.mensajeContrasena.set('⚠️ La contraseña actual no es correcta');
+      } else if (result === 'contrasena-debil') {
+        this.mensajeContrasena.set(`⚠️ Usa ${PASSWORD_REQUIREMENTS}`);
+      } else {
+        this.contrasenaActual.set('');
+        this.nuevaContrasena.set('');
+        this.confirmarNuevaContrasena.set('');
+        this.mensajeContrasena.set('✅ Contraseña actualizada correctamente');
+        this.loggingService.trace('password', 'Contraseña actualizada', { email: login.email });
+      }
+    } catch (error) {
+      this.mensajeContrasena.set('❌ No se pudo cambiar la contraseña. Inténtalo de nuevo.');
+      this.loggingService.error(
+        'password',
+        'No se pudo cambiar la contraseña',
+        error instanceof Error ? error.message : String(error)
+      );
+    } finally {
+      this.cambiandoContrasena.set(false);
+    }
   }
 
   async exportarLogs(formato: LogExportFormat = 'json'): Promise<void> {

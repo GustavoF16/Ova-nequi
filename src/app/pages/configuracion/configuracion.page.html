@@ -114,6 +114,68 @@
         </ion-button>
       </div>
     </section>
+
+    <section class="password-panel" aria-labelledby="password-title">
+      <h3 id="password-title">Cambiar contraseña</h3>
+      <p>
+        Actualiza la contraseña de tu cuenta local. Usa mínimo 8 caracteres,
+        una mayúscula, una minúscula y un número.
+      </p>
+      <form (ngSubmit)="cambiarContrasena()" aria-label="Formulario de cambio de contraseña" novalidate>
+        <div class="form-field">
+          <label for="currentPassword">Contraseña actual</label>
+          <input
+            id="currentPassword"
+            [ngModel]="contrasenaActual()" (ngModelChange)="contrasenaActual.set($event)"
+            name="currentPassword"
+            type="password"
+            autocomplete="current-password"
+            aria-label="Contraseña actual"
+            required
+            aria-required="true">
+        </div>
+
+        <div class="form-field">
+          <label for="newPassword">Nueva contraseña</label>
+          <input
+            id="newPassword"
+            [ngModel]="nuevaContrasena()" (ngModelChange)="nuevaContrasena.set($event)"
+            name="newPassword"
+            type="password"
+            autocomplete="new-password"
+            aria-label="Nueva contraseña"
+            required
+            aria-required="true">
+        </div>
+
+        <div class="form-field">
+          <label for="confirmNewPassword">Confirmar nueva contraseña</label>
+          <input
+            id="confirmNewPassword"
+            [ngModel]="confirmarNuevaContrasena()" (ngModelChange)="confirmarNuevaContrasena.set($event)"
+            name="confirmNewPassword"
+            type="password"
+            autocomplete="new-password"
+            aria-label="Confirmar nueva contraseña"
+            required
+            aria-required="true">
+        </div>
+
+        <ion-button
+          expand="block"
+          type="submit"
+          [disabled]="cambiandoContrasena()"
+          aria-label="Cambiar contraseña">
+          {{ cambiandoContrasena() ? 'Cambiando…' : 'Cambiar contraseña' }}
+        </ion-button>
+      </form>
+
+      @if (mensajeContrasena()) {
+        <div class="status-note" role="status">
+          {{ mensajeContrasena() }}
+        </div>
+      }
+    </section>
   </div>
 
   <ion-button

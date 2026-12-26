@@ -8,8 +8,10 @@
 # You can see what browsers were selected by your queries by running:
 #   npx browserslist
 
-Chrome >=107
-Firefox >=106
-Edge >=107
-Safari >=16.1
-iOS >=16.1
+# Línea base de Angular 22 (`baseline widely available on 2026-05-07`):
+# Chrome/Edge >= 119, Firefox >= 119, Safari/iOS >= 17.
+Chrome >=119
+Firefox >=119
+Edge >=119
+Safari >=17
+iOS >=17

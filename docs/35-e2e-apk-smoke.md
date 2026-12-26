@@ -516,9 +516,10 @@ aparte con su cantidad):
 2. **Cancelaciones por recarga** (`net::ERR_ABORTED` en `failedRequests`): al
    recargar completa la página (`openPage`) se abortan chunks o imágenes en vuelo.
 3. **Cortes transitorios de conexión** (`ERR_CONNECTION_RESET`,
-   `ERR_CONNECTION_REFUSED`, `ERR_EMPTY_RESPONSE`, `ERR_INTERNET_DISCONNECTED` en
-   peticiones fallidas, y los de consola equivalentes): se reportan como
-   "Incidencias de red transitorias".
+   `ERR_CONNECTION_REFUSED`, `ERR_EMPTY_RESPONSE`, `ERR_INTERNET_DISCONNECTED`,
+   `ERR_SOCKET_NOT_CONNECTED` en peticiones fallidas, y los de consola
+   equivalentes): se reportan como "Incidencias de red transitorias" y no cuentan
+   como fallo.
 4. **Avisos de portada por defecto de `<video>` en la WebView de Android (ya no
    se eximen)**: cuando un `<video>` no tiene `poster`, la WebView pide la imagen
    interna `android-webview-video-poster:default_video_poster/...` desde el origen

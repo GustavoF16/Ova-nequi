@@ -47,7 +47,7 @@
 >
 > **Deuda restante vigente:** autenticación remota e identidad
 > verificada (02, 11), upsert por usuario en Supabase (requiere identidad
-> remota), PWA completa (04), gestión de contraseñas (10), resolución de
+> remota), recuperación de contraseña (10), resolución de
 > conflictos offline (12), firma release para Play Store, Quality Gate
 > bloqueante, dependencias bloqueadas por peers y `npm ci` lento.
 > Incidencias abiertas conocidas de este ciclo:
@@ -420,7 +420,13 @@ Alta
 
 
 
-Pendiente.
+Pendiente en la parte remota. Supabase REST está configurado y la app inserta
+encuestas, simulaciones y certificados (`ApiService`), pero no hay autenticación
+remota ni autorización por identidad. `supabase/schema.sql` solo define las
+tablas `surveys`, `simulations` y `certificates` con permisos de `insert` para
+`anon`/`authenticated` (`with check (true)`), sin tabla de usuarios ni políticas
+por usuario. La autenticación actual es local (perfil con PBKDF2 en Secure
+Storage) y la gestión de tokens remota corresponde a la Incidencia 11.
 
 
 
@@ -665,6 +671,23 @@ iOS Keychain
 
 
 Alta
+
+
+
+---
+
+
+
+### Estado
+
+
+
+Resuelta: `angular.json` (producción) tiene `"serviceWorker": "ngsw-config.json"`,
+`main.ts` provee `ngsw-worker.js` (`provideServiceWorker`, `!isDevMode()`),
+`public/manifest.webmanifest` incluye 8 iconos y el nombre "OVA Nequi" (25/12/2026),
+y el Service Worker quedó validado por el E2E (paso 14) en Integration, Laboratory
+y main el 25/12/2026. La afirmación histórica de `serviceWorker: false` ya no
+describe la configuración actual.
 
 
 
@@ -1019,7 +1042,11 @@ está detallado en [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md).
   `HEAD /storage/v1/version?probe=<nonce>` con `mode: 'cors'` (HTTP 200 sin
   credenciales; el endpoint responde `Access-Control-Allow-Origin: *`) en lugar de
   `/rest/v1/?probe=...` (401 en cada sondeo, error de consola cada 20 s). El E2E
-  sigue clasificando los `401`/`504` de la ruta antigua para APK previas.
+  sigue clasificando los `401`/`504` de la ruta antigua para APK previas. Además,
+  `NetworkService` descarta el resultado de un sondeo en vuelo si llega una señal de
+  offline (`offlineGeneration` en `markOffline`), para no volver a marcar "en línea"
+  después del evento `offline`; cubierto con dos pruebas nuevas en
+  `network.service.spec.ts`.
 - **Script E2E:** el `.mjs` retira al salir solo el `adb forward` que creó
   (`E2E_KEEP_FORWARD=1` lo conserva; `E2E_RESOLVE_ONLY=1` ya no toca forwards
   ajenos), falla si hay varios flavors instalados sin `E2E_APK_PACKAGE`, ya no exime
@@ -1203,11 +1230,11 @@ Baja
 
 
 
-Implementado con validación automatizada parcial. El botón global «Salir»
-solicita confirmación; cancelar mantiene la sesión y confirmar la cierra y
-redirige a `/login`. `app.component.spec.ts` incorpora pruebas para ambos
-resultados. `npm run lint` y `npm run build` pasan; no fue posible ejecutar las
-pruebas porque ChromeHeadless no completa su conexión con Karma en este entorno.
+Resuelta: el botón global «Salir» solicita confirmación; cancelar mantiene la
+sesión y confirmar la cierra, muestra "Sesión cerrada" y redirige a `/login`.
+Cubierto por `app.component.spec.ts` con Vitest. La suite actual (249 pruebas,
+Chrome real mediante Playwright) queda en verde; la nota histórica sobre
+Karma/ChromeHeadless ya no aplica.
 
 
 
@@ -1271,7 +1298,14 @@ Media
 
 
 
-Parcial.
+Parcial: implementados la confirmación de contraseña, los requisitos de
+complejidad (mínimo 8 caracteres, una mayúscula, una minúscula y un número),
+el hash PBKDF2-SHA256 (100 000 iteraciones) con salt y el **cambio de contraseña
+local** desde Configuración (`StorageService.changePassword`: verifica la actual,
+valida la nueva, genera un salt nuevo y re-hashea; `configuracion.page.ts` con
+formulario y pruebas en `storage.service.spec.ts` y `configuracion.page.spec.ts`).
+Falta la **recuperación** de contraseña, que depende de la autenticación remota
+(Incidencias 02/11).
 
 
 
@@ -1289,6 +1323,12 @@ Parcial.
 
 - Salt.
 
+- Confirmación de contraseña en el registro.
+
+- Requisitos de complejidad (8+ caracteres, mayúscula, minúscula y número).
+
+- Cambio de contraseña desde Configuración (verifica la actual y vuelve a hashear).
+
 
 
 ---
@@ -1299,13 +1339,12 @@ Parcial.
 
 
 
-- Confirmación contraseña.
+- Recuperación contraseña (requiere autenticación remota, Incidencias 02/11).
 
-- Recuperación contraseña.
 
-- Cambio contraseña.
 
-- Requisitos de complejidad.
+Los demás puntos (confirmación, requisitos de complejidad y cambio de contraseña)
+quedan implementados y cubiertos por pruebas.
 
 
 
@@ -1403,7 +1442,13 @@ Media
 
 
 
-No implementado.
+Parcial: la cola offline y la detección de duplicados por ID y por huella de
+contenido están implementadas (`src/app/services/sync-idempotency.ts`,
+`syncedOps`; validado en el E2E con encuesta y certificado duplicados, con y sin
+red). No hay versionado ni resolución de conflictos porque las escrituras a
+Supabase son solo `insert` append-only y la app no descarga datos del servidor;
+se retomaría si se añadiera sincronización bidireccional por usuario
+(Incidencias 02/11).
 
 
 
@@ -1429,9 +1474,12 @@ versionado
 
 conflict resolution
 
-duplicate detection
-
 ```
+
+
+
+Detección de duplicados: implementada (por ID y por huella de contenido del
+mismo usuario).
 
 
 
@@ -1523,7 +1571,7 @@ PWA incompleta.
 
 
 
-Pendiente.
+Pendiente en la parte remota: autenticación remota, identidad verificada y tokens (Incidencias 02 y 11). La escritura de encuestas, simulaciones y certificados en Supabase REST está operativa.
 
 
 
@@ -1535,7 +1583,7 @@ Pendiente.
 
 
 
-Pendiente.
+Resuelto: `login` y perfiles `user:*` se guardan en Secure Storage (`internalGetItem`/`internalSetItem`) en la APK; validado por el E2E de la APK (paso 12 y flujo completo 40/40).
 
 
 
@@ -1547,7 +1595,7 @@ Pendiente.
 
 
 
-Pendiente.
+Resuelto: Jenkins para Integration, Laboratory y main (despliegue local exclusivo y apagado de SonarQube al final) más GitHub Actions (`ci.yml` y `android-apk.yml`). Las promociones son por PR manuales.
 
 
 
@@ -1559,7 +1607,7 @@ Pendiente.
 
 
 
-Pendiente.
+Configurado en Jenkins (análisis, exportación del reporte y apagado automático). El Quality Gate es informativo; el último análisis de `main` (`9f6d404`) quedó OK con 0 incidencias abiertas.
 
 
 
@@ -1571,10 +1619,7 @@ Pendiente.
 
 
 
-Resuelto: E2E web 40/40 (Incidencia 07, `npm run test:e2e`) y E2E de la APK
-40/40 en TECNO KN8 (`npm run test:e2e:apk`, [docs/35](./35-e2e-apk-smoke.md)).
-Pendiente únicamente decidir automatización en CI con emulador y los hallazgos
-abiertos de la APK listados en Incidencia 07.
+Resuelto: E2E web 40/40 y E2E de la APK 40/40 (`npm run test:e2e` y `npm run test:e2e:apk`, [docs/35](./35-e2e-apk-smoke.md)), validados en web, emulador y teléfono en Integration, Laboratory y main (25/12/2026). Queda opcional automatizarlo en CI.
 
 
 
@@ -1586,7 +1631,7 @@ abiertos de la APK listados en Incidencia 07.
 
 
 
-Pendiente.
+Resuelta en su configuración: Service Worker (`ngsw-worker.js`) activo, `ngsw-config.json`, manifest con 8 iconos y nombre "OVA Nequi"; validada por el E2E (paso 14).
 
 
 

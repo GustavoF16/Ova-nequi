@@ -7,6 +7,7 @@ import { NetworkService } from './network.service';
 import { ApiService } from './api.service';
 import { LoggingService } from './logging.service';
 import { storageKey } from './storage-keys';
+import { isStrongPassword } from '../utils/password';
 import {
   SYNCED_OPS_MAX,
   contentFingerprint,
@@ -56,6 +57,12 @@ export interface PayServicesAttempt {
 export interface LoginData {
   email: string;
 }
+
+export type ChangePasswordResult =
+  | 'ok'
+  | 'usuario-no-encontrado'
+  | 'contrasena-actual-incorrecta'
+  | 'contrasena-debil';
 
 export interface SimulationData {
   numero: string;
@@ -646,6 +653,43 @@ export class StorageService {
 
     const { hash } = await this.hashPassword(plain, salt);
     return hash === expectedHash;
+  }
+
+  /**
+   * Cambia la contraseña local de un usuario verificando primero la actual.
+   * La nueva se guarda con un salt nuevo y PBKDF2-SHA256 (mismo formato que el
+   * registro); los perfiles legados con contraseña en claro se migran al cambio.
+   */
+  async changePassword(
+    email: string,
+    currentPassword: string,
+    newPassword: string
+  ): Promise<ChangePasswordResult> {
+    const profile = await this.loadUserProfile(email);
+    if (!profile) {
+      return 'usuario-no-encontrado';
+    }
+
+    const currentOk = profile.passwordHash && profile.salt
+      ? await this.verifyPassword(currentPassword, profile.salt, profile.passwordHash)
+      : profile.password === currentPassword;
+    if (!currentOk) {
+      return 'contrasena-actual-incorrecta';
+    }
+
+    if (!isStrongPassword(newPassword)) {
+      return 'contrasena-debil';
+    }
+
+    const { salt, hash } = await this.hashPassword(newPassword);
+    await this.saveUserProfile({
+      ...profile,
+      email,
+      passwordHash: hash,
+      salt,
+      password: undefined
+    });
+    return 'ok';
   }
 
   async saveUserProfile(profile: UserProfile) {
