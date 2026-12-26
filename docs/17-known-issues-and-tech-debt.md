@@ -47,7 +47,7 @@
 >
 > **Deuda restante vigente:** autenticación remota e identidad
 > verificada (02, 11), upsert por usuario en Supabase (requiere identidad
-> remota), cambio y recuperación de contraseña (10), resolución de
+> remota), recuperación de contraseña (10), resolución de
 > conflictos offline (12), firma release para Play Store, Quality Gate
 > bloqueante, dependencias bloqueadas por peers y `npm ci` lento.
 > Incidencias abiertas conocidas de este ciclo:
@@ -1295,10 +1295,13 @@ Media
 
 
 Parcial: implementados la confirmación de contraseña, los requisitos de
-complejidad (mínimo 8 caracteres, una mayúscula, una minúscula y un número) y
-el hash PBKDF2-SHA256 (100 000 iteraciones) con salt. Faltan el cambio y la
-recuperación de contraseña; la recuperación por correo depende de la
-autenticación remota (Incidencias 02/11).
+complejidad (mínimo 8 caracteres, una mayúscula, una minúscula y un número),
+el hash PBKDF2-SHA256 (100 000 iteraciones) con salt y el **cambio de contraseña
+local** desde Configuración (`StorageService.changePassword`: verifica la actual,
+valida la nueva, genera un salt nuevo y re-hashea; `configuracion.page.ts` con
+formulario y pruebas en `storage.service.spec.ts` y `configuracion.page.spec.ts`).
+Falta la **recuperación** de contraseña, que depende de la autenticación remota
+(Incidencias 02/11).
 
 
 
@@ -1316,6 +1319,12 @@ autenticación remota (Incidencias 02/11).
 
 - Salt.
 
+- Confirmación de contraseña en el registro.
+
+- Requisitos de complejidad (8+ caracteres, mayúscula, minúscula y número).
+
+- Cambio de contraseña desde Configuración (verifica la actual y vuelve a hashear).
+
 
 
 ---
@@ -1326,13 +1335,12 @@ autenticación remota (Incidencias 02/11).
 
 
 
-- Confirmación contraseña.
+- Recuperación contraseña (requiere autenticación remota, Incidencias 02/11).
 
-- Recuperación contraseña.
 
-- Cambio contraseña.
 
-- Requisitos de complejidad.
+Los demás puntos (confirmación, requisitos de complejidad y cambio de contraseña)
+quedan implementados y cubiertos por pruebas.
 
 
 
