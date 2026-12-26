@@ -4,6 +4,32 @@
 
 # Historial de Cambios
 
+## Actualización 26 de diciembre de 2026 (17) — Manifest PWA, documentación al día y cambio de contraseña local
+
+Rama local `chore/tech-debt-manifest-password` sobre `origin/main` (`9f6d404`, tras fusionar el PR #113).
+
+- **PWA (`public/manifest.webmanifest`):** `name` y `short_name` pasan de `"app"` a `"OVA Nequi"`.
+- **`.browserslistrc`:** alineado con el baseline de Angular 22 (`baseline widely available on 2026-05-07`): Chrome/Edge >= 119, Firefox >= 119, Safari/iOS >= 17. El aviso "Unsupported browsers" del build desaparece.
+- **`docs/17-known-issues-and-tech-debt.md`:** actualizados los estados obsoletos de las Incidencias 02, 04, 09, 10 y 12, la sección "Deuda Técnica General" y la lista de deuda restante:
+  - 02: pendiente solo la parte remota (Supabase REST inserta; sin auth remota ni políticas por identidad).
+  - 04: PWA ya configurada (`serviceWorker: ngsw-config.json`, `provideServiceWorker`, manifest con 8 iconos) y validada por el E2E.
+  - 09: logout con confirmación implementado y cubierto por Vitest.
+  - 10: parcial; ahora incluye el cambio de contraseña local; falta la recuperación.
+  - 12: parcial; detección de duplicados/idempotencia implementada; sin versionado/conflictos.
+- **Cambio de contraseña local (Incidencia 10):**
+  - Nuevo `src/app/utils/password.ts` (`isStrongPassword`, `PASSWORD_REQUIREMENTS`), usado también por `register.page.ts`.
+  - `StorageService.changePassword(email, currentPassword, newPassword)` → `'ok' | 'usuario-no-encontrado' | 'contrasena-actual-incorrecta' | 'contrasena-debil'`: verifica la contraseña actual (PBKDF2 o perfil legado en claro), valida la nueva, genera salt nuevo, re-hashea con PBKDF2-SHA256 (100 000 iteraciones) y guarda el perfil en Secure Storage.
+  - `ConfiguracionPage`: sección "Cambiar contraseña" (contraseña actual, nueva y confirmación), validaciones y mensajes de éxito/error, botón deshabilitado mientras se procesa.
+  - Pruebas: `src/app/utils/password.spec.ts`, nuevos casos en `storage.service.spec.ts` y `configuracion.page.spec.ts` → **265 pruebas**.
+- **Validación:**
+  - `node --check` en ambos `.mjs` OK, `npm run lint` OK, `npm test` **265/265 OK** (95,91 % de líneas), `npm run build` OK y sin aviso de browserslist.
+  - Diagnóstico E2E en Chrome contra el build local (servidor con soporte `Range`): registro → login → contraseña actual incorrecta rechazada → nueva débil rechazada → confirmación distinta rechazada → cambio correcto → login con la nueva contraseña OK → la contraseña anterior ya no permite iniciar sesión (0 errores de consola).
+  - E2E web contra el build local (`http://127.0.0.1:8090`, servidor con `Range`): **40/40 OK**, `RESULTADO: OK`, exit 0, 0 errores de consola, 0 errores de página, 0 respuestas HTTP >= 400. Evidencias: `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-26T00-53-37-432Z`. Una corrida previa falló de forma intermitente en el paso 34 (el registro del segundo usuario terminó en `/home` en lugar de `/login`); no se reprodujo en un repro aislado (3/3 OK) ni en la corrida siguiente (40/40).
+  - APK local `1.0.994-local-integration` (versionCode 994):
+    - **TECNO KN8**: **40/40 OK**, `RESULTADO: OK`, exit 0, 198 s, 0 errores de consola, 0 errores de página, 0 HTTP >= 400, 30 `ERR_ABORTED`, logs internos 1112 (`info=53`, `debug=1059`) sin errores, PDF nativo de 4710 bytes. Evidencias: `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-26T01-00-38-180Z`, log `%LOCALAPPDATA%\Temp\e2e-apk-20261225-200035.log`.
+    - **emulador `emulator-5554`**: **40/40 OK**, `RESULTADO: OK`, exit 0, 625 s, 0 errores de consola, 0 errores de página, 0 HTTP >= 400, 143 `ERR_ABORTED`, logs internos 1191 (`info=52`, `debug=1139`) sin errores, PDF nativo de 4710 bytes. Evidencias: `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-26T01-28-31-463Z`, log `%LOCALAPPDATA%\Temp\e2e-apk-20261225-202827.log`. Un intento previo del emulador falló en el paso 29 por un ANR de `android.process.media` del propio emulador (archivo de 0 bytes); al reintentar pasó 40/40.
+  - Tras las corridas se borraron los archivos de prueba en teléfono y emulador; no quedan `adb forward` abiertos.
+
 ## Actualización 25 de diciembre de 2026 (16) — Video fuera del Service Worker (Angular SW no soporta HTTP 206)
 
 Rama local `fix/ngsw-video-206` sobre `origin/Integration` (`ef47164`, merge del PR #110).
