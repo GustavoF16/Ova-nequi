@@ -5,6 +5,7 @@ import { Router, RouterModule } from '@angular/router';
 import { StorageService, AppSettings } from '../../services/storage.service';
 import { LoggingService } from '../../services/logging.service';
 import { isValidEmail } from '../../utils/email';
+import { isStrongPassword, PASSWORD_REQUIREMENTS } from '../../utils/password';
 
 @Component({
   selector: 'app-register',
@@ -63,8 +64,8 @@ export class RegisterPage {
         return;
       }
 
-      if (!this.isStrongPassword(password)) {
-        this.mensaje.set('⚠️ Usa mínimo 8 caracteres, una mayúscula, una minúscula y un número');
+      if (!isStrongPassword(password)) {
+        this.mensaje.set(`⚠️ Usa ${PASSWORD_REQUIREMENTS}`);
         return;
       }
 
@@ -117,12 +118,5 @@ export class RegisterPage {
 
   goToLogin() {
     void this.router.navigate(['/login']);
-  }
-
-  private isStrongPassword(password: string): boolean {
-    return password.length >= 8
-      && /[A-Z]/.test(password)
-      && /[a-z]/.test(password)
-      && /\d/.test(password);
   }
 }

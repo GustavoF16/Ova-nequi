@@ -263,6 +263,53 @@ describe('StorageService', () => {
         expect(await service.verifyPassword('Password1', undefined, hash)).toBe(false);
     });
 
+    it('cambia la contraseña del usuario verificando la actual', async () => {
+        const { salt, hash } = await service.hashPassword('Password1');
+        await service.saveUserProfile({
+            nombre: 'Ana',
+            apellido: 'Pérez',
+            cedula: '123456',
+            email: 'ana@example.com',
+            salt,
+            passwordHash: hash
+        });
+
+        expect(await service.changePassword('ana@example.com', 'Password1', 'NuevaClave2')).toBe('ok');
+
+        const updated = await service.loadUserProfile('ana@example.com');
+        expect(updated?.nombre).toBe('Ana');
+        expect(updated?.passwordHash).not.toBe(hash);
+        expect(await service.verifyPassword('NuevaClave2', updated?.salt, updated?.passwordHash)).toBe(true);
+        expect(await service.verifyPassword('Password1', updated?.salt, updated?.passwordHash)).toBe(false);
+    });
+
+    it('rechaza el cambio de contraseña si la actual no es correcta o la nueva es débil', async () => {
+        const { salt, hash } = await service.hashPassword('Password1');
+        await service.saveUserProfile({ email: 'ana@example.com', salt, passwordHash: hash });
+
+        expect(await service.changePassword('ana@example.com', 'incorrecta', 'NuevaClave2')).toBe('contrasena-actual-incorrecta');
+        expect(await service.changePassword('ana@example.com', 'Password1', 'debil')).toBe('contrasena-debil');
+
+        const unchanged = await service.loadUserProfile('ana@example.com');
+        expect(unchanged?.passwordHash).toBe(hash);
+        expect(unchanged?.salt).toBe(salt);
+    });
+
+    it('informa si el usuario no existe al cambiar la contraseña', async () => {
+        expect(await service.changePassword('nadie@example.com', 'Password1', 'NuevaClave2')).toBe('usuario-no-encontrado');
+    });
+
+    it('migra una contraseña legada en claro al cambiarla', async () => {
+        await service.saveUserProfile({ email: 'legado@example.com', password: 'vieja' });
+
+        expect(await service.changePassword('legado@example.com', 'vieja', 'NuevaClave2')).toBe('ok');
+
+        const updated = await service.loadUserProfile('legado@example.com');
+        expect(updated?.password).toBeUndefined();
+        expect(updated?.passwordHash).toBeTruthy();
+        expect(await service.verifyPassword('NuevaClave2', updated?.salt, updated?.passwordHash)).toBe(true);
+    });
+
     it('ignora una cola pendiente corrupta', async () => {
         localStorage.setItem(storageKey('pendingSyncQueue'), 'no-es-json');
 

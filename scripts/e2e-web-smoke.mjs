@@ -1516,17 +1516,17 @@ httpErrors.forEach(entry => console.log(`  http: ${entry}`));
 // las actuales /storage/v1/version (200); se aceptan ambos por compatibilidad.
 const expectedHttp = entry => /^\d{3} .*\/(?:rest\/v1\/|storage\/v1\/version)\?probe=/.test(entry);
 const unexpectedHttp = httpErrors.filter(entry => !expectedHttp(entry));
-// ERR_INTERNET_DISCONNECTED es esperado mientras la prueba se pone en modo sin conexión.
-const transientNet = /net::ERR_CONNECTION_RESET|net::ERR_CONNECTION_REFUSED|net::ERR_EMPTY_RESPONSE|net::ERR_INTERNET_DISCONNECTED/;
+// Errores de red transitorios del entorno (no de la app): reset/refused/empty, el
+// navegador sin red durante la fase offline y el socket desconectado del emulador.
+const transientNet = /net::ERR_CONNECTION_RESET|net::ERR_CONNECTION_REFUSED|net::ERR_EMPTY_RESPONSE|net::ERR_INTERNET_DISCONNECTED|net::ERR_SOCKET_NOT_CONNECTED/;
 const environmentNetIssues = failedRequests.filter(entry => transientNet.test(entry));
-const transientConsole = consoleErrors.filter(entry => /Failed to load resource: net::ERR_CONNECTION_RESET|Failed to load resource: net::ERR_INTERNET_DISCONNECTED/.test(entry));
+const transientConsole = consoleErrors.filter(entry => transientNet.test(entry));
 const unexpectedFailed = failedRequests.filter(entry => !entry.includes('net::ERR_ABORTED') && !transientNet.test(entry));
 // El sondeo de conectividad usa la raíz de Supabase, que responde 401/504 según el gateway.
 const probeConsole = consoleErrors.filter(entry => /Failed to load resource: the server responded with a status of (401|504)/.test(entry));
 const unexpectedConsole = consoleErrors.filter(entry =>
   !/Failed to load resource: the server responded with a status of (401|504)/.test(entry) &&
-  !/Failed to load resource: net::ERR_CONNECTION_RESET/.test(entry) &&
-  !/Failed to load resource: net::ERR_INTERNET_DISCONNECTED/.test(entry)
+  !transientNet.test(entry)
 );
 
 console.log(`\nIncidencias de red transitorias (no cuentan como fallo): ${environmentNetIssues.length + transientConsole.length}.`);
