@@ -4,6 +4,32 @@
 
 # Historial de Cambios
 
+## Actualización 26 de diciembre de 2026 (18) — Corrección de carrera en el sondeo de conectividad al recibir offline
+
+Rama local `fix/network-offline-race` sobre `origin/Integration` (`6b82cab`, merge del PR #114).
+
+- **Problema detectado al validar el despliegue de Integration (`6b82cab`):** la primera corrida del E2E web contra `http://integration.localhost:8082` falló en el paso 27 (modo sin conexión) porque, tras el evento `offline`, un sondeo de conectividad iniciado ~0,6 s antes seguía en vuelo y, al responder 200, volvió a marcar la app **en línea**:
+  ```text
+  03:04:58.446 network: Cambio de estado de conexión {"enLinea":"false","motivo":"evento offline"}
+  03:04:58.617 network: Prueba de conectividad {"motivo":"inicio","alcanzable":"true","ms":"585","navegadorEnLinea":"false","respuestaTipo":"cors","respuestaEstado":"200"}
+  03:04:58.618 network: Cambio de estado de conexión {"enLinea":"true","motivo":"inicio"}
+  03:04:59.310 http: Solicitud HTTP fallida {"method":"POST","url":".../rest/v1/surveys","status":"504",...}
+  ```
+  Con la app creyendo que había red, la encuesta intentó `POST` directo en vez de encolarse con el mensaje "guardada localmente"; el `POST` devolvió `504` del gateway, la encuesta sí quedó en cola y se sincronizó al reconectar (201), pero el paso E2E expiró. La siguiente corrida del E2E pasó 40/40 (la carrera depende del tiempo de respuesta del sondeo respecto al evento `offline`).
+- **Corrección (`b26d091`):**
+  - `src/app/services/network.service.ts`: nuevo `offlineGeneration` que se incrementa en `markOffline()` (usado por el evento `offline`, el estado nativo inicial `connected: false` y `networkStatusChange` con `connected: false`).
+  - `probeNow()` captura la generación al iniciar el sondeo; si al resolver cambió, marca `resultadoDescartado: true` en el log y **no** llama a `updateConnection()`, devolviendo `false`. Además, un resultado solo pone "en línea" si `navigator.onLine` sigue siendo `true` al resolver.
+  - `src/app/services/network.service.spec.ts`: dos pruebas nuevas (evento `offline` con fetch en vuelo; aviso del plugin nativo `connected: false` con fetch en vuelo). Verificado que ambas fallan con el código anterior y pasan con el nuevo.
+- **Clasificación E2E (`da2159f`):** `scripts/e2e-web-smoke.mjs` y `scripts/e2e-apk-smoke.mjs` incluyen `net::ERR_SOCKET_NOT_CONNECTED` en los errores de red transitorios y aplican la misma lista `transientNet` a los mensajes de consola (antes solo cubría `ERR_CONNECTION_RESET` y `ERR_INTERNET_DISCONNECTED`). Motivo: en una corrida en emulador, la red del emulador devolvió `ERR_SOCKET_NOT_CONNECTED` en el sondeo y contaba como fallo aunque los 40 pasos pasaron.
+- **Validación:**
+  - `npm run lint` ✅, `npm test` ✅ **267/267** (95,93 % de líneas), `npm run build` ✅, `node --check` de ambos `.mjs` ✅.
+  - E2E web contra el build local de la rama (servidor con soporte `Range`): **40/40 OK**, `RESULTADO: OK`, exit 0, 0 errores de página, 1 `504` transitorio del sondeo (clasificado). Evidencias: `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-26T03-22-53-535Z`.
+  - APK local `1.0.995-local-integration` (versionCode 995) en **TECNO KN8**: **40/40 OK**, `RESULTADO: OK`, exit 0, 195 s, 0 errores de consola, 0 errores de página, 0 HTTP >= 400, 26 `ERR_ABORTED`, logs internos 1125 (`info=53`, `debug=1072`) sin errores, PDF nativo 4710 bytes. Evidencias: `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-26T03-28-55-577Z`, log `%LOCALAPPDATA%\Temp\e2e-apk-20261225-222853.log`.
+  - APK local `1.0.995-local-integration` en **emulador `emulator-5554`** (Android 17): **40/40 OK**, `RESULTADO: OK`, exit 0, 598 s, 0 errores de consola, 0 errores de página, 0 HTTP >= 400, 138 `ERR_ABORTED`, logs internos 1198 (`info=52`, `debug=1146`) sin errores, PDF nativo 4710 bytes. Evidencias: `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-26T04-03-33-079Z`, log `%LOCALAPPDATA%\Temp\e2e-apk-20261225-230331.log`. Un intento previo del emulador quedó en el paso 29 con un PDF de 0 bytes por un ANR de `android.process.media` del propio emulador (no de la app); al repetir pasó 40/40.
+  - Tras las corridas se borraron los archivos de prueba en teléfono y emulador; sin `adb forward` abiertos.
+- **Estado:** `Integration` desplegado (`6b82cab`) mantiene la carrera hasta que este PR se fusione y Jenkins despliegue.
+- **Documentación:** este historial, `docs/17` y `docs/35` actualizados.
+
 ## Actualización 26 de diciembre de 2026 (17) — Manifest PWA, documentación al día y cambio de contraseña local
 
 Rama local `chore/tech-debt-manifest-password` sobre `origin/main` (`9f6d404`, tras fusionar el PR #113).

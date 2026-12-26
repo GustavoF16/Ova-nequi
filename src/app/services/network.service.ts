@@ -22,6 +22,11 @@ export class NetworkService {
   private readonly probeOrigin = this.buildProbeOrigin();
   private probeInFlight: Promise<boolean> | null = null;
   private probeSequence = 0;
+  /**
+   * Se incrementa con cada señal de desconexión (evento `offline` o plugin nativo).
+   * Un sondeo que empezó antes de esa señal ya no puede volver a marcar "en línea".
+   */
+  private offlineGeneration = 0;
   private lastProbeError: string | undefined;
   private lastProbeResponse: { type: string; status: number } | undefined;
 
@@ -30,7 +35,7 @@ export class NetworkService {
       // El evento "online" solo avisa de que hay una interfaz de red: se
       // confirma con una petición real antes de dar la conexión por buena.
       const onOnline = () => void this.probeNow('evento online');
-      const onOffline = () => this.updateConnection(false, 'evento offline');
+      const onOffline = () => this.markOffline('evento offline');
       const onFocus = () => void this.probeNow('ventana enfocada');
       const onVisibilityChange = () => {
         if (document.visibilityState === 'visible') {
@@ -83,14 +88,22 @@ export class NetworkService {
     }
 
     const startedAt = Date.now();
+    const generation = this.offlineGeneration;
     const chain = this.probeConnectivity()
       .then(reachable => {
+        // Si llegó una señal de offline mientras el sondeo estaba en vuelo, su
+        // resultado ya no es válido: no se debe volver a marcar "en línea".
+        const stale = generation !== this.offlineGeneration;
+        const effective = !stale && reachable && this.checkConnection();
         const details: Record<string, unknown> = {
           motivo: reason,
           alcanzable: reachable,
           ms: Date.now() - startedAt,
           navegadorEnLinea: this.checkConnection()
         };
+        if (stale) {
+          details['resultadoDescartado'] = true;
+        }
         if (this.lastProbeResponse) {
           details['respuestaTipo'] = this.lastProbeResponse.type;
           details['respuestaEstado'] = this.lastProbeResponse.status;
@@ -99,8 +112,10 @@ export class NetworkService {
           details['error'] = this.lastProbeError;
         }
         this.loggingService.trace('network', 'Prueba de conectividad', details);
-        this.updateConnection(reachable, reason);
-        return reachable;
+        if (!stale) {
+          this.updateConnection(effective, reason);
+        }
+        return effective;
       })
       .finally(() => {
         this.probeInFlight = null;
@@ -200,6 +215,11 @@ export class NetworkService {
     this.onlineSubject.next(status);
   }
 
+  private markOffline(reason: string) {
+    this.offlineGeneration += 1;
+    this.updateConnection(false, reason);
+  }
+
   /** Punto de extensión: en pruebas se sustituye por un plugin falso. */
   private networkPlugin = Network;
 
@@ -207,7 +227,7 @@ export class NetworkService {
     try {
       const status = await this.networkPlugin.getStatus();
       if (!status.connected) {
-        this.updateConnection(false, 'estado nativo');
+        this.markOffline('estado nativo');
       } else {
         void this.probeNow('estado nativo');
       }
@@ -216,7 +236,7 @@ export class NetworkService {
         if (networkStatus.connected) {
           void this.probeNow('cambio nativo');
         } else {
-          this.updateConnection(false, 'cambio nativo');
+          this.markOffline('cambio nativo');
         }
       });
     } catch (error) {

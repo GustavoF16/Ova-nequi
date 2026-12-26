@@ -77,6 +77,50 @@ describe('NetworkService', () => {
         expect(service.isOnline).toBe(false);
     });
 
+    it('descarta la respuesta de un sondeo iniciado antes del evento offline', async () => {
+        let resolveFetch!: (response: Response) => void;
+        fetchMock.mockImplementation(() => new Promise<Response>(resolve => {
+            resolveFetch = resolve;
+        }));
+        const service = createService();
+
+        const probe = service.probeNow();
+        window.dispatchEvent(new Event('offline'));
+        expect(service.isOnline).toBe(false);
+
+        resolveFetch(new Response(null, { status: 200 }));
+
+        expect(await probe).toBe(false);
+        expect(service.isOnline).toBe(false);
+    });
+
+    it('descarta el sondeo en vuelo si el plugin nativo avisa que se perdió la red', async () => {
+        let resolveFetch!: (response: Response) => void;
+        fetchMock.mockImplementation(() => new Promise<Response>(resolve => {
+            resolveFetch = resolve;
+        }));
+        let listener: ((status: { connected: boolean }) => void) | undefined;
+        const plugin = {
+            getStatus: vi.fn().mockResolvedValue({ connected: true, connectionType: 'wifi' }),
+            addListener: vi.fn().mockImplementation(async (_eventName: string, listenerFunc: unknown) => {
+                listener = listenerFunc as (status: { connected: boolean }) => void;
+                return { remove: vi.fn() };
+            })
+        };
+        const service = createService();
+        (service as unknown as { networkPlugin: typeof plugin }).networkPlugin = plugin;
+        service.init();
+
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+        listener?.({ connected: false });
+        expect(service.isOnline).toBe(false);
+
+        resolveFetch(new Response(null, { status: 200 }));
+
+        expect(await service.probeNow()).toBe(false);
+        expect(service.isOnline).toBe(false);
+    });
+
     it('vuelve a comprobar al recibir el evento online en vez de confiar en él', async () => {
         fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
         const service = createService();
