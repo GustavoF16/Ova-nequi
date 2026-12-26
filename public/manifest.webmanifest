@@ -1,6 +1,6 @@
 {
-  "name": "app",
-  "short_name": "app",
+  "name": "OVA Nequi",
+  "short_name": "OVA Nequi",
   "display": "standalone",
   "scope": "./",
   "start_url": "./",
