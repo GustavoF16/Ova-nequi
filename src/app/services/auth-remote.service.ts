@@ -60,6 +60,17 @@ export interface AuthGatewayResult {
 }
 
 /**
+ * Sesión remota vigente (5.3): el JWT de acceso y `auth.uid()` salen de la
+ * MISMA sesión para que token y identidad nunca se mezclen.
+ */
+export interface AuthSession {
+  /** UUID del usuario autenticado (`auth.uid()`). */
+  userId: string;
+  /** JWT de acceso para `Authorization: Bearer <JWT>`. */
+  accessToken: string;
+}
+
+/**
  * Adaptador sobre Supabase Auth. La implementación real (supabase-js) entra en
  * 1.2/1.3; las pruebas inyectan un doble falso.
  */
@@ -69,6 +80,8 @@ export interface AuthGateway {
   signOut(): Promise<AuthGatewayResult>;
   updateUserPassword(password: string): Promise<AuthGatewayResult>;
   getSessionUserId(): Promise<string | null>;
+  /** Sesión vigente para firmar escrituras (5.3); null sin sesión. */
+  getSession(): Promise<AuthSession | null>;
 }
 
 /**

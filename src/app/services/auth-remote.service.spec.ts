@@ -5,6 +5,7 @@ import {
   AuthGateway,
   AuthGatewayResult,
   AuthRemoteService,
+  AuthSession,
   evaluarProbe,
   REMOTE_STATE_STORE,
   RemoteStateStore,
@@ -44,6 +45,12 @@ class FakeGateway implements AuthGateway {
 
   async getSessionUserId(): Promise<string | null> {
     return this.sessionUserId;
+  }
+
+  async getSession(): Promise<AuthSession | null> {
+    return this.sessionUserId
+      ? { userId: this.sessionUserId, accessToken: 'jwt-falso' }
+      : null;
   }
 }
 
