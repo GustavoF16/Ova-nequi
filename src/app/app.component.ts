@@ -73,6 +73,12 @@ export class AppComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.handleSessionExpired());
 
+    // R3 (5.4): la sesión remota no corresponde a la cuenta local → logout
+    // suave y petición de login con la cuenta correcta.
+    this.storageService.cuentaRemotaIncorrecta$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => void this.handleCuentaRemotaIncorrecta());
+
     this.networkService.online$
       .pipe(skip(1), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe(status => {
@@ -143,6 +149,16 @@ export class AppComponent implements OnInit {
   private handleSessionExpired(): void {
     this.toastMessage.set('Sesión expirada. Inicia sesión de nuevo.');
     this.showToast.set(true);
+    if (!this.router.url.startsWith('/login')) {
+      void this.router.navigate(['/login'], { replaceUrl: true });
+    }
+  }
+
+  /** R3 (5.4): logout suave + /login para autenticar con la cuenta correcta. */
+  private async handleCuentaRemotaIncorrecta(): Promise<void> {
+    this.toastMessage.set('La cuenta activa no coincide. Inicia sesión de nuevo.');
+    this.showToast.set(true);
+    await this.storageService.logout();
     if (!this.router.url.startsWith('/login')) {
       void this.router.navigate(['/login'], { replaceUrl: true });
     }

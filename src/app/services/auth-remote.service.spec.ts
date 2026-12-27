@@ -18,6 +18,8 @@ class FakeGateway implements AuthGateway {
   updateResult: AuthGatewayResult = { ok: false, error: new TypeError('Failed to fetch') };
   sessionUserId: string | null = null;
   signInCalls = 0;
+  signOutCalls = 0;
+  signOutError: Error | null = null;
 
   async signIn(): Promise<AuthGatewayResult> {
     this.signInCalls++;
@@ -29,6 +31,10 @@ class FakeGateway implements AuthGateway {
   }
 
   async signOut(): Promise<AuthGatewayResult> {
+    this.signOutCalls++;
+    if (this.signOutError) {
+      throw this.signOutError;
+    }
     return { ok: true };
   }
 
@@ -323,5 +329,42 @@ describe('AuthRemoteService', () => {
 
     gateway.updateResult = { ok: false, error: { code: 'weak_password' } };
     expect(await service.cambiarPasswordRemoto('123')).toBe('IDLE');
+  });
+
+  // ------------------------------------------------------------------
+  // 5.2 — signOut anterior antes del signIn nuevo (cambio de cuenta)
+  // ------------------------------------------------------------------
+  it('5.2: al cambiar de cuenta cierra la sesión ANTES del signIn nuevo', async () => {
+    const { gateway, service } = crear();
+
+    // Sesión activa que NO corresponde a la cuenta que se va a vincular.
+    gateway.sessionUserId = 'otro-uuid-ajeno';
+    gateway.signInResult = { ok: true, userId: UUID };
+
+    expect(await service.vincular(EMAIL, 'Secreta-123')).toBe('VINCULADA');
+    expect(gateway.signOutCalls).toBe(1);
+    expect(gateway.signInCalls).toBe(1);
+  });
+
+  it('5.2: con la sesión de la MISMA cuenta no se cierra nada antes del signIn', async () => {
+    const { gateway, store, service } = crear();
+
+    store.vinculacion.set(EMAIL, { estado: 'VINCULADA', remoteUserId: UUID, email: EMAIL });
+    gateway.sessionUserId = UUID;
+    gateway.signInResult = { ok: true, userId: UUID };
+
+    expect(await service.vincular(EMAIL, 'Secreta-123')).toBe('VINCULADA');
+    expect(gateway.signOutCalls).toBe(0);
+  });
+
+  it('5.2: un fallo del signOut previo jamás bloquea el login (best-effort)', async () => {
+    const { gateway, service, eventos } = crear();
+
+    gateway.sessionUserId = 'otro-uuid-ajeno';
+    gateway.signOutError = new Error('sin red para cerrar sesión');
+    gateway.signInResult = { ok: true, userId: UUID };
+
+    expect(await service.vincular(EMAIL, 'Secreta-123')).toBe('VINCULADA');
+    expect(eventos.some(e => e.evento === 'signout-previo-omitido')).toBe(true);
   });
 });

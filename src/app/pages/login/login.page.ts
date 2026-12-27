@@ -123,6 +123,12 @@ export class LoginPage implements OnInit {
         this.mensaje.set('⚠️ Tu cuenta requiere registrarse de nuevo.');
       }
 
+      if (estado === 'VINCULADA') {
+        // R2 (5.4): al vincular se guarda el UUID y se dispara el flush de la
+        // cola que quedó pendiente (R1). Best-effort: no bloquea el login.
+        void this.storageService.flushPendingSyncQueue();
+      }
+
       this.loggingService.trace('login', 'Vinculación remota intentada', { email, estado });
       return estado;
     } catch (error) {

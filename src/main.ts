@@ -7,9 +7,11 @@ import { routes } from './app/app.routes';
 import { AppComponent } from './app/app.component';
 import { ErrorHandler, isDevMode, provideZonelessChangeDetection } from '@angular/core';
 import { provideServiceWorker } from '@angular/service-worker';
-import { GlobalErrorHandler } from './app/services/logging.service';
+import { GlobalErrorHandler, LoggingService } from './app/services/logging.service';
 import { loggingInterceptor } from './app/interceptors/logging.interceptor';
 import { provideSupabaseAuthGateway } from './app/services/supabase-auth.gateway';
+import { StorageService } from './app/services/storage.service';
+import { AUTH_LOGGER, REMOTE_STATE_STORE } from './app/services/auth-remote.service';
 
 bootstrapApplication(AppComponent, {
   providers: [
@@ -18,6 +20,15 @@ bootstrapApplication(AppComponent, {
     provideIonicAngular(),
     provideHttpClient(withXhr(), withInterceptors([loggingInterceptor])),
     provideSupabaseAuthGateway(),
+    // 1.4: StorageService ES el almacén real de estados remotos (C2).
+    { provide: REMOTE_STATE_STORE, useExisting: StorageService },
+    // Log técnico de auth sin datos sensibles (5.7/C1).
+    {
+      provide: AUTH_LOGGER,
+      useFactory: (logging: LoggingService) =>
+        (evento: string, detalle: Record<string, unknown>) => logging.trace('auth', evento, detalle),
+      deps: [LoggingService]
+    },
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     provideRouter(routes, withPreloading(PreloadAllModules)), provideServiceWorker('ngsw-worker.js', {
             enabled: !isDevMode(),

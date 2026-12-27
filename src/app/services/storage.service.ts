@@ -14,6 +14,20 @@ import {
   deduplicatesByContent,
   queueOp
 } from './sync-idempotency';
+import {
+  AUTH_GATEWAY,
+  AuthGateway,
+  AuthLogger,
+  AuthRemoteService,
+  MaterialPasswordState,
+  PasswordRemoteState,
+  RemoteStateStore,
+  VinculacionEstado,
+  VinculacionRecord,
+  evaluarCambioPasswordRemoto,
+  evaluarProbe,
+  evaluarProbeIntento
+} from './auth-remote.service';
 
 /** Cada cuánto se reintenta enviar la cola si sigue habiendo pendientes. */
 const PENDING_SYNC_RETRY_MS = 60_000;
@@ -62,7 +76,27 @@ export type ChangePasswordResult =
   | 'ok'
   | 'usuario-no-encontrado'
   | 'contrasena-actual-incorrecta'
-  | 'contrasena-debil';
+  | 'contrasena-debil'
+  /** 5.5 prerrequisitos: sin conexión o sin sesión remota válida. */
+  | 'sin-sesion-remota'
+  /** 5.5.3: SIN_RESPUESTA — nada concluido; se reintentará. */
+  | 'verificacion-pendiente'
+  /** 5.5.4: hace falta material del usuario («introduce la de la nube»). */
+  | 'reconciliacion-requerida'
+  /** 5.5.4: LOCAL_PENDIENTE + material PERDIDO («la nube ya cambió»). */
+  | 'material-perdido'
+  /** 5.5.3: consistente (ambas = P); el usuario repite el cambio. */
+  | 'reconciliacion-verificada'
+  /** 5.5.3 fila 4: el cambio SÍ está en la nube; falta confirmarlo. */
+  | 'cambio-nube-confirmar'
+  /** 5.5.3: ACEPTADA_NO_ESPERADA — pedir la cuenta correcta. */
+  | 'cuenta-no-esperada'
+  /** 5.5.2: respuesta remota perdida; hash local intacto (DESCONOCIDO). */
+  | 'remoto-desc-conocido'
+  /** Respuesta explícita de error: nada cambió en la nube ni localmente. */
+  | 'remoto-rechazado'
+  /** 5.5.5: nube OK, escritura local falló (material en cola de reintento). */
+  | 'local-pendiente';
 
 export interface SimulationData {
   numero: string;
@@ -82,6 +116,10 @@ export interface UserProfile {
   passwordHash?: string;
   salt?: string;
   password?: string;
+  /** Estado de vinculación con Supabase Auth (5.1, R2: en el perfil local). */
+  vinculacion?: VinculacionEstado;
+  /** UUID remoto (`auth.uid()`) guardado al vincular (R2). */
+  remoteUserId?: string;
 }
 export type UserProgressMap = Record<string, number | undefined> & {
   overall?: number;
@@ -100,7 +138,7 @@ export interface PendingSyncItem {
 @Injectable({
   providedIn: 'root'
 })
-export class StorageService {
+export class StorageService implements RemoteStateStore {
   private initialized = false;
   private initPromise: Promise<void> | null = null;
   private isNative = false;
@@ -109,6 +147,11 @@ export class StorageService {
   private networkService = inject(NetworkService);
   private apiService = inject(ApiService);
   private loggingService = inject(LoggingService);
+  /**
+   * Gateway remoto (5.2/5.4/5.5): opcional para que las pruebas aisladas de
+   * almacenamiento sigan funcionando; sin él no hay sesión remota usable.
+   */
+  private gateway: AuthGateway | null = inject(AUTH_GATEWAY, { optional: true });
 
   private pendingSyncItemsKey = 'pendingSyncQueue';
   /** Operaciones ya confirmadas por el servidor (idempotencia de sincronización). */
@@ -122,6 +165,12 @@ export class StorageService {
   /** Se emite cuando `loadLogin()` detecta una sesión vencida y la cierra. */
   private sessionExpiredSubject = new Subject<void>();
   public sessionExpired$ = this.sessionExpiredSubject.asObservable();
+  /**
+   * R3 (5.4): el UUID de la sesión remota no corresponde a la cuenta local →
+   * logout suave y petición de login con la cuenta correcta.
+   */
+  private cuentaRemotaIncorrectaSubject = new Subject<void>();
+  public cuentaRemotaIncorrecta$ = this.cuentaRemotaIncorrectaSubject.asObservable();
 
   constructor() {
     this.networkService.online$.subscribe(async online => {
@@ -209,6 +258,11 @@ export class StorageService {
     if (this.networkService.isOnline && !this.pendingSyncFlush) {
       await this.flushPendingSyncQueue();
     }
+
+    // 5.5.2 / C2: al reabrir se reconcilian los estados de contraseña
+    // (EN_MEMORIA → PERDIDO; material PERSISTIDO se reintenta). Nunca debe
+    // romper la inicialización: es un reintento best-effort.
+    await this.reconciliarEstadosPasswordAlReiniciar();
   }
 
   async saveProgress(progreso: number) {
@@ -401,7 +455,11 @@ export class StorageService {
 
       const item = await this.createPendingItem('survey', answers);
 
-      if (!this.networkService.isOnline) {
+      // R1–R3 (5.4): sin identidad remota verificable NO se sincroniza; el
+      // elemento queda en cola con su dueño local original.
+      const gate = await this.gateSincronizacion();
+      if (!gate.permite) {
+        this.loggingService.trace('sync', 'Guardado local sin sincronizar', { tipo: 'survey', motivo: gate.motivo });
         await this.enqueuePendingItem(item);
         return;
       }
@@ -493,7 +551,10 @@ export class StorageService {
 
       const item = await this.createPendingItem('simulation', data);
 
-      if (!this.networkService.isOnline) {
+      // R1–R3 (5.4): sin identidad remota verificable NO se sincroniza.
+      const gate = await this.gateSincronizacion();
+      if (!gate.permite) {
+        this.loggingService.trace('sync', 'Guardado local sin sincronizar', { tipo: 'simulation', motivo: gate.motivo });
         await this.enqueuePendingItem(item);
         return;
       }
@@ -528,7 +589,10 @@ export class StorageService {
 
       const item = await this.createPendingItem('certificate', data);
 
-      if (!this.networkService.isOnline) {
+      // R1–R3 (5.4): sin identidad remota verificable NO se sincroniza.
+      const gate = await this.gateSincronizacion();
+      if (!gate.permite) {
+        this.loggingService.trace('sync', 'Guardado local sin sincronizar', { tipo: 'certificate', motivo: gate.motivo });
         await this.enqueuePendingItem(item);
         return;
       }
@@ -585,10 +649,30 @@ export class StorageService {
     await this.init();
     if (this.isNative) {
       await this.secureRemove(storageKey('login'));
+    } else {
+      await this.saveValue('login', '');
+    }
+
+    // 5.2: cierre remoto best-effort — el cierre local NUNCA depende de la
+    // red ni del resultado de signOut().
+    await this.cerrarSesionRemota('logout');
+  }
+
+  /** `signOut()` best-effort (5.2): un fallo jamás revierte ni bloquea. */
+  private async cerrarSesionRemota(motivo: string): Promise<void> {
+    if (!this.gateway) {
       return;
     }
 
-    await this.saveValue('login', '');
+    try {
+      await this.gateway.signOut();
+      this.loggingService.trace('login', 'Sesión remota cerrada', { motivo });
+    } catch (error) {
+      this.loggingService.trace('login', 'signOut remoto omitido', {
+        motivo,
+        detalle: error instanceof Error ? error.message : String(error)
+      });
+    }
   }
 
   private async generateSalt(): Promise<string> {
@@ -656,24 +740,52 @@ export class StorageService {
   }
 
   /**
-   * Cambia la contraseña local de un usuario verificando primero la actual.
-   * La nueva se guarda con un salt nuevo y PBKDF2-SHA256 (mismo formato que el
-   * registro); los perfiles legados con contraseña en claro se migran al cambio.
+   * Cambio de contraseña remoto-primero (5.5, D5).
+   *
+   *  - Validaciones locales primero (mensajes precisos sin red); después los
+   *    prerrequisitos 5.5: conexión Y sesión remota válida.
+   *  - Con duda remota (`DESCONOCIDO`/`REQUIERE_PROMPT`) la contraseña tecleada
+   *    se contrasta con `probe()` (5.5.3) en lugar de fallar contra el hash.
+   *  - Orden de escritura 5.5.2: REMOTO primero; después el hash local con el
+   *    material persistido como pendiente (maximiza PERSISTIDO).
+   *  - Nunca se infiere el resultado remoto desde un error de red.
    */
   async changePassword(
     email: string,
     currentPassword: string,
     newPassword: string
   ): Promise<ChangePasswordResult> {
+    let estado = await this.loadPasswordState(email);
+
+    // 5.5.2: LOCAL_PENDIENTE con material PERSISTIDO → reintento automático.
+    // Sin material utilizable → prompt obligatorio 5.5.4.
+    if (estado === 'LOCAL_PENDIENTE') {
+      if (await this.reintentarPasswordPendiente(email)) {
+        estado = 'IDLE';
+      } else {
+        // 5.5.4: material PERDIDO → «tu contraseña ya cambió en la nube;
+        // introduce la contraseña nueva» (verificada con probe() después).
+        await this.savePasswordState(email, 'REQUIERE_PROMPT');
+        this.loggingService.trace('password', 'Material perdido; se pide reconciliación', { email });
+        return 'material-perdido';
+      }
+    }
+
+    // Se lee DESPUÉS del posible reintento para ver el hash definitivo.
     const profile = await this.loadUserProfile(email);
     if (!profile) {
       return 'usuario-no-encontrado';
     }
 
-    const currentOk = profile.passwordHash && profile.salt
+    const localConP = profile.passwordHash && profile.salt
       ? await this.verifyPassword(currentPassword, profile.salt, profile.passwordHash)
       : profile.password === currentPassword;
-    if (!currentOk) {
+
+    // 5.5.3: con duda remota no se falla contra el hash local: se verifica
+    // con probe() (que además confirma la identidad de la cuenta).
+    const requiereSonda = estado === 'DESCONOCIDO' || estado === 'REQUIERE_PROMPT';
+
+    if (!requiereSonda && !localConP) {
       return 'contrasena-actual-incorrecta';
     }
 
@@ -681,15 +793,236 @@ export class StorageService {
       return 'contrasena-debil';
     }
 
+    // 5.5 prerrequisitos: conexión Y sesión remota válida.
+    const gateway = this.gateway;
+    const sesion = await this.remoteSessionUserId();
+    if (!this.networkService.isOnline || !sesion || !gateway) {
+      return 'sin-sesion-remota';
+    }
+
+    const vinculacion = await this.loadVinculacion(email);
+    if (vinculacion?.remoteUserId && vinculacion.remoteUserId !== sesion) {
+      // Misma idea que R3: la sesión remota NO es esta cuenta local.
+      this.loggingService.warn('password', 'La sesión remota no corresponde a la cuenta local', { email });
+      return 'cuenta-no-esperada';
+    }
+
+    if (requiereSonda) {
+      return await this.reconciliarPasswordConSonda(email, currentPassword, profile, localConP, estado, gateway);
+    }
+
+    // 3. REMOTO PRIMERO (5.5.2): updateUser contra Supabase Auth.
+    const intentoCambio = await gateway.updateUserPassword(newPassword);
+    const estadoCambio = evaluarCambioPasswordRemoto(intentoCambio, this.authLogger());
+
+    if (estadoCambio === 'DESCONOCIDO') {
+      // Respuesta perdida: NO se sabe si Supabase aplicó el cambio; el hash
+      // local queda intacto y el estado habilita la reconciliación (5.5.1).
+      await this.savePasswordState(email, 'DESCONOCIDO');
+      this.loggingService.warn('password', 'Cambio remoto sin confirmación; queda DESCONOCIDO', { email });
+      return 'remoto-desc-conocido';
+    }
+
+    if (estadoCambio === 'IDLE') {
+      // Respuesta explícita de error: nada cambió en la nube ni localmente.
+      return 'remoto-rechazado';
+    }
+
+    // 4. Supabase CONFIRMÓ la nueva (LOCAL_PENDIENTE) → material + hash local.
     const { salt, hash } = await this.hashPassword(newPassword);
-    await this.saveUserProfile({
-      ...profile,
-      email,
-      passwordHash: hash,
-      salt,
-      password: undefined
-    });
+
+    // Material PERSISTIDO: el hash nuevo se escribe como pendiente ANTES del
+    // hash definitivo (5.5.2: maximiza el reintento automático).
+    let material: MaterialPasswordState = 'EN_MEMORIA';
+    try {
+      await this.saveValue(this.passwordPendingKey(email), JSON.stringify({ salt, hash }));
+      material = 'PERSISTIDO';
+    } catch (error) {
+      this.loggingService.warn('password', 'No se pudo persistir el material; queda en memoria', {
+        email,
+        detalle: this.describeSyncError(error)
+      });
+    }
+
+    try {
+      await this.saveUserProfile({
+        ...profile,
+        email,
+        passwordHash: hash,
+        salt,
+        password: undefined
+      });
+    } catch (error) {
+      // 5.5.5 (T8b): nube OK pero escritura local FALLA → LOCAL_PENDIENTE con
+      // su material; el hash local NO se revierte.
+      await this.savePasswordState(email, 'LOCAL_PENDIENTE');
+      await this.saveMaterialState(email, material);
+      this.loggingService.warn('password', 'Escritura local falló tras confirmar en la nube', {
+        email,
+        material,
+        detalle: this.describeSyncError(error)
+      });
+      return 'local-pendiente';
+    }
+
+    // OK → limpiar pendiente → IDLE (5.5.2).
+    await this.removeValue(this.passwordPendingKey(email));
+    await this.savePasswordState(email, 'IDLE');
+    await this.saveMaterialState(email, null);
+    this.loggingService.trace('password', 'Contraseña actualizada en nube y local', { email });
     return 'ok';
+  }
+
+  /**
+   * 5.5.3: reconciliación con `probe()` cuando hay duda remota. Aplica la
+   * tabla de decisión tal cual; ninguna fila infiere desde la red.
+   */
+  private async reconciliarPasswordConSonda(
+    email: string,
+    password: string,
+    profile: UserProfile,
+    localConP: boolean,
+    estadoPrevio: PasswordRemoteState,
+    gateway: AuthGateway
+  ): Promise<ChangePasswordResult> {
+    let intento = await gateway.signIn(email, password);
+    if (intento.ok && !intento.userId) {
+      intento = { ...intento, userId: (await this.remoteSessionUserId()) ?? undefined };
+    }
+
+    const uuidEsperado = (await this.loadVinculacion(email))?.remoteUserId ?? null;
+    const probe = evaluarProbeIntento(intento, uuidEsperado, this.authLogger());
+    const decision = evaluarProbe({ localConP, probe });
+
+    await this.savePasswordState(email, decision.nuevoEstado);
+    this.loggingService.trace('password', 'Reconciliación con probe() (5.5.3)', {
+      email,
+      estadoPrevio,
+      probe,
+      accion: decision.accion,
+      nuevoEstado: decision.nuevoEstado
+    });
+
+    switch (decision.accion) {
+      case 'idle':
+        // Consistente (ambas = P): IDLE; si quería cambiar, que repita (5.5.3).
+        return 'reconciliacion-verificada';
+
+      case 'prompt-nube':
+        // Divergencia: local = P, nube ≠ P → «introduce la que SÍ está en la nube».
+        return 'reconciliacion-requerida';
+
+      case 'sin-conclusion':
+        // SIN_RESPUESTA: nada concluido; se mantiene DESCONOCIDO.
+        return 'verificacion-pendiente';
+
+      case 'pedir-cuenta-correcta':
+        return 'cuenta-no-esperada';
+
+      case 'contrasena-incorrecta':
+        return 'contrasena-actual-incorrecta';
+
+      case 'prompt-cambio-aplicado':
+        if (estadoPrevio !== 'REQUIERE_PROMPT') {
+          // Primera vez: REQUIERE_PROMPT quedó guardado → «confirma P».
+          return 'cambio-nube-confirmar';
+        }
+        // «confirma P» dado: hash y guardar → IDLE (5.5.3, fila 4).
+        try {
+          const { salt, hash } = await this.hashPassword(password);
+          await this.saveUserProfile({ ...profile, email, salt, passwordHash: hash, password: undefined });
+          await this.savePasswordState(email, 'IDLE');
+          await this.saveMaterialState(email, null);
+          await this.removeValue(this.passwordPendingKey(email));
+          return 'reconciliacion-verificada';
+        } catch (error) {
+          await this.savePasswordState(email, 'LOCAL_PENDIENTE');
+          await this.saveMaterialState(email, 'EN_MEMORIA');
+          this.loggingService.warn('password', 'Guardado local falló al reconciliar', {
+            email,
+            detalle: this.describeSyncError(error)
+          });
+          return 'local-pendiente';
+        }
+    }
+  }
+
+  /**
+   * Reintenta la escritura definitiva del hash pendiente (5.5.2, material
+   * PERSISTIDO). `true` = quedó IDLE; `false` = sigue LOCAL_PENDIENTE.
+   */
+  private async reintentarPasswordPendiente(email: string): Promise<boolean> {
+    const raw = await this.loadValue(this.passwordPendingKey(email));
+    if (!raw) {
+      return false;
+    }
+
+    let pendiente: { salt?: string; hash?: string };
+    try {
+      pendiente = JSON.parse(raw) as { salt?: string; hash?: string };
+    } catch {
+      return false;
+    }
+
+    if (!pendiente.salt || !pendiente.hash) {
+      return false;
+    }
+
+    const profile = await this.loadUserProfile(email);
+    if (!profile) {
+      return false;
+    }
+
+    try {
+      await this.saveUserProfile({
+        ...profile,
+        email,
+        salt: pendiente.salt,
+        passwordHash: pendiente.hash,
+        password: undefined
+      });
+      await this.removeValue(this.passwordPendingKey(email));
+      await this.savePasswordState(email, 'IDLE');
+      await this.saveMaterialState(email, null);
+      this.loggingService.trace('password', 'Contraseña pendiente reintegrada automáticamente', { email });
+      return true;
+    } catch (error) {
+      // Sigue PERSISTIDO: se reintentará en el próximo intento/apertura.
+      this.loggingService.warn('password', 'Reintento de contraseña pendiente falló', {
+        email,
+        detalle: this.describeSyncError(error)
+      });
+      return false;
+    }
+  }
+
+  /**
+   * 5.5.2 / C2: al reabrir — `EN_MEMORIA` → `PERDIDO` (prompt obligatorio) y
+   * `PERSISTIDO` se reintenta automáticamente. Best-effort: jamás rompe init.
+   */
+  private async reconciliarEstadosPasswordAlReiniciar(): Promise<void> {
+    try {
+      const email = await this.getCurrentUserEmail();
+      if (!email) {
+        return;
+      }
+
+      const material = await this.loadMaterialState(email);
+      const trasReinicio = AuthRemoteService.materialTrasReinicio(material);
+      if (material && material !== trasReinicio) {
+        await this.saveMaterialState(email, trasReinicio);
+        this.loggingService.trace('password', 'Material EN_MEMORIA → PERDIDO tras reinicio', { email });
+      }
+
+      const estado = await this.loadPasswordState(email);
+      if (estado === 'LOCAL_PENDIENTE' && AuthRemoteService.reintentoAutomaticoPermitido(material)) {
+        await this.reintentarPasswordPendiente(email);
+      }
+    } catch (error) {
+      this.loggingService.warn('password', 'No se pudieron reconciliar los estados de contraseña', {
+        detalle: this.describeSyncError(error)
+      });
+    }
   }
 
   async saveUserProfile(profile: UserProfile) {
@@ -699,6 +1032,70 @@ export class StorageService {
   async loadUserProfile(email: string): Promise<UserProfile | null> {
     const value = await this.loadValue(`user:${email}`);
     return value ? JSON.parse(value) as UserProfile : null;
+  }
+
+  // ------------------------------------------------------------------
+  // RemoteStateStore (5.1 / 5.5.1 / 5.5.2) — persistencia real (C2)
+  // ------------------------------------------------------------------
+
+  /** Clave de `passwordRemoteState` por usuario (5.5.1). */
+  private passwordStateKey(email: string): string {
+    return `passwordRemoteState:${email}`;
+  }
+
+  /** Clave del estado del material por usuario (5.5.2). */
+  private passwordMaterialKey(email: string): string {
+    return `passwordMaterial:${email}`;
+  }
+
+  /** Clave del hash nuevo "pendiente" (material PERSISTIDO, 5.5.2). */
+  private passwordPendingKey(email: string): string {
+    return `passwordPending:${email}`;
+  }
+
+  /**
+   * Vinculación guardada en el PERFIL LOCAL (5.1, R2: el UUID remoto vive
+   * junto a la cuenta). Sin registro → `SIN_VINCULAR` implícito (null).
+   */
+  async loadVinculacion(email: string): Promise<VinculacionRecord | null> {
+    const profile = await this.loadUserProfile(email);
+    if (!profile?.vinculacion) {
+      return null;
+    }
+
+    return { estado: profile.vinculacion, remoteUserId: profile.remoteUserId, email };
+  }
+
+  async saveVinculacion(record: VinculacionRecord): Promise<void> {
+    const profile: UserProfile = (await this.loadUserProfile(record.email)) ?? { email: record.email };
+    profile.vinculacion = record.estado;
+    profile.remoteUserId = record.remoteUserId;
+    await this.saveUserProfile(profile);
+  }
+
+  async loadPasswordState(email: string): Promise<PasswordRemoteState> {
+    const value = await this.loadValue(this.passwordStateKey(email));
+    return value === 'DESCONOCIDO' || value === 'LOCAL_PENDIENTE' || value === 'REQUIERE_PROMPT'
+      ? value
+      : 'IDLE';
+  }
+
+  async savePasswordState(email: string, state: PasswordRemoteState): Promise<void> {
+    await this.saveValue(this.passwordStateKey(email), state);
+  }
+
+  async loadMaterialState(email: string): Promise<MaterialPasswordState | null> {
+    const value = await this.loadValue(this.passwordMaterialKey(email));
+    return value === 'PERSISTIDO' || value === 'EN_MEMORIA' || value === 'PERDIDO' ? value : null;
+  }
+
+  async saveMaterialState(email: string, state: MaterialPasswordState | null): Promise<void> {
+    if (state === null) {
+      await this.removeValue(this.passwordMaterialKey(email));
+      return;
+    }
+
+    await this.saveValue(this.passwordMaterialKey(email), state);
   }
 
   async loadPendingSyncQueue(): Promise<PendingSyncItem[]> {
@@ -763,6 +1160,65 @@ export class StorageService {
     return this.base64Encode(bytes.buffer);
   }
 
+  /**
+   * Reglas R1–R3 (5.4): ¿puede enviarse algo a la nube AHORA?
+   *
+   *  R1: sin UUID guardado (cuenta no vinculada) → NO sincronizar; la cola
+   *      queda intacta con su dueño local original.
+   *  R3: el UUID guardado debe coincidir con `auth.uid()` de la sesión activa;
+   *      si no → NO enviar + conservar cola + pedir login correcto (logout
+   *      suave → /login). Log de anomalía sin datos sensibles.
+   */
+  private async gateSincronizacion(): Promise<{ permite: boolean; motivo: string }> {
+    if (!this.networkService.isOnline) {
+      return { permite: false, motivo: 'sin-red' };
+    }
+
+    const email = await this.getCurrentUserEmail();
+    if (!email) {
+      return { permite: false, motivo: 'sin-sesion-local' };
+    }
+
+    const vinculacion = await this.loadVinculacion(email);
+    if (!vinculacion || vinculacion.estado !== 'VINCULADA' || !vinculacion.remoteUserId) {
+      // R1: nada se envía; el próximo login con red vincula (R2) y dispara
+      // el flush. Sin pérdida; retraso documentado (5.4).
+      return { permite: false, motivo: 'sin-vincular' };
+    }
+
+    const sesion = await this.remoteSessionUserId();
+    if (!sesion) {
+      // R3: sin sesión remota usable → la cola espera al próximo login (R2).
+      return { permite: false, motivo: 'sin-sesion-remota' };
+    }
+
+    if (sesion !== vinculacion.remoteUserId) {
+      this.loggingService.warn('sync', 'Anomalía de identidad remota; no se sincroniza', { usuario: email });
+      this.cuentaRemotaIncorrectaSubject.next();
+      return { permite: false, motivo: 'uuid-no-coincide' };
+    }
+
+    return { permite: true, motivo: 'ok' };
+  }
+
+  /** `auth.uid()` de la sesión remota activa; null sin gateway o sin sesión. */
+  private async remoteSessionUserId(): Promise<string | null> {
+    if (!this.gateway) {
+      return null;
+    }
+
+    try {
+      return await this.gateway.getSessionUserId();
+    } catch {
+      return null;
+    }
+  }
+
+  /** Log técnico de auth sin datos sensibles (5.7/C1). */
+  private authLogger(): AuthLogger {
+    return (evento, detalle) => this.loggingService.trace('auth', evento, detalle);
+  }
+
   async flushPendingSyncQueue(): Promise<number> {
     if (this.pendingSyncFlush) {
       return this.pendingSyncFlush;
@@ -779,6 +1235,13 @@ export class StorageService {
 
   private async flushPendingSyncQueueInternal(): Promise<number> {
     if (!this.networkService.isOnline) {
+      return 0;
+    }
+
+    // R1–R3 (5.4): sin identidad remota verificable la cola NO se envía.
+    const gate = await this.gateSincronizacion();
+    if (!gate.permite) {
+      this.loggingService.trace('sync', 'Cola en espera; no se sincroniza', { motivo: gate.motivo });
       return 0;
     }
 
@@ -1030,9 +1493,38 @@ export class StorageService {
     return value;
   }
 
+  /** Elimina una clave (mismo enrutado seguro/SQLite/localStorage que saveValue). */
+  private async removeValue(key: string): Promise<void> {
+    await this.init();
+    const namespacedKey = storageKey(key);
+    this.loggingService.trace('storage', 'Eliminando valor', { clave: namespacedKey });
+
+    if (this.isNative) {
+      if (this.shouldUseSecureStorage(key)) {
+        await this.secureRemove(namespacedKey);
+        return;
+      }
+
+      await this.databaseService.removeItem(namespacedKey);
+      return;
+    }
+
+    try {
+      if (typeof window === 'undefined') {
+        return;
+      }
+
+      window.localStorage.removeItem(namespacedKey);
+    } catch {
+      // localStorage puede no estar disponible.
+    }
+  }
+
   private shouldUseSecureStorage(key: string): boolean {
     if (!key) return false;
-    return key === 'login' || key.startsWith('user:') || key.includes('token');
+    // `password*`: estados, material y hash pendiente de la fase 1 (5.5).
+    return key === 'login' || key.startsWith('user:') || key.includes('token')
+      || key.startsWith('password');
   }
 
   private async secureSet(key: string, value: string): Promise<void> {

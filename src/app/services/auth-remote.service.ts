@@ -92,7 +92,7 @@ export const REMOTE_STATE_STORE = new InjectionToken<RemoteStateStore>('REMOTE_S
 export const AUTH_LOGGER = new InjectionToken<AuthLogger>('AUTH_LOGGER');
 
 /** Log técnico sin datos sensibles (5.7/C1: nunca contraseñas ni tokens). */
-type AuthLogger = (evento: string, detalle: Record<string, unknown>) => void;
+export type AuthLogger = (evento: string, detalle: Record<string, unknown>) => void;
 
 @Injectable({ providedIn: 'root' })
 export class AuthRemoteService {
@@ -111,6 +111,9 @@ export class AuthRemoteService {
    *  PENDIENTE.
    */
   async vincular(email: string, password: string): Promise<VinculacionEstado> {
+    // 5.2: cambio de cuenta → signOut anterior antes del signIn nuevo.
+    await this.cerrarSesionPreviaSiCambioDeCuenta(email);
+
     const intento = await this.gateway.signIn(email, password);
 
     if (intento.ok) {
@@ -184,6 +187,33 @@ export class AuthRemoteService {
     await this.store?.saveVinculacion(record);
   }
 
+  /**
+   * 5.2 — «cambio de cuenta → signOut anterior antes del signIn nuevo».
+   *  Solo se cierra si la sesión activa NO corresponde a la cuenta que se va a
+   *  vincular (misma cuenta → se conserva y el signIn la refresca). Best-effort:
+   *  un fallo aquí jamás bloquea ni altera el login.
+   */
+  private async cerrarSesionPreviaSiCambioDeCuenta(email: string): Promise<void> {
+    try {
+      const sesionActual = await this.gateway.getSessionUserId();
+      if (!sesionActual) {
+        return;
+      }
+
+      const vinculacion = await this.store?.loadVinculacion(email);
+      if (vinculacion?.remoteUserId === sesionActual) {
+        return;
+      }
+
+      await this.gateway.signOut();
+      this.logger('sesion-anterior-cerrada', { motivo: 'cambio-de-cuenta' });
+    } catch (error) {
+      this.logger('signout-previo-omitido', {
+        motivo: error instanceof Error ? error.message : String(error)
+      });
+    }
+  }
+
   // ------------------------------------------------------------------
   // 5.5.3 — probe() con verificación de identidad
   // ------------------------------------------------------------------
@@ -201,33 +231,14 @@ export class AuthRemoteService {
    * Nunca lanza; nunca infiere desde un fallo de red.
    */
   async probe(email: string, password: string, uuidEsperado: string | null): Promise<ProbeResultado> {
-    const intento = await this.gateway.signIn(email, password);
+    let intento = await this.gateway.signIn(email, password);
 
-    if (intento.ok) {
-      const uuid = intento.userId ?? (await this.gateway.getSessionUserId());
-      if (uuidEsperado && uuid && uuid === uuidEsperado) {
-        return 'ACEPTADA_VERIFICADA';
-      }
-      if (uuidEsperado && uuid && uuid !== uuidEsperado) {
-        this.logger('probe-cuenta-no-esperada', { coincide: false });
-        return 'ACEPTADA_NO_ESPERADA';
-      }
-      // Sin UUID esperado no hay identidad que verificar: nada concluido.
-      return 'ACEPTADA_NO_ESPERADA';
+    if (intento.ok && !intento.userId) {
+      // Sin UUID en la respuesta se consulta la sesión abierta por el signIn.
+      intento = { ...intento, userId: (await this.gateway.getSessionUserId()) ?? undefined };
     }
 
-    const info = classifyAuthError(intento.error);
-
-    if (info.categoria === 'credenciales-invalidas') {
-      return 'RECHAZADA';
-    }
-    if (noPermiteConcluir(info.categoria) || info.categoria === 'rate-limit') {
-      return 'SIN_RESPUESTA';
-    }
-
-    // Respuesta explícita inesperada o código desconocido: sin conclusión.
-    this.logger('probe-sin-conclusion', { crudo: info.crudo, hipotetico: info.hipotetico });
-    return 'SIN_RESPUESTA';
+    return evaluarProbeIntento(intento, uuidEsperado, this.logger);
   }
 
   // ------------------------------------------------------------------
@@ -259,26 +270,7 @@ export class AuthRemoteService {
    */
   async cambiarPasswordRemoto(password: string): Promise<PasswordRemoteState> {
     const resultado = await this.gateway.updateUserPassword(password);
-
-    if (resultado.ok) {
-      return 'LOCAL_PENDIENTE';
-    }
-
-    const info = classifyAuthError(resultado.error);
-
-    if (noPermiteConcluir(info.categoria)) {
-      // Red / sin respuesta: NO se sabe si Supabase aplicó el cambio →
-      // DESCONOCIDO (nunca se infiere desde el error de red).
-      this.logger('password-desc-conocido', { crudo: info.crudo, categoria: info.categoria });
-      return 'DESCONOCIDO';
-    }
-
-    // Hubo respuesta explícita del servidor (aunque el código sea desconocido):
-    // la operación falló, así que nada cambió en la nube ni en el dispositivo.
-    if (info.categoria === 'desconocido') {
-      this.logger('password-error-desconocido', { crudo: info.crudo, hipotetico: true });
-    }
-    return 'IDLE';
+    return evaluarCambioPasswordRemoto(resultado, this.logger);
   }
 
   /** ¿Se puede reintentar el material? Solo PERSISTIDO (5.5.2). */
@@ -338,4 +330,73 @@ export function evaluarProbe(situacion: ProbeSituacion): ProbeDecision {
     return { permiteConcluir: true, nuevoEstado: 'REQUIERE_PROMPT', accion: 'prompt-nube' };
   }
   return { permiteConcluir: true, nuevoEstado: 'DESCONOCIDO', accion: 'contrasena-incorrecta' };
+}
+
+/**
+ * Transiciones de `probe()` sobre una respuesta ya obtenida (5.5.3).
+ *
+ * Función pura compartida: la usan `AuthRemoteService.probe()` y
+ * `StorageService.changePassword()` (fase 1.4) sin duplicar la lógica de
+ * transición — C1 exige un mapa único de decisiones.
+ */
+export function evaluarProbeIntento(
+  intento: AuthGatewayResult,
+  uuidEsperado: string | null,
+  logger?: AuthLogger
+): ProbeResultado {
+  if (intento.ok) {
+    const uuid = intento.userId ?? null;
+    if (uuidEsperado && uuid && uuid === uuidEsperado) {
+      return 'ACEPTADA_VERIFICADA';
+    }
+    if (uuidEsperado && uuid && uuid !== uuidEsperado) {
+      logger?.('probe-cuenta-no-esperada', { coincide: false });
+      return 'ACEPTADA_NO_ESPERADA';
+    }
+    // Sin UUID esperado no hay identidad que verificar: nada concluido.
+    return 'ACEPTADA_NO_ESPERADA';
+  }
+
+  const info = classifyAuthError(intento.error);
+
+  if (info.categoria === 'credenciales-invalidas') {
+    return 'RECHAZADA';
+  }
+  if (noPermiteConcluir(info.categoria) || info.categoria === 'rate-limit') {
+    return 'SIN_RESPUESTA';
+  }
+
+  // Respuesta explícita inesperada o código desconocido: sin conclusión.
+  logger?.('probe-sin-conclusion', { crudo: info.crudo, hipotetico: info.hipotetico });
+  return 'SIN_RESPUESTA';
+}
+
+/**
+ * Transición del cambio remoto de contraseña (5.5.2): OK → `LOCAL_PENDIENTE`
+ * (el llamador escribe después el material); red/sin respuesta → `DESCONOCIDO`
+ * (jamás se infiere desde la red); error explícito del servidor → `IDLE`
+ * (nada cambió en la nube ni en el dispositivo). Función pura compartida.
+ */
+export function evaluarCambioPasswordRemoto(
+  resultado: AuthGatewayResult,
+  logger?: AuthLogger
+): PasswordRemoteState {
+  if (resultado.ok) {
+    return 'LOCAL_PENDIENTE';
+  }
+
+  const info = classifyAuthError(resultado.error);
+
+  if (noPermiteConcluir(info.categoria)) {
+    // Red / sin respuesta: NO se sabe si Supabase aplicó el cambio.
+    logger?.('password-desc-conocido', { crudo: info.crudo, categoria: info.categoria });
+    return 'DESCONOCIDO';
+  }
+
+  // Respuesta explícita del servidor (aunque el código sea desconocido):
+  // la operación falló, así que nada cambió en ningún lado.
+  if (info.categoria === 'desconocido') {
+    logger?.('password-error-desconocido', { crudo: info.crudo, hipotetico: true });
+  }
+  return 'IDLE';
 }

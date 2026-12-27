@@ -11,7 +11,8 @@ describe('LoginPage', () => {
     let component: LoginPage;
     let fixture: ComponentFixture<LoginPage>;
     let storageService: MockedObject<Pick<StorageService,
-        'loadLogin' | 'loadUserProfile' | 'verifyPassword' | 'saveLogin' | 'hashPassword' | 'saveUserProfile'>>;
+        'loadLogin' | 'loadUserProfile' | 'verifyPassword' | 'saveLogin' | 'hashPassword' | 'saveUserProfile'
+        | 'flushPendingSyncQueue'>>;
     let loggingService: MockedObject<Pick<LoggingService, 'trace'>>;
     let authRemote: MockedObject<Pick<AuthRemoteService, 'vincular'>>;
     let router: Router;
@@ -23,7 +24,9 @@ describe('LoginPage', () => {
             verifyPassword: vi.fn().mockName("StorageService.verifyPassword"),
             saveLogin: vi.fn().mockName("StorageService.saveLogin"),
             hashPassword: vi.fn().mockName("StorageService.hashPassword"),
-            saveUserProfile: vi.fn().mockName("StorageService.saveUserProfile")
+            saveUserProfile: vi.fn().mockName("StorageService.saveUserProfile"),
+            flushPendingSyncQueue: vi.fn().mockName("StorageService.flushPendingSyncQueue")
+                .mockResolvedValue(0)
         };
         storageService.loadLogin.mockResolvedValue(null);
         storageService.loadUserProfile.mockResolvedValue(null);
@@ -198,6 +201,25 @@ describe('LoginPage', () => {
             'login', 'Vinculación remota intentada',
             expect.objectContaining({ estado: 'VINCULADA' })
         );
+    });
+
+    it('R2: al llegar a VINCULADA se dispara el flush de la cola pendiente', async () => {
+        prepararLoginCorrecto();
+
+        await component.login();
+        await component.ultimaVinculacion;
+
+        expect(storageService.flushPendingSyncQueue).toHaveBeenCalledTimes(1);
+    });
+
+    it('R2: sin vincular (PENDIENTE) NO se dispara el flush', async () => {
+        prepararLoginCorrecto();
+        authRemote.vincular.mockResolvedValue('PENDIENTE');
+
+        await component.login();
+        await component.ultimaVinculacion;
+
+        expect(storageService.flushPendingSyncQueue).not.toHaveBeenCalled();
     });
 
     it('A1: la contraseña viaja a Supabase SOLO después de validarla localmente', async () => {
