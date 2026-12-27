@@ -1768,3 +1768,50 @@ La mayor parte de la deuda técnica identificada corresponde a componentes empre
 
 
 Actualmente no existen defectos críticos que impidan el funcionamiento general de la plataforma.
+
+
+---
+
+# A1 — Autenticación remota (Supabase Auth) — estado 27/12/2026
+
+> Rama `feat/supabase-auth` (desde `origin/Integration`). Diseño de referencia:
+> `diseno-a1-supabase-auth-v10.md` (APROBADO Y CERRADO). Fases 1.1–1.7
+> completadas en código; despliegue a Integration (1.8) y SQL (1.10, G2)
+> pendientes de aprobación.
+
+## Implementado (código + pruebas)
+
+- **1.1** `auth-remote.service.ts` + `auth-error-codes.ts`: estados de
+  vinculación (5.1), tabla 5.5.3 de `probe()`, `cambiarPasswordRemoto()`,
+  estados de material (5.5.2). 297 pruebas.
+- **1.2** `supabase-auth.gateway.ts` (implementación real con supabase-js,
+  clave pública, nunca service key) + registro remoto best-effort. 302 pruebas.
+- **1.3** Login con vinculación remota best-effort (D6: `saveLogin` → `/home`
+  sin esperar Supabase). 309 pruebas.
+- **1.4** `storage.service.ts`: `RemoteStateStore` real (vínculo en el perfil,
+  estados de contraseña por email), `changePassword` 5.5 completo (remoto
+  primero, reconciliación con `probe()`, material con reintento, prompt 5.5.4),
+  cola R1–R4 por identidad, logout remoto best-effort, C2 al reabrir. 335 pruebas.
+- **1.5** `api.service.ts`: escrituras firmadas (`Authorization: Bearer <JWT>`,
+  `user_id = auth.uid()`); sin sesión → error controlado → cola. 339 pruebas.
+- **1.6** Scripts E2E: `e2e-check-projects.mjs` (K1–K5), `auth-probe-capture.mjs`
+  (C1 sanitizado), sanitizador P1–P8 y clasificador K5 (U21–U23, 33 tests).
+  372 pruebas en total.
+- **1.7** `supabase/schema.sql` actualizado al esquema objetivo (user_id +
+  RLS cerrada); `docs/17` y `docs/19` actualizados.
+
+## Deuda restante (A1)
+
+- **SQL 6.1 (G2)**: `user_id uuid` + índices + RLS cerrada + revoke anon.
+  Aprobación independiente pendiente; hasta entonces los POST con `user_id`
+  fallan y los elementos esperan en cola (sin pérdida, retraso documentado).
+- **Promoción**: PR manual a Integration (1.8), Jenkins → 8082, luego E2E
+  (1.12–1.14) y promoción a Laboratory/main con aprobación G5.
+- **Recuperación de contraseña** (reset por email): Fase 2 (A4 pospuesta).
+- **Resolución de conflictos offline** (12): sin versionado/conflictos.
+- **RLS por email** descartada (Plan B); `user_id` es el diseño principal.
+- **Limpieza de datos de prueba** `e2e.*@example.com` en Supabase: manual,
+  hallazgo F (la hace el usuario).
+- **Escenarios W/A** (W1–W16, A-P1..) se integran en las suites E2E al
+  ejecutarlas contra Integration (1.12–1.14).
+

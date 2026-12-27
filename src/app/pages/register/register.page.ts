@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { StorageService, AppSettings } from '../../services/storage.service';
 import { LoggingService } from '../../services/logging.service';
+import { AuthRemoteService } from '../../services/auth-remote.service';
 import { isValidEmail } from '../../utils/email';
 import { isStrongPassword, PASSWORD_REQUIREMENTS } from '../../utils/password';
 
@@ -18,6 +19,7 @@ export class RegisterPage {
   private router = inject(Router);
   private storageService = inject(StorageService);
   private loggingService = inject(LoggingService);
+  private authRemote = inject(AuthRemoteService);
 
   readonly nombre = signal('');
   readonly apellido = signal('');
@@ -99,6 +101,12 @@ export class RegisterPage {
 
       await this.storageService.saveSettingsForUser(email, settings);
 
+      // Vinculación remota BEST-EFFORT (5.1, D1): signUp con red, sin cambiar
+      // el mensaje ni la navegación de hoy. Nunca lanza ni bloquea el registro
+      // local: VINCULADA | RESTRINGIDO | PENDIENTE (la contraseña viaja a
+      // Supabase Auth solo aquí, después de validarla localmente).
+      await this.vincularRemoto(email, password);
+
       this.mensaje.set('✅ Cuenta creada correctamente. Ahora inicia sesión.');
       this.loggingService.trace('register', 'Cuenta creada', { email, ruta: '/login' });
 
@@ -118,5 +126,22 @@ export class RegisterPage {
 
   goToLogin() {
     void this.router.navigate(['/login']);
+  }
+
+  /**
+   * Mejora best-effort del registro (5.1): intenta crear la cuenta remota y
+   * registra SOLO el estado resultante (sin contraseñas ni tokens).
+   * Si algo falla, el registro local ya está hecho y el mensaje no cambia.
+   */
+  private async vincularRemoto(email: string, password: string): Promise<void> {
+    try {
+      const estado = await this.authRemote.altaCuenta(email, password);
+      this.loggingService.trace('register', 'Vinculación remota intentada', { email, estado });
+    } catch (error) {
+      // Best-effort: un fallo inesperado jamás revierte el registro local.
+      this.loggingService.trace('register', 'Vinculación remota omitida', {
+        motivo: error instanceof Error ? error.message : String(error)
+      });
+    }
   }
 }

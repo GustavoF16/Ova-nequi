@@ -4,6 +4,57 @@
 
 # Historial de Cambios
 
+## Actualización 27 de diciembre de 2026 (19) — A1 Autenticación remota (código, fases 1.1–1.7)
+
+Rama `feat/supabase-auth` (desde `origin/Integration`, `a7fc08c`). Diseño de
+referencia `diseno-a1-supabase-auth-v10.md` (APROBADO Y CERRADO). Commits:
+
+- `cab7dce` feat(auth): servicio remoto con estados (1.1)
+- `5c483b5` feat(auth): registro remoto best-effort (1.2)
+- `f458723` feat(auth): login con vinculacion remota best-effort (1.3)
+- `84d810f` feat(auth): contrasena remota y cola por identidad (1.4)
+- `a964446` feat(auth): escrituras firmadas (1.5)
+- `ff192c6` test(e2e): escenarios de autenticacion remota (1.6)
+- (1.7) docs(auth): diseño v10 — este cambio
+
+### Resumen de lo implementado
+
+- **Servicio remoto** (`auth-remote.service.ts`): vinculación con Supabase Auth
+  (signIn→signUp, RESTRINGIDO sin sobrescribir), `probe()` con identidad
+  (tabla 5.5.3), `cambiarPasswordRemoto()` (red → DESCONOCIDO, respuesta
+  explícita → IDLE), estados de material (PERSISTIDO/EN_MEMORIA/PERDIDO).
+- **Gateway real** (`supabase-auth.gateway.ts`) con supabase-js; clave pública,
+  nunca service key; URL derivada de `SUPABASE_ENV.apiUrl`.
+- **Registro/Login**: vinculación best-effort tras guardar el perfil local
+  (D6: `saveLogin` → `/home` sin esperar Supabase); RESTRINGIDO → aviso no
+  bloqueante.
+- **StorageService**: `RemoteStateStore` real (vínculo en el perfil, estados
+  de contraseña por email), `changePassword` remoto-primero (5.5) con
+  reconciliación por `probe()`, material con reintento automático y prompt 5.5.4.
+- **Cola por identidad (R1–R4)**: sin vínculo no se sincroniza; al vincular
+  sale sola; UUID distinto conserva la cola y pide login correcto
+  (`cuentaRemotaIncorrecta$` → logout suave + `/login`).
+- **Escrituras firmadas (5.3)**: `Authorization: Bearer <JWT>` + `user_id =
+  auth.uid()`; sin sesión → error controlado → cola.
+- **C2**: `EN_MEMORIA` → `PERDIDO` y reintento de `PERSISTIDO` al reabrir.
+- **Scripts E2E**: `e2e-check-projects.mjs` (K1–K5), `auth-probe-capture.mjs`
+  (C1 sanitizado), sanitizador P1–P8 y clasificador K5 (U21–U23); catálogo
+  W/A.
+- **Pruebas**: 372 (Angular 339 + scripts 33), lint limpio.
+- **`supabase/schema.sql`**: esquema objetivo con `user_id uuid`, índices,
+  RLS cerrada por `auth.uid() = user_id`, revoke a anon (aplicación pendiente
+  de aprobación G2).
+- **`docs/17`**: sección A1 con lo implementado y deuda restante.
+
+### Pendiente (no autorizado aún)
+
+- PR manual a Integration (1.8) → Jenkins → 8082.
+- C1 captura sanitizada + C3 pre-check (1.9).
+- SQL 6.1 (G2) con aprobación independiente (1.10).
+- Limpieza inicial opcional (1.11).
+- E2E web/APK (1.12–1.14) y C2 (1.15).
+- Promoción a Laboratory/main (G5).
+
 ## Actualización 26 de diciembre de 2026 (18) — Corrección de carrera en el sondeo de conectividad al recibir offline
 
 Rama local `fix/network-offline-race` sobre `origin/Integration` (`6b82cab`, merge del PR #114).

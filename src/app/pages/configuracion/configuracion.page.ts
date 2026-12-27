@@ -139,18 +139,41 @@ export class ConfiguracionPage implements OnInit {
       }
 
       const result = await this.storageService.changePassword(login.email, actual, nueva);
-      if (result === 'usuario-no-encontrado') {
-        this.mensajeContrasena.set('⚠️ Usuario no encontrado. Inicia sesión de nuevo.');
-      } else if (result === 'contrasena-actual-incorrecta') {
-        this.mensajeContrasena.set('⚠️ La contraseña actual no es correcta');
-      } else if (result === 'contrasena-debil') {
-        this.mensajeContrasena.set(`⚠️ Usa ${PASSWORD_REQUIREMENTS}`);
-      } else {
+      if (result === 'ok') {
         this.contrasenaActual.set('');
         this.nuevaContrasena.set('');
         this.confirmarNuevaContrasena.set('');
         this.mensajeContrasena.set('✅ Contraseña actualizada correctamente');
         this.loggingService.trace('password', 'Contraseña actualizada', { email: login.email });
+      } else if (result === 'usuario-no-encontrado') {
+        this.mensajeContrasena.set('⚠️ Usuario no encontrado. Inicia sesión de nuevo.');
+      } else if (result === 'contrasena-actual-incorrecta') {
+        this.mensajeContrasena.set('⚠️ La contraseña actual no es correcta');
+      } else if (result === 'contrasena-debil') {
+        this.mensajeContrasena.set(`⚠️ Usa ${PASSWORD_REQUIREMENTS}`);
+      } else if (result === 'sin-sesion-remota') {
+        this.mensajeContrasena.set('⚠️ Necesitas conexión y sesión activa para cambiar la contraseña');
+      } else if (result === 'verificacion-pendiente') {
+        this.mensajeContrasena.set('⚠️ No se pudo verificar con la nube; se reintentará');
+      } else if (result === 'reconciliacion-requerida') {
+        this.mensajeContrasena.set('⚠️ Tu contraseña en la nube es distinta: introduce en «contraseña actual» la que está en la nube');
+      } else if (result === 'material-perdido') {
+        this.mensajeContrasena.set('⚠️ Tu contraseña ya cambió en la nube; introduce la contraseña nueva en «contraseña actual»');
+      } else if (result === 'reconciliacion-verificada') {
+        this.mensajeContrasena.set('✅ Verificación completada. Ahora repite el cambio de contraseña');
+      } else if (result === 'cambio-nube-confirmar') {
+        this.mensajeContrasena.set('⚠️ Tu contraseña ya cambió en la nube; repite para confirmarla');
+      } else if (result === 'cuenta-no-esperada') {
+        this.mensajeContrasena.set('⚠️ La cuenta en la nube no coincide; inicia sesión con la cuenta correcta');
+      } else if (result === 'remoto-desc-conocido') {
+        this.mensajeContrasena.set('⚠️ No se pudo confirmar el cambio en la nube; no se modificó nada. Inténtalo de nuevo');
+      } else if (result === 'remoto-rechazado') {
+        this.mensajeContrasena.set('❌ La nube rechazó el cambio; no se modificó nada');
+      } else if (result === 'local-pendiente') {
+        this.mensajeContrasena.set('⚠️ Guardado en la nube; el guardado local falló y se reintentará');
+      } else {
+        this.mensajeContrasena.set('❌ No se pudo cambiar la contraseña. Inténtalo de nuevo.');
+        this.loggingService.error('password', 'Resultado inesperado al cambiar la contraseña', result);
       }
     } catch (error) {
       this.mensajeContrasena.set('❌ No se pudo cambiar la contraseña. Inténtalo de nuevo.');
