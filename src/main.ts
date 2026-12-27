@@ -9,6 +9,7 @@ import { ErrorHandler, isDevMode, provideZonelessChangeDetection } from '@angula
 import { provideServiceWorker } from '@angular/service-worker';
 import { GlobalErrorHandler } from './app/services/logging.service';
 import { loggingInterceptor } from './app/interceptors/logging.interceptor';
+import { provideSupabaseAuthGateway } from './app/services/supabase-auth.gateway';
 
 bootstrapApplication(AppComponent, {
   providers: [
@@ -16,6 +17,7 @@ bootstrapApplication(AppComponent, {
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
     provideIonicAngular(),
     provideHttpClient(withXhr(), withInterceptors([loggingInterceptor])),
+    provideSupabaseAuthGateway(),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     provideRouter(routes, withPreloading(PreloadAllModules)), provideServiceWorker('ngsw-worker.js', {
             enabled: !isDevMode(),

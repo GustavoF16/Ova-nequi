@@ -1,0 +1,83 @@
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { SUPABASE_ENV } from '../../environments/supabase-env';
+import { AUTH_GATEWAY, AuthGateway, AuthGatewayResult } from './auth-remote.service';
+
+/**
+ * Implementación real de `AuthGateway` sobre Supabase Auth (Fase 1, D3).
+ *
+ * - La URL base se deriva de `SUPABASE_ENV.apiUrl` (que apunta a `/rest/v1`)
+ *   quitando ese sufijo: NO se toca `src/environments/*` (inventario 7).
+ * - La clave pública (`apikey`) viaja en el cliente de supabase-js; la
+ *   *service key* jamás se usa ni se guarda (R12).
+ * - Los errores se devuelven crudos en `error` para que
+ *   `auth-error-codes.ts` los clasifique (C1): nada se interpreta aquí.
+ *
+ * Pasos 1.2/1.3 del plan: registro y login con identidad remota.
+ */
+export class SupabaseAuthGateway implements AuthGateway {
+  private client: SupabaseClient;
+
+  constructor() {
+    const baseUrl = SUPABASE_ENV.apiUrl.replace(/\/rest\/v1\/?$/, '');
+
+    this.client = createClient(baseUrl, SUPABASE_ENV.apiKey, {
+      auth: {
+        // La sesión remota se renueva sola; el almacenamiento por defecto
+        // (localStorage en web / WebView) es suficiente en la Fase 1.
+        persistSession: true,
+        autoRefreshToken: true
+      }
+    });
+  }
+
+  async signUp(email: string, password: string): Promise<AuthGatewayResult> {
+    const { data, error } = await this.client.auth.signUp({ email, password });
+
+    if (error) {
+      return { ok: false, error: { code: error.code, message: error.message } };
+    }
+
+    // Confirm email OFF (D4): el usuario queda activo de inmediato.
+    return { ok: true, userId: data.user?.id };
+  }
+
+  async signIn(email: string, password: string): Promise<AuthGatewayResult> {
+    const { data, error } = await this.client.auth.signInWithPassword({ email, password });
+
+    if (error) {
+      return { ok: false, error: { code: error.code, message: error.message } };
+    }
+
+    return { ok: true, userId: data.user?.id };
+  }
+
+  async signOut(): Promise<AuthGatewayResult> {
+    const { error } = await this.client.auth.signOut();
+
+    if (error) {
+      return { ok: false, error: { code: error.code, message: error.message } };
+    }
+
+    return { ok: true };
+  }
+
+  async updateUserPassword(password: string): Promise<AuthGatewayResult> {
+    const { data, error } = await this.client.auth.updateUser({ password });
+
+    if (error) {
+      return { ok: false, error: { code: error.code, message: error.message } };
+    }
+
+    return { ok: true, userId: data.user?.id };
+  }
+
+  async getSessionUserId(): Promise<string | null> {
+    const { data } = await this.client.auth.getSession();
+    return data.session?.user.id ?? null;
+  }
+}
+
+/** Fábrica para `main.ts` (token `AUTH_GATEWAY`). */
+export function provideSupabaseAuthGateway() {
+  return { provide: AUTH_GATEWAY, useClass: SupabaseAuthGateway };
+}

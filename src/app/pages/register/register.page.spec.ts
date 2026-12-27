@@ -4,6 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RegisterPage } from './register.page';
 import { LoggingService } from '../../services/logging.service';
 import { StorageService } from '../../services/storage.service';
+import { AuthRemoteService, VinculacionEstado } from '../../services/auth-remote.service';
 
 describe('RegisterPage', () => {
     let component: RegisterPage;
@@ -12,6 +13,7 @@ describe('RegisterPage', () => {
     let storageService: MockedObject<Pick<StorageService,
         'loadUserProfile' | 'hashPassword' | 'saveUserProfile' | 'saveSettingsForUser'>>;
     let loggingService: MockedObject<Pick<LoggingService, 'error' | 'trace'>>;
+    let authRemote: MockedObject<Pick<AuthRemoteService, 'altaCuenta'>>;
 
     beforeEach(() => {
         storageService = {
@@ -28,13 +30,18 @@ describe('RegisterPage', () => {
             error: vi.fn().mockName("LoggingService.error"),
             trace: vi.fn().mockName("LoggingService.trace")
         };
+        authRemote = {
+            altaCuenta: vi.fn().mockName("AuthRemoteService.altaCuenta")
+                .mockResolvedValue('VINCULADA' as VinculacionEstado)
+        };
 
         TestBed.configureTestingModule({
             imports: [RegisterPage],
             providers: [
                 provideRouter([]),
                 { provide: StorageService, useValue: storageService },
-                { provide: LoggingService, useValue: loggingService }
+                { provide: LoggingService, useValue: loggingService },
+                { provide: AuthRemoteService, useValue: authRemote }
             ]
         });
 
@@ -174,5 +181,64 @@ describe('RegisterPage', () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    // ------------------------------------------------------------------
+    // A1 (5.1) — signUp remoto best-effort en el registro
+    // ------------------------------------------------------------------
+    it('A1: intenta el signUp remoto después de guardar el perfil local', async () => {
+        fillValidFields();
+
+        await component.register();
+
+        expect(authRemote.altaCuenta).toHaveBeenCalledWith('ana@example.com', 'Password1');
+        expect(component.mensaje()).toContain('Cuenta creada correctamente');
+    });
+
+    it('A1: si Supabase responde «ya existe» el registro local sigue intacto (RESTRINGIDO)', async () => {
+        authRemote.altaCuenta.mockResolvedValue('RESTRINGIDO');
+        fillValidFields();
+
+        await component.register();
+
+        expect(storageService.saveUserProfile).toHaveBeenCalled();
+        expect(component.mensaje()).toContain('Cuenta creada correctamente');
+        expect(loggingService.trace).toHaveBeenCalledWith(
+            'register', 'Vinculación remota intentada',
+            expect.objectContaining({ estado: 'RESTRINGIDO' })
+        );
+    });
+
+    it('A1: sin red el registro local completa con estado PENDIENTE (no bloquea)', async () => {
+        authRemote.altaCuenta.mockResolvedValue('PENDIENTE');
+        fillValidFields();
+
+        await component.register();
+
+        expect(component.mensaje()).toContain('Cuenta creada correctamente');
+        expect(loggingService.trace).toHaveBeenCalledWith(
+            'register', 'Vinculación remota intentada',
+            expect.objectContaining({ estado: 'PENDIENTE' })
+        );
+    });
+
+    it('A1: un fallo inesperado del servicio remoto jamás revierte ni tapa el registro local', async () => {
+        authRemote.altaCuenta.mockRejectedValue(new Error('boom remoto'));
+        fillValidFields();
+
+        await component.register();
+
+        expect(storageService.saveUserProfile).toHaveBeenCalled();
+        expect(component.mensaje()).toContain('Cuenta creada correctamente');
+        expect(loggingService.error).not.toHaveBeenCalled();
+    });
+
+    it('A1: el estado remoto se registra sin contraseña en el log', async () => {
+        fillValidFields();
+
+        await component.register();
+
+        const trazas = loggingService.trace.mock.calls.flat().join(' ');
+        expect(trazas).not.toContain('Password1');
     });
 });
