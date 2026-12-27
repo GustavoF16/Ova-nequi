@@ -4,12 +4,16 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 import { Router, provideRouter } from '@angular/router';
 import { LoginPage } from './login.page';
 import { StorageService } from '../../services/storage.service';
+import { LoggingService } from '../../services/logging.service';
+import { AuthRemoteService, VinculacionEstado } from '../../services/auth-remote.service';
 
 describe('LoginPage', () => {
     let component: LoginPage;
     let fixture: ComponentFixture<LoginPage>;
     let storageService: MockedObject<Pick<StorageService,
         'loadLogin' | 'loadUserProfile' | 'verifyPassword' | 'saveLogin' | 'hashPassword' | 'saveUserProfile'>>;
+    let loggingService: MockedObject<Pick<LoggingService, 'trace'>>;
+    let authRemote: MockedObject<Pick<AuthRemoteService, 'vincular'>>;
     let router: Router;
 
     beforeEach(() => {
@@ -31,12 +35,22 @@ describe('LoginPage', () => {
         });
         storageService.saveUserProfile.mockResolvedValue();
 
+        loggingService = {
+            trace: vi.fn().mockName("LoggingService.trace")
+        };
+        authRemote = {
+            vincular: vi.fn().mockName("AuthRemoteService.vincular")
+                .mockResolvedValue('VINCULADA' as VinculacionEstado)
+        };
+
         TestBed.configureTestingModule({
             imports: [LoginPage],
             providers: [
                 provideHttpClient(withXhr()),
                 provideRouter([]),
-                { provide: StorageService, useValue: storageService }
+                { provide: StorageService, useValue: storageService },
+                { provide: LoggingService, useValue: loggingService },
+                { provide: AuthRemoteService, useValue: authRemote }
             ]
         });
 
@@ -157,5 +171,112 @@ describe('LoginPage', () => {
         expect(storageService.saveLogin).toHaveBeenCalledWith({
             email: 'ana@example.com'
         });
+    });
+
+    // ------------------------------------------------------------------
+    // A1 (5.1) — vinculación remota en el login
+    // ------------------------------------------------------------------
+    function prepararLoginCorrecto(): void {
+        storageService.loadUserProfile.mockResolvedValue({
+            email: 'ana@example.com',
+            passwordHash: 'stored-hash',
+            salt: 'stored-salt'
+        });
+        storageService.verifyPassword.mockResolvedValue(true);
+        component.email.set('ana@example.com');
+        component.password.set('Password1');
+    }
+
+    it('A1: tras validar localmente intenta vincular la cuenta remota', async () => {
+        prepararLoginCorrecto();
+
+        await component.login();
+        await component.ultimaVinculacion;
+
+        expect(authRemote.vincular).toHaveBeenCalledWith('ana@example.com', 'Password1');
+        expect(loggingService.trace).toHaveBeenCalledWith(
+            'login', 'Vinculación remota intentada',
+            expect.objectContaining({ estado: 'VINCULADA' })
+        );
+    });
+
+    it('A1: la contraseña viaja a Supabase SOLO después de validarla localmente', async () => {
+        storageService.loadUserProfile.mockResolvedValue({
+            email: 'ana@example.com',
+            passwordHash: 'stored-hash',
+            salt: 'stored-salt'
+        });
+        storageService.verifyPassword.mockResolvedValue(false); // local falla
+        component.email.set('ana@example.com');
+        component.password.set('Password1');
+
+        await component.login();
+
+        expect(authRemote.vincular).not.toHaveBeenCalled();
+        expect(component.mensaje()).toContain('Contraseña incorrecta');
+    });
+
+    it('A1: sin red el login local abre sesión y la vinculación queda PENDIENTE', async () => {
+        prepararLoginCorrecto();
+        authRemote.vincular.mockResolvedValue('PENDIENTE');
+
+        await component.login();
+
+        // La navegación NO espera a Supabase (D6).
+        expect(router.navigate).toHaveBeenCalledWith(['/home']);
+        expect(storageService.saveLogin).toHaveBeenCalledWith({ email: 'ana@example.com' });
+
+        await component.ultimaVinculacion;
+        expect(loggingService.trace).toHaveBeenCalledWith(
+            'login', 'Vinculación remota intentada',
+            expect.objectContaining({ estado: 'PENDIENTE' })
+        );
+    });
+
+    it('A1: «ya existe» en el registro remoto deja RESTRINGIDO con aviso no bloqueante', async () => {
+        prepararLoginCorrecto();
+        authRemote.vincular.mockResolvedValue('RESTRINGIDO');
+
+        await component.login();
+        await component.ultimaVinculacion;
+
+        expect(router.navigate).toHaveBeenCalledWith(['/home']);
+        expect(component.mensaje()).toContain('requiere registrarse de nuevo');
+    });
+
+    it('A1: un fallo inesperado del servicio remoto no revierte la sesión local', async () => {
+        prepararLoginCorrecto();
+        authRemote.vincular.mockRejectedValue(new Error('boom remoto'));
+
+        await component.login();
+        const estado = await component.ultimaVinculacion;
+
+        expect(estado).toBeNull();
+        expect(storageService.saveLogin).toHaveBeenCalled();
+        expect(router.navigate).toHaveBeenCalledWith(['/home']);
+        expect(loggingService.trace).toHaveBeenCalledWith(
+            'login', 'Vinculación remota omitida',
+            expect.objectContaining({ motivo: 'boom remoto' })
+        );
+    });
+
+    it('A1: el estado de la vinculación se registra sin contraseña en el log', async () => {
+        prepararLoginCorrecto();
+
+        await component.login();
+        await component.ultimaVinculacion;
+
+        const trazas = loggingService.trace.mock.calls.flat().join(' ');
+        expect(trazas).not.toContain('Password1');
+    });
+
+    it('A1: no se intenta vincular si el usuario no existe localmente', async () => {
+        component.email.set('ana@example.com');
+        component.password.set('Password1');
+
+        await component.login();
+
+        expect(authRemote.vincular).not.toHaveBeenCalled();
+        await expect(component.ultimaVinculacion).resolves.toBeNull();
     });
 });

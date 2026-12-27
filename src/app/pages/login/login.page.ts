@@ -4,6 +4,7 @@ import { Router, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { StorageService } from '../../services/storage.service';
 import { LoggingService } from '../../services/logging.service';
+import { AuthRemoteService, VinculacionEstado } from '../../services/auth-remote.service';
 import { isValidEmail } from '../../utils/email';
 
 @Component({
@@ -17,10 +18,17 @@ export class LoginPage implements OnInit {
   private router = inject(Router);
   private storageService = inject(StorageService);
   private loggingService = inject(LoggingService);
+  private authRemote = inject(AuthRemoteService);
 
   readonly email = signal('');
   readonly password = signal('');
   readonly mensaje = signal('');
+
+  /**
+   * Última vinculación remota lanzada (5.1). La navegación a /home NO espera
+   * Supabase; las pruebas esperan esta promesa para asertar el estado.
+   */
+  ultimaVinculacion: Promise<VinculacionEstado | null> = Promise.resolve(null);
 
   ngOnInit(): void {
     void this.cargarLogin().catch(error =>
@@ -91,6 +99,37 @@ export class LoginPage implements OnInit {
     await this.storageService.saveLogin({ email });
     this.loggingService.trace('login', 'Sesión iniciada', { email, ruta: '/home' });
 
+    // 5.1 — Vinculación remota best-effort: la contraseña viaja a Supabase
+    // SOLO después de validarla localmente, y la navegación a /home NO espera
+    // a Supabase (D6: login sin red local). El estado resultante
+    // (VINCULADA | RESTRINGIDO | PENDIENTE) se registra sin datos sensibles.
+    this.ultimaVinculacion = this.vincularRemoto(email, password);
+
     await this.router.navigate(['/home']);
+  }
+
+  /**
+   * Vincula la cuenta remota sin bloquear el login (5.1):
+   *  signIn → OK = VINCULADA; falla → signUp SIN inferir del error de signIn;
+   *  "ya existe" = RESTRINGIDO (aviso no bloqueante, nunca sobrescribe);
+   *  red/rate-limit/desconocido = PENDIENTE. Un fallo inesperado jamás
+   *  revierte la sesión local ya abierta.
+   */
+  private async vincularRemoto(email: string, password: string): Promise<VinculacionEstado | null> {
+    try {
+      const estado = await this.authRemote.vincular(email, password);
+
+      if (estado === 'RESTRINGIDO') {
+        this.mensaje.set('⚠️ Tu cuenta requiere registrarse de nuevo.');
+      }
+
+      this.loggingService.trace('login', 'Vinculación remota intentada', { email, estado });
+      return estado;
+    } catch (error) {
+      this.loggingService.trace('login', 'Vinculación remota omitida', {
+        motivo: error instanceof Error ? error.message : String(error)
+      });
+      return null;
+    }
   }
 }
