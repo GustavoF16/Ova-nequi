@@ -574,7 +574,7 @@ remota no están implementados.
 | RF17 Android | ✅ |
 | RF18 Docker | ✅ |
 | RF19 PWA | ⚠️ Parcial |
-| RF20 Backend | ⚠️ Parcial: sincronización remota implementada; autenticación remota pendiente |
+| RF20 Backend | ✅ Sincronización remota y autenticación remota (Supabase Auth, A1) implementadas y validadas en Integration (28/12/2026); recuperación de contraseña pendiente (Fase 2) |
 
 ---
 

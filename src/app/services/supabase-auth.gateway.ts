@@ -37,7 +37,17 @@ export class SupabaseAuthGateway implements AuthGateway {
       return { ok: false, error: { code: error.code, message: error.message } };
     }
 
-    // Confirm email OFF (D4): el usuario queda activo de inmediato.
+    // Confirm email ON + email ya existente: Supabase responde 200 con un usuario
+    // ofuscado (`identities: []`) para evitar la enumeración de cuentas. Se
+    // clasifica como cuenta existente para que `altaCuenta()` marque RESTRINGIDO
+    // en vez de VINCULADA con un UUID que NO es el auth.uid() real de la cuenta.
+    if (Array.isArray(data.user?.identities) && data.user.identities.length === 0) {
+      return {
+        ok: false,
+        error: { code: 'user_already_exists', message: 'User already registered' }
+      };
+    }
+
     return { ok: true, userId: data.user?.id };
   }
 

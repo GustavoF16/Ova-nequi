@@ -1273,8 +1273,8 @@ OVA Nequi posee una infraestructura de pruebas configurada correctamente mediant
 
 
 
-La suite activa contiene 249 pruebas y se ejecuta en Chrome
-real. El reporte Istanbul se publica en `coverage/app` para la integración
-con SonarQube y alcanza 95.97 % de cobertura de líneas (95.11 % de
-sentencias). Las pruebas
+La suite activa contiene 463 pruebas (119 de scripts + 344 de Angular) y se
+ejecuta en Chrome real. El reporte Istanbul se publica en `coverage/app` para la
+integración con SonarQube; última corrida local: 93.41 % de sentencias,
+86.41 % de ramas, 89.36 % de funciones y 94.04 % de líneas. Las pruebas
 unitarias no sustituyen las pruebas End To End.

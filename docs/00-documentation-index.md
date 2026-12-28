@@ -916,7 +916,7 @@ docs/33-e2e-web-smoke.md
 Prueba de extremo a extremo contra la aplicación desplegada: recorre el curso
 completo en Chrome visible, valida el almacenamiento local por ambiente,
 muestra los logs de la aplicación y verifica las escrituras en Supabase.
-Incluye el resumen del E2E de la APK, que comparte los mismos 40 pasos.
+Incluye el resumen del E2E de la APK, que comparte los mismos 44 checks (40 pasos originales + 4 A1: JWT/`user_id`/RLS/P8).
 
 ### 34 - applicationId por ambiente (flavors de Android)
 
@@ -942,7 +942,7 @@ Detalle completo del E2E sobre la APK debug instalada (teléfono físico o emula
 conexión CDP a la WebView, lectura de SQLite y Secure Storage con los plugins de
 la app, PDF con el selector nativo de documentos, exportación de logs con
 Filesystem, lanzador supervisado `scripts/run-e2e-apk.ps1`, variables de entorno,
-criterio de `RESULTADO: OK`, evidencias, corrida validada 40/40 en TECNO KN8 y
+criterio de `RESULTADO: OK`, evidencias, corridas validadas (40/40 históricas; 44/44 con A1 en TECNO KN8 y emulador) y
 hallazgos pendientes de decisión.
 
 ### Evidencias SonarQube local

@@ -1,196 +1,169 @@
-// Captura sanitizada de respuestas reales de Supabase Auth (C1, 5.7, P1).
+// Captura sanitizada de respuestas reales de Supabase Auth (C1, 5.7, P1) en
+// DOS ETAPAS independientes.
 //
 // Uso:
-//   node scripts/auth-probe-capture.mjs --project Integration            # solo muestra el plan
-//   node scripts/auth-probe-capture.mjs --project Integration --run      # ejecuta los casos
+//   node scripts/auth-probe-capture.mjs --project Integration --etapa A          # plan Etapa A
+//   node scripts/auth-probe-capture.mjs --project Integration --etapa A --run    # REGISTRO
+//   node scripts/auth-probe-capture.mjs --project Integration --etapa B --run    # AUTENTICACION
 //
-// Casos: signUp nuevo/existente, signIn correcto/incorrecto/inexistente,
-// updateUser con/sin sesión, idempotencia, 1–2 intentos de rate-limit.
-// Salida (sanitizada, P1–P8): evidencias/auth-responses-<env>.json +
-// evidencias/auth-error-codes.md. La clave anon completa y las contraseñas
-// NUNCA se escriben.
+// RESTRICCIÓN: ejecución EXCLUSIVAMENTE en Integration
+// (veuiarvqulhtufdedbay.supabase.co). `--project Integration` y `--etapa A|B`
+// son obligatorios; Laboratory y main se rechazan. Usa la cuenta Gmail E2E de
+// Integration (CUENTAS_E2E en auth-probe-guards.mjs; --email solo se acepta si
+// coincide).
+//
+// ETAPA A — REGISTRO:
+//   · registra la cuenta en evidencias/e2e-auth-users-pending-cleanup.json ANTES
+//     del signUp; ejecuta solo el signUp inicial (los signUp repetidos
+//     signup-existente/idempotencia-signup solo si la cuenta nueva quedó
+//     utilizable: con Confirm email ON se omiten); guarda la evidencia
+//     sanitizada y se detiene para confirmar el correo desde Gmail.
+//
+// ETAPA B — AUTENTICACIÓN (NO repite signUp):
+//   · signin-correcto comprueba la precondición (correo confirmado + contraseña
+//     válida = sesión disponible); si no hay sesión se detiene con evidencia.
+//   · si hay sesión: signin-incorrecto, signin-inexistente, updateUser con
+//     sesión, updateUser sin sesión y rate-limit (2.º intento solo si el 1.º no
+//     indicó límite).
+//
+// El catálogo conserva los 10 escenarios del diseño v10; en cada etapa la
+// evidencia incluye los 10 (los no ejecutados quedan como `omitido`).
+// Salida (sanitizada, P1–P8): evidencias/auth-responses-integration-etapa-<a|b>.json +
+// evidencias/auth-error-codes-etapa-<a|b>.md (+ registro de limpieza en Etapa A).
+// La clave anon completa y TODAS las contraseñas NUNCA se escriben.
+//
+// El flujo vivido en scripts/lib/auth-probe-flow.mjs para poder simularlo
+// localmente sin red (scripts/simulate-auth-probe.mjs).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
-import { sanitizarObjeto, camposPermitidos, verificarSinSecretos, construirCapturaSanitizada } from './lib/auth-sanitize.mjs';
+import { TIPO_SECRETO } from './lib/auth-sanitize.mjs';
+import {
+  resolverProyectoCaptura,
+  validarProyectoRef,
+  resolverEmailCaptura,
+  resolverEtapaCaptura
+} from './lib/auth-probe-guards.mjs';
+import {
+  CASOS_C1,
+  ETAPAS_C1,
+  CONTRASENAS_CAPTURA,
+  crearGuardadorRegistroLimpieza,
+  ejecutarCapturaC1
+} from './lib/auth-probe-flow.mjs';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 const environments = JSON.parse(readFileSync(join(repoRoot, 'supabase', 'environments.json'), 'utf8'));
 
 const args = process.argv.slice(2);
-const project = args.includes('--project') ? args[args.indexOf('--project') + 1] : 'Integration';
 const run = args.includes('--run');
 const emailArg = args.includes('--email') ? args[args.indexOf('--email') + 1] : null;
 
+let project;
+try {
+  project = resolverProyectoCaptura(args);
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
+
 if (!environments[project]) {
-  console.error(`Proyecto desconocido: ${project}. Disponibles: ${Object.keys(environments).join(', ')}`);
+  console.error(`Proyecto no configurado en supabase/environments.json: ${project}`);
   process.exit(1);
 }
 
 const env = environments[project];
-const stamp = Date.now();
-const testEmail = emailArg || `e2e.${stamp}@example.com`;
-const testPassword = 'Clave1234';
-const testPasswordWrong = 'ClaveIncorrecta9';
+try {
+  // No basta el nombre: la URL debe ser exactamente veuiarvqulhtufdedbay.supabase.co
+  validarProyectoRef(project, env.url);
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
 
-const casos = [
-  { id: 'signup-nuevo', descripcion: 'signUp con email nuevo' },
-  { id: 'signup-existente', descripcion: 'signUp con email ya registrado (idempotencia)' },
-  { id: 'signin-correcto', descripcion: 'signIn con contraseña correcta' },
-  { id: 'signin-incorrecto', descripcion: 'signIn con contraseña incorrecta' },
-  { id: 'signin-inexistente', descripcion: 'signIn con email inexistente' },
-  { id: 'updateUser-con-sesion', descripcion: 'updateUser con sesión activa' },
-  { id: 'updateUser-sin-sesion', descripcion: 'updateUser sin sesión' },
-  { id: 'idempotencia-signup', descripcion: 'signUp repetido (no debe duplicar)' },
-  { id: 'rate-limit-1', descripcion: 'intento adicional (rate-limit)' },
-  { id: 'rate-limit-2', descripcion: 'intento adicional (rate-limit)' }
-];
+let testEmail;
+try {
+  testEmail = resolverEmailCaptura(project, emailArg);
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
+
+let etapa;
+try {
+  etapa = resolverEtapaCaptura(args);
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
 
 console.log(`Proyecto: ${project} (${env.url})`);
 console.log(`Email de prueba: ${testEmail}`);
-console.log(`Casos: ${casos.length}`);
-console.log('\nPlan:');
-for (const c of casos) console.log(`  - ${c.id}: ${c.descripcion}`);
+console.log(`Etapa: ${etapa} (${ETAPAS_C1[etapa]})`);
+console.log(`Catálogo C1 (${CASOS_C1.length} escenarios del diseño v10):`);
+for (const caso of CASOS_C1) {
+  console.log(`  - ${caso.id} [Etapa ${caso.etapa}]: ${caso.descripcion}`);
+}
 
 if (!run) {
-  console.log('\nModo plan (sin ejecutar). Añade --run para ejecutar los casos controlados.');
-  console.log('ADVERTENCIA: --run crea usuarios e2e.*@example.com en el proyecto (limpieza manual = hallazgo F).');
+  console.log('\nModo plan (sin ejecutar). Añade --run para ejecutar la etapa.');
+  if (etapa === 'A') {
+    console.log('Etapa A: registra la identidad y ejecuta solo el signUp inicial');
+    console.log('(+ signup-existente/idempotencia-signup SOLO si la cuenta nueva quedó utilizable).');
+    console.log(`ADVERTENCIA: --run usa la cuenta E2E de ${project} (${testEmail}) en Supabase Auth`);
+    console.log('(limpieza manual = hallazgo F; la cuenta se registra en evidencias/e2e-auth-users-pending-cleanup.json).');
+  } else {
+    console.log('Etapa B: NO repite el signUp; verifica con signin-correcto que la cuenta tenga sesión');
+    console.log('(correo confirmado + contraseña válida) antes de ejecutar los demás casos de autenticación.');
+  }
   process.exit(0);
 }
 
-const secretos = [testPassword, testPasswordWrong, env.anonKey];
-
-async function capturar(casoId, fn) {
-  const inicio = Date.now();
-  let observado;
-  try {
-    observado = await fn();
-  } catch (error) {
-    observado = { status: null, error: { message: error?.message ?? String(error) } };
-  }
-  const duracion = Date.now() - inicio;
-  return {
-    caso: casoId,
-    duracionMs: duracion,
-    observado: sanitizarObjeto(observado, secretos),
-    campos: camposPermitidos(observado ?? {})
-  };
-}
+// TODOS los secretos del caso, con su TIPO explícito (no se clasifica por prefijo):
+// ambas contraseñas erróneas, la contraseña nueva y la clave anon (publishable o JWT).
+const secretos = [
+  { valor: CONTRASENAS_CAPTURA.actual, tipo: TIPO_SECRETO.PASSWORD },
+  { valor: CONTRASENAS_CAPTURA.incorrecta, tipo: TIPO_SECRETO.PASSWORD },
+  { valor: CONTRASENAS_CAPTURA.nueva, tipo: TIPO_SECRETO.PASSWORD },
+  { valor: env.anonKey, tipo: TIPO_SECRETO.CLAVE_SUPABASE }
+];
 
 async function main() {
   const client = createClient(env.url, env.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const capturas = [];
-
-  // 1. signUp nuevo
-  capturas.push(await capturar('signup-nuevo', async () => {
-    const { data, error } = await client.auth.signUp({ email: testEmail, password: testPassword });
-    return { status: error ? 400 : 200, error_code: error?.code ?? null, message: error?.message ?? null, user_id: data?.user?.id ?? null, category: error ? 'error' : 'ok' };
-  }));
-
-  // 2. signUp existente
-  capturas.push(await capturar('signup-existente', async () => {
-    const { data, error } = await client.auth.signUp({ email: testEmail, password: testPassword });
-    return { status: error ? 400 : 200, error_code: error?.code ?? null, message: error?.message ?? null, user_id: data?.user?.id ?? null, category: error ? 'error' : 'ok' };
-  }));
-
-  // 3. signIn correcto
-  let sessionActiva = null;
-  capturas.push(await capturar('signin-correcto', async () => {
-    const { data, error } = await client.auth.signInWithPassword({ email: testEmail, password: testPassword });
-    if (!error && data?.session) sessionActiva = data.session;
-    return { status: error ? 400 : 200, error_code: error?.code ?? null, message: error?.message ?? null, user_id: data?.user?.id ?? null, category: error ? 'error' : 'ok' };
-  }));
-
-  // 4. signIn incorrecto
-  capturas.push(await capturar('signin-incorrecto', async () => {
-    const { data, error } = await client.auth.signInWithPassword({ email: testEmail, password: testPasswordWrong });
-    return { status: error ? 400 : 200, error_code: error?.code ?? null, message: error?.message ?? null, user_id: data?.user?.id ?? null, category: error ? 'error' : 'ok' };
-  }));
-
-  // 5. signIn inexistente
-  capturas.push(await capturar('signin-inexistente', async () => {
-    const { data, error } = await client.auth.signInWithPassword({ email: `noexiste.${stamp}@example.com`, password: testPassword });
-    return { status: error ? 400 : 200, error_code: error?.code ?? null, message: error?.message ?? null, user_id: data?.user?.id ?? null, category: error ? 'error' : 'ok' };
-  }));
-
-  // 6. updateUser con sesión
-  capturas.push(await capturar('updateUser-con-sesion', async () => {
-    if (!sessionActiva) return { status: 400, error_code: 'no-session', message: 'sin sesión previa', category: 'precondicion' };
-    const c2 = createClient(env.url, env.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    await c2.auth.setSession({ access_token: sessionActiva.access_token, refresh_token: sessionActiva.refresh_token });
-    const { data, error } = await c2.auth.updateUser({ password: 'NuevaClave9' });
-    return { status: error ? 400 : 200, error_code: error?.code ?? null, message: error?.message ?? null, user_id: data?.user?.id ?? null, category: error ? 'error' : 'ok' };
-  }));
-
-  // 7. updateUser sin sesión
-  capturas.push(await capturar('updateUser-sin-sesion', async () => {
-    const c2 = createClient(env.url, env.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data, error } = await c2.auth.updateUser({ password: 'NuevaClave9' });
-    return { status: error ? 400 : 200, error_code: error?.code ?? null, message: error?.message ?? null, user_id: data?.user?.id ?? null, category: error ? 'error' : 'ok' };
-  }));
-
-  // 8. idempotencia signUp repetido
-  capturas.push(await capturar('idempotencia-signup', async () => {
-    const { data, error } = await client.auth.signUp({ email: testEmail, password: testPassword });
-    return { status: error ? 400 : 200, error_code: error?.code ?? null, message: error?.message ?? null, user_id: data?.user?.id ?? null, category: error ? 'error' : 'ok' };
-  }));
-
-  // 9–10. rate-limit attempts
-  for (const id of ['rate-limit-1', 'rate-limit-2']) {
-    capturas.push(await capturar(id, async () => {
-      const { data, error } = await client.auth.signInWithPassword({ email: testEmail, password: testPasswordWrong });
-      return { status: error ? 400 : 200, error_code: error?.code ?? null, message: error?.message ?? null, user_id: data?.user?.id ?? null, category: error ? 'error' : 'ok' };
-    }));
-  }
-
-  // Sanitizar cada captura (defensa en profundidad) y verificar P8.
-  const sanitizadas = capturas.map((c) => {
-    const captura = construirCapturaSanitizada({
-      caso: c.caso,
-      esperado: 'ver C1',
-      observado: c,
-      secretos
-    });
-    return captura;
-  });
 
   const evidenciasDir = join(repoRoot, 'evidencias');
   mkdirSync(evidenciasDir, { recursive: true });
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const jsonPath = join(evidenciasDir, `auth-responses-${project.toLowerCase()}.json`);
-  const mdPath = join(evidenciasDir, 'auth-error-codes.md');
+  const jsonPath = join(evidenciasDir, `auth-responses-${project.toLowerCase()}-etapa-${etapa.toLowerCase()}.json`);
+  const mdPath = join(evidenciasDir, `auth-error-codes-etapa-${etapa.toLowerCase()}.md`);
+  const limpiezaPath = join(evidenciasDir, 'e2e-auth-users-pending-cleanup.json');
+  const guardarRegistroLimpieza = crearGuardadorRegistroLimpieza({ ruta: limpiezaPath, secretos });
 
-  const payload = { proyecto: project, fecha: new Date().toISOString(), emailPrueba: testEmail, casos: sanitizadas };
-  const serializado = JSON.stringify(payload, null, 2);
-  const verificacion = verificarSinSecretos(serializado, { password: testPassword, anonKey: env.anonKey });
-  if (!verificacion.ok) {
-    console.error('P8 FALLÓ — no se escribe evidencia:', verificacion.hallazgos);
-    process.exit(2);
-  }
+  // Los 10 casos viven en auth-probe-flow.mjs (mismo flujo que la simulación local).
+  const { payload, serializado, md } = await ejecutarCapturaC1({
+    etapa,
+    auth: client.auth,
+    crearClienteAuth: () =>
+      createClient(env.url, env.anonKey, { auth: { persistSession: false, autoRefreshToken: false } }).auth,
+    proyecto: project,
+    email: testEmail,
+    secretos,
+    guardarRegistroLimpieza: etapa === 'A' ? guardarRegistroLimpieza : null,
+    onLog: (mensaje) => console.log(mensaje)
+  });
 
   writeFileSync(jsonPath, serializado);
-  // Markdown resumen (solo códigos/categorías, sin secretos).
-  const md = [
-    `# Códigos de error observados — ${project}`,
-    '',
-    `Fecha: ${new Date().toISOString()}`,
-    `Email de prueba: ${testEmail}`,
-    '',
-    '| Caso | Status | error_code | Categoría |',
-    '|---|---|---|---|',
-    ...sanitizadas.map((c) => `| ${c.caso} | ${c.observado?.status ?? ''} | ${c.observado?.error_code ?? ''} | ${c.observado?.category ?? ''} |`),
-    '',
-    '> Evidencia sanitizada (P1–P8). La contraseña y la clave anon completa no se registran.'
-  ].join('\n');
   writeFileSync(mdPath, md);
 
   console.log(`\nEvidencia JSON: ${jsonPath}`);
   console.log(`Evidencia MD:   ${mdPath}`);
-  console.log('Casos capturados:', sanitizadas.length);
+  if (etapa === 'A') {
+    console.log(`Limpieza pendiente: ${limpiezaPath} (${testEmail})`);
+  }
+  console.log(`Casos en la evidencia: ${payload.casos.length} (catálogo completo; los no ejecutados en la Etapa ${etapa} quedan como omitidos)`);
 }
 
 main().catch((error) => {
-  console.error('Error fatal:', error?.message ?? error);
-  process.exit(1);
+  console.error(error?.message ?? error);
+  process.exit(error?.exitCode ?? 1);
 });

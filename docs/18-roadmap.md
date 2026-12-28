@@ -62,8 +62,11 @@ La integración inicial con Supabase Free ya fue activada y validada:
 4. Sincronización online y reintentos offline probados.
 5. Duplicados por doble envío corregidos y validados.
 
-La autenticación remota, idempotencia persistente, pruebas E2E y publicación
-release son fases posteriores.
+La autenticación remota (A1, Supabase Auth), la idempotencia persistente y las
+pruebas E2E web/APK ya están implementadas y validadas en Integration
+(28/12/2026: G2 aplicado, C1 en dos etapas, E2E web + teléfono + emulador
+44/44). La recuperación de contraseña (Fase 2) y la publicación release son
+fases posteriores.
 
 
 

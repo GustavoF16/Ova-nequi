@@ -15,6 +15,12 @@ reenvía ni en petición HTTP.
 Existen dos ejecutores que comparten los **mismos 40 pasos** y los mismos
 criterios funcionales:
 
+> **A1 (28/12/2026)**: desde la autenticación remota con Supabase Auth las
+> suites ejecutan **44 checks** = los 40 pasos originales + 4 checks A1 (JWT
+> propio con `user_id = sub = remoteUserId`, negativas RLS, todas las escrituras
+> con JWT propio y 2 identidades, logout sin `sb-*-auth-token`). Ver
+> «Pruebas E2E web con A1» al final de este documento.
+
 - `scripts/e2e-web-smoke.mjs` (`npm run test:e2e`): contra la **aplicación web
   desplegada** en Chrome/Chromium visible (`http://<ambiente>.localhost:<puerto>`).
   Es el que describe el cuerpo principal de este documento.
@@ -272,12 +278,24 @@ Desktop/WSL2 o reutilización de keep-alive), no en la aplicación.
 
 ## Notas
 
-- Cada corrida completa crea dos usuarios de prueba locales y datos ficticios
-  en Supabase (Integration en las corridas registradas): 3 filas en `surveys`
-  (usuario A `si/si`, usuario A `no/no` y usuario B `si/si`), 4 en
-  `simulations` (dos de 50000 y dos de 25000, historial) y 2 en `certificates`
-  (certificado original y certificado con nombre/fecha editados). Se pueden
-  borrar desde el dashboard.
+- Cada corrida completa usa la cuenta Gmail E2E del ambiente definida en
+  `scripts/lib/e2e-accounts.mjs` (`ovanequi.integration.e2e@gmail.com` en
+  Integration) y su alias `+usuario2` para el segundo usuario local. La
+  contraseña vigente de Supabase Auth se suministra por la variable de entorno
+  `OVA_E2E_PASSWORD_<AMBIENTE>` (p. ej. `OVA_E2E_PASSWORD_INTEGRATION`) y nunca
+  se guarda en el repo ni en evidencias. En Supabase Integration crea datos
+  ficticios: 3 filas en `surveys` (usuario A `si/si`, usuario A `no/no` y
+  usuario B `si/si`), 4 en `simulations` (dos de 50000 y dos de 25000,
+  historial) y 2 en `certificates` (certificado original y certificado con
+  nombre/fecha editados). La limpieza es manual y posterior.
+- Checks A1 añadidos (además de los 40 originales): cada `POST /rest/v1/...`
+  debe llevar `Authorization: Bearer <JWT>` (no la clave publishable) y
+  `user_id` del body = `sub` del JWT = `remoteUserId`; negativas RLS (INSERT y
+  SELECT anónimos rechazados; INSERT autenticado con `user_id` ajeno rechazado);
+  todas las escrituras con JWT propio y 2 identidades distintas; tras el logout
+  no queda `sb-*-auth-token`. Antes de escribir `resumen.json` y
+  `logs-aplicacion.json` se verifica P8 (sin contraseña, clave publishable,
+  JWT ni tokens).
 - Los pasos de duplicados cuentan intentos de `POST` y respuestas `2xx` a
   `/rest/v1/surveys|simulations|certificates`, y verifican el registro
   `syncedOps` y el log `Envío omitido, ya sincronizado`; requieren un build

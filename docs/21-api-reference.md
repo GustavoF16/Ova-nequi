@@ -959,14 +959,14 @@ AWS Lambda
 
 
 
-⚠️ Autenticación remota.
+✅ Autenticación remota con Supabase Auth (A1, Integration 28/12/2026): sesión JWT por usuario; los tokens los gestiona supabase-js (refresh automático).
 
-⚠️ Gestión de tokens.
-
-⚠️ Autorización remota por identidad.
+✅ Autorización por identidad en escrituras: RLS `auth.uid() = user_id` para `authenticated`; `anon` sin permisos (SQL 6.1 ampliado aplicado en Integration).
 
 ✅ Sincronización de encuestas, simulaciones y certificados mediante Supabase
-REST (`POST /surveys`, `/simulations`, `/certificates`).
+REST (`POST /surveys`, `/simulations`, `/certificates`) firmadas con `Authorization: Bearer <JWT>` y `user_id = auth.uid()`.
+
+⚠️ Recuperación de contraseña (Fase 2) y lectura por usuario (SELECT) (Fase 2).
 
 
 

@@ -564,6 +564,8 @@ con un build reciente. Las capturas prueban un análisis local aprobado. El
 workflow Cloud está configurado, pero todavía no hay una ejecución Cloud
 verificada.
 
-Permanecen pendientes la autenticación y autorización remotas, la verificación
-del polling SCM/webhooks, las pruebas E2E y CD (publicar la imagen en un
-registry y desplegarla).
+La autenticación remota (Supabase Auth, A1) y la autorización por identidad
+(`auth.uid() = user_id` con RLS) están implementadas y validadas en Integration
+(28/12/2026). Permanecen pendientes: recuperación de contraseña (Fase 2), la
+verificación del polling SCM/webhooks y CD (publicar la imagen en un registry y
+desplegarla).

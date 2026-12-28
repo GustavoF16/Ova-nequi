@@ -30,7 +30,7 @@ La aplicación incorpora mecanismos de protección orientados a:
 
 
 
-La arquitectura actual está diseñada para un entorno educativo con autenticación local y prepara el terreno para futuras integraciones con backend y autenticación centralizada.
+La arquitectura está diseñada para un entorno educativo. Incluye autenticación local y, desde A1 (28/12/2026, Integration), autenticación remota con Supabase Auth (JWT por sesión, RLS `auth.uid() = user_id`, sin service key en la app).
 
 
 
@@ -962,8 +962,10 @@ Revocación remota de sesiones
 ## Secure Storage
 
 El almacenamiento seguro nativo está operativo con
-`@aparajita/capacitor-secure-storage` 8.0.1. El riesgo restante es que la
-autenticación continúa siendo local y no existe revocación remota.
+`@aparajita/capacitor-secure-storage` 8.0.1. Desde A1 (28/12/2026, Integration)
+la autenticación remota usa Supabase Auth (sesión con refresh automático y
+`signOut` best-effort al cerrar sesión); sigue sin existir recuperación de
+contraseña de la cuenta remota (Fase 2).
 
 
 

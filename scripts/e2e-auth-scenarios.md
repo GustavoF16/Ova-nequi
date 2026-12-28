@@ -49,12 +49,42 @@ se omiten con aviso y no fallan la suite base.
 ## Scripts
 
 - `scripts/e2e-check-projects.mjs` — paso 0 (K1–K5, K2 en 5 pasos + evidencia combinada P2, contraste P1). Solo GET con apikey. Sin datos.
-- `scripts/auth-probe-capture.mjs` — C1: casos controlados contra Integration. Crea usuarios `e2e.*@example.com` (limpieza manual = hallazgo F). Requiere `--run`.
+- `scripts/auth-probe-capture.mjs` — C1 en **DOS ETAPAS INDEPENDIENTES**. Uso:
+  - `node scripts/auth-probe-capture.mjs --project Integration --etapa A --run` → **Etapa A (registro)**: registra la identidad en `evidencias/e2e-auth-users-pending-cleanup.json` ANTES del signUp, ejecuta solo el signUp inicial (y `signup-existente`/`idempotencia-signup` solo si la cuenta nueva quedó utilizable, p. ej. con Confirm email OFF), guarda la evidencia y se detiene para confirmar el correo desde Gmail.
+  - `node scripts/auth-probe-capture.mjs --project Integration --etapa B --run` → **Etapa B (autenticación)**: NO repite el signUp; `signin-correcto` verifica la precondición (correo confirmado + contraseña válida = sesión disponible) y, si no hay sesión, se detiene sin más peticiones. Si hay sesión ejecuta `signin-incorrecto`, `signin-inexistente`, `updateUser-con-sesion`, `updateUser-sin-sesion` y `rate-limit-1`/`rate-limit-2` (2.º solo si el 1.º no devolvió 429/`*_rate_limit`).
+  - `--project Integration` y `--etapa A|B` son **obligatorios**; **ejecución restringida exclusivamente a Integration (`veuiarvqulhtufdedbay`)**: la URL del proyecto se valida contra el identificador exacto; Laboratory y main se rechazan. Usa la cuenta Gmail E2E propia del ambiente definida en `CUENTAS_E2E`:
+    - Integration → `ovanequi.integration.e2e@gmail.com` (autorizada)
+    - Laboratory → `ovanequi.laboratory.e2e@gmail.com` (reservada, no autorizada aún)
+    - main → `ovanequi.main.production.e2e@gmail.com` (reservada, no autorizada aún)
+  - Requiere `--run`. `--email` solo se acepta si coincide exactamente con la cuenta del proyecto.
+  - El signUp inicial se clasifica en `aceptada`, `cuentaExistente`, `usuarioCreado`, `correoConfirmado`, `sesionDisponible` y `utilizable` (`evaluarRegistroAuth`): HTTP 200 no basta si falta confirmar el correo. La clasificación se guarda como `registroInicial` en el JSON y en el Markdown (solo Etapa A).
+  - Salida (por etapa): `evidencias/auth-responses-integration-etapa-a.json` / `-etapa-b.json`, `evidencias/auth-error-codes-etapa-a.md` / `-etapa-b.md` y `evidencias/e2e-auth-users-pending-cleanup.json` (registro de cuentas Auth pendientes de limpieza: se da de alta `verificacion-pendiente` ANTES del signUp y se actualiza a `pendiente-limpieza` (200) o `revisar-manualmente` (fallo); nunca se borra el registro. La captura no escribe filas en las tablas).
+  - P8 verifica TODOS los secretos del caso, tipados explícitamente como contraseña o clave Supabase (ambas contraseñas erróneas, la nueva y la clave anon, sea publishable o JWT heredada), sobre el JSON y el Markdown antes de escribir.
+  - Estructura JSON: `casos[].observado` es plano (`{ status, error_code, message, category }`, P2), sin `observado.observado`; el Markdown se genera desde la misma estructura.
+  - El catálogo conserva los **10 escenarios originales** del diseño v10 en `CASOS_C1`; cada evidencia incluye los 10 (los no ejecutados en la etapa en curso quedan como `error_code: 'omitido'`, `category: 'precondicion'`).
+- `scripts/lib/auth-probe-flow.mjs` — flujo de las dos etapas (`ejecutarCapturaC1({ etapa, auth, ... })`), `CASOS_C1`, `ETAPAS_C1`, `CONTRASENAS_CAPTURA`; separado de la ejecución remota (recibe `auth` real o sintético, guardador del registro de limpieza, secretos y log). Lo usan el script real, la simulación y las pruebas.
+- `scripts/lib/auth-probe-fakes.mjs` — doble sintético de Supabase Auth (sin red) con los estados: nueva con sesión, nueva pendiente de confirmación, existente confirmada, existente pendiente, existente con contraseña cambiada, existente pendiente con HTTP 429 y existente confirmada con HTTP 429.
+- `scripts/simulate-auth-probe.mjs` — simulación local integral en dos etapas: 7 escenarios × 10 casos (EA1–EA3, EB1–EB4), directorio temporal, bloqueo de `fetch`, verifica P1–P8, estructura JSON, Markdown, limpieza, omisiones y 400/422/429.
 - `scripts/e2e-auth-steps.mjs` — catálogo de escenarios (este documento en código).
-- `scripts/lib/auth-sanitize.mjs` — sanitizador P1–P8 (U21).
+- `scripts/lib/auth-sanitize.mjs` — sanitizador P1–P8 (U21) + `verificarEvidencias` (P8 sobre JSON y Markdown).
+- `scripts/lib/auth-probe-guards.mjs` — cuentas Gmail E2E por ambiente (`CUENTAS_E2E`), `--project Integration` obligatorio, restricción de ejecución a `veuiarvqulhtufdedbay` (`validarProyectoRef`), email esperado por proyecto, clasificación del signUp (`evaluarRegistroAuth`) y registro de limpieza.
 - `scripts/lib/k-checks.mjs` — K2 (U23) y K5 (U22).
 
 ## Validación (fase 1.6)
+
+### Pruebas E2E web con A1 (`scripts/e2e-web-smoke.mjs`)
+
+- **Identidad**: `testEmail = CUENTAS_E2E[ambiente]` (`ovanequi.integration.e2e@gmail.com` en Integration; Laboratory/main reservadas). Segundo usuario: `aliasSegundoUsuario(testEmail)` (`+usuario2@gmail.com`; requiere confirmar su correo una vez).
+- **Contraseña**: variable de entorno OBLIGATORIA `OVA_E2E_PASSWORD_<AMBIENTE>` (p. ej. `OVA_E2E_PASSWORD_INTEGRATION`) con la contraseña vigente en Supabase Auth. Nunca se guarda en el repo, ni se imprime, ni se escribe en evidencias. Sin variable, el script aborta antes de abrir el navegador.
+- **Verificación A1 añadida** (sin quitar los 40 checks originales):
+  - Cada `POST /rest/v1/...` debe llevar `Authorization: Bearer <JWT>` (no la clave publishable), `user_id` del body = `sub` del JWT = `remoteUserId` del perfil.
+  - Negativas RLS: INSERT anónimo, SELECT anónimo e INSERT autenticado con `user_id` ajeno son rechazados.
+  - Tras el logout no queda `sb-*-auth-token` en `localStorage`.
+  - Antes de escribir `resumen.json` y `logs-aplicacion.json`, P8 verifica que no contienen la contraseña, la clave publishable, JWT ni tokens.
+- **Espera de vinculación remota**: como el login no espera a Supabase (D6), tras navegar a `/home` el script espera (`esperarVinculacionRemota`, `vinculacionCompletaEnPerfil`) a que el perfil local quede `VINCULADA` con `remoteUserId` = uid de la sesión de supabase-js antes de abrir la siguiente página. Sin esto, navegar demasiado pronto interrumpía `vincular()` y disparaba la anomalía R3 (UUID falso/ofuscado del registro previo).
+- **Preparar el segundo usuario (una vez)**: `E2E_ENVIRONMENT=Integration` + `OVA_E2E_PASSWORD_INTEGRATION` + `node scripts/e2e-web-smoke.mjs --preparar-segundo-usuario` → ejecuta SOLO el signUp del alias `+usuario2`, imprime la clasificación (`listoParaE2E`, `siguientePaso`) y termina sin abrir el navegador. Después hay que confirmar el correo del alias desde el buzón.
+- **Escrituras esperadas por corrida limpia**: surveys 3 · simulations 4 · certificates 2 (9 filas en Integration; limpieza manual posterior).
+- `scripts/e2e-apk-smoke.mjs` mantiene todavía los correos `e2e.<stamp>@example.com`; se adaptará en la etapa APK.
 
 - `npm test` → U1–U23 (scripts tests vía `vitest.scripts.config.mts` + suite Angular).
 - `npx ng lint` → limpio.

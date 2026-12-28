@@ -112,14 +112,13 @@ apiKey: 'CLAVE_PUBLICA_ANON',
 remoteSyncEnabled: true
 ```
 
-4. Ejecutar también los permisos SQL del esquema si el proyecto ya tenía las
-   tablas creadas:
-
-```sql
-grant insert on table public.surveys to anon, authenticated;
-grant insert on table public.simulations to anon, authenticated;
-grant insert on table public.certificates to anon, authenticated;
-```
+4. Si el proyecto ya tenía las tablas creadas con el esquema anterior, ejecuta la
+   migración de [`supabase/schema.sql`](../supabase/schema.sql) (bloque
+   «Migración A1 aplicada»): añade `user_id uuid`, los índices y las políticas
+   `auth.uid() = user_id` para `authenticated`, y retira todos los permisos de
+   `anon` (y `references, trigger, truncate` de `authenticated`).
+   **Nunca concedas `insert` a `anon`/`public`**: la app escribe con el JWT de
+   Supabase Auth y sin sesión remota los datos quedan en la cola local.
 
 5. Nunca usar `service_role` ni una secret key en la APK.
 6. Ejecutar nuevamente tests, build, sync y `assembleDebug`.
