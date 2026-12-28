@@ -40,6 +40,8 @@ entrada (19).
 - **E2E APK en teléfono TECNO KN8** (Android 16): **44/44 checks OK, `RESULTADO: OK`** (237 s); 9 POST 201; evidencias en `%TEMP%\ova-nequi-e2e-2026-12-28T18-07-08-177Z`.
 - **E2E APK en emulador Pixel_6** (Android 17): **44/44 checks OK, `RESULTADO: OK`** (531 s); 9 POST 201; evidencias en `%TEMP%\ova-nequi-e2e-2026-12-28T18-25-26-210Z`.
 - Docs `docs/33-e2e-web-smoke.md` y `docs/35-e2e-apk-smoke.md` actualizados.
+- **Decisión del usuario (28/12/2026)**: la contraseña E2E de Supabase Auth **no se cambia** mientras la aplicación esté en desarrollo; queda documentado en los pendientes de `docs/17`.
+- **Validación adicional `signup-existente`** (28/12/2026, alias ya existente): HTTP 200 con usuario ofuscado (`identities: []`) → `cuentaExistente: true`, `usuarioCreado: false`; no crea usuario nuevo. Evidencia: `evidencias/c1-signup-existente-2026-12-28.md`.
 
 ### Validación local
 - `npm test`: **119 pruebas de scripts + 344 de Angular = 463**, exit 0.

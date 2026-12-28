@@ -1822,11 +1822,21 @@ Actualmente no existen defectos críticos que impidan el funcionamiento general 
       `invalid_credentials`, `updateUser-con-sesion` 200,
       `updateUser-sin-sesion` 400 «Auth session missing!», `rate-limit-1/2`
       400 `invalid_credentials` (sin 429).
-  - Limitaciones documentadas: `signup-existente` e `idempotencia-signup` se
-    omitieron por Confirm email ON; el límite HTTP 429 no apareció en C1.
+  - Limitaciones documentadas:
+    - `signup-existente` (validado 28/12/2026 con el alias ya existente): Supabase
+      responde **HTTP 200** con usuario ofuscado (`identities: []`), sin error →
+      `cuentaExistente: true`, `usuarioCreado: false`
+      (`evidencias/c1-signup-existente-2026-12-28.md`). Es exactamente lo que
+      detecta la corrección de `SupabaseAuthGateway.signUp`.
+    - `idempotencia-signup`: el signUp repetido sobre el alias no crea otro usuario
+      (respuesta ofuscada). Conteo esperado en `auth.users`: 1.
+    - HTTP 429 real no apareció en C1 (no se provoca a propósito); la 1.ª corrida
+      observó el código real `over_email_send_rate_limit` y la lógica 429/rate-limit
+      está cubierta por unitarias y simulación.
   - Evidencias: `evidencias/auth-responses-integration-etapa-{a,b}.json`,
     `evidencias/auth-error-codes-etapa-{a,b}.md`,
-    `evidencias/e2e-auth-users-pending-cleanup.json`.
+    `evidencias/e2e-auth-users-pending-cleanup.json`,
+    `evidencias/c1-signup-existente-2026-12-28.md`.
 - **Corrección app**: `SupabaseAuthGateway.signUp` detecta el usuario ofuscado
   (`identities: []` = Confirm email ON + email existente) y devuelve
   `user_already_exists` → `altaCuenta()` marca `RESTRINGIDO` en vez de `VINCULADA`
@@ -1855,8 +1865,15 @@ Actualmente no existen defectos críticos que impidan el funcionamiento general 
   Authentication → Users; registro en `evidencias/e2e-auth-users-pending-cleanup.json`.
 - **Confirm email ON** (diferencia con D4 del diseño v10): se mantiene activado;
   C1 se ejecuta en dos etapas (registro → confirmación manual → autenticación).
+- **Contraseña E2E**: por decisión del usuario (28/12/2026), **no se cambia** mientras
+  la aplicación esté en desarrollo. Se usa la contraseña vigente de Supabase Auth por
+  `OVA_E2E_PASSWORD_<AMBIENTE>` (no en Git/logs/evidencias). Nota: el valor actual
+  coincide con la constante sintética `CONTRASENAS_CAPTURA.nueva` de
+  `scripts/lib/auth-probe-flow.mjs`; antes de abrir el repositorio o pasar a producción
+  habrá que rotarla.
 - **Recuperación de contraseña** (reset por email): Fase 2 (A4 pospuesta).
 - **Resolución de conflictos offline** (12): sin versionado/conflictos.
 - **RLS por email** descartada (Plan B); `user_id` es el diseño principal.
-- **Cambios locales sin commit/PR** en `feat/supabase-auth`.
+- **Cambios locales sin push/PR** en `feat/supabase-auth` (2 commits locales:
+  `1b7f0f6`, `cba582c`).
 
