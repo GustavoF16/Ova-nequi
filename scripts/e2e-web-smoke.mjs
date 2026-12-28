@@ -1016,6 +1016,13 @@ await check('A1: negativas RLS — anon y user_id ajeno son rechazados', async (
   await getAnon.text();
   assert(getAnon.status >= 400, `SELECT anónimo NO fue rechazado: HTTP ${getAnon.status}`);
 
+  // 2b) SELECT autenticado (JWT real del usuario A): no hay política SELECT (Fase 2)
+  const getAuth = await fetch(`${restUrl}/surveys?select=id&limit=1`, {
+    headers: { apikey: anonKey, Authorization: `Bearer ${ultimoAccessToken}` }
+  });
+  await getAuth.text();
+  assert(getAuth.status >= 400, `SELECT autenticado NO fue rechazado: HTTP ${getAuth.status}`);
+
   // 3) INSERT autenticado (JWT real del usuario A) con user_id AJENO
   const uuidAjeno = '00000000-0000-4000-8000-000000000000';
   assert(uuidAjeno !== uid, 'el UUID ajeno de prueba no puede ser el propio');
@@ -1032,7 +1039,7 @@ await check('A1: negativas RLS — anon y user_id ajeno son rechazados', async (
   const postAjenoBody = await postAjeno.text();
   assert(postAjeno.status >= 400, `INSERT con user_id ajeno NO fue rechazado: HTTP ${postAjeno.status} ${postAjenoBody.slice(0, 120)}`);
 
-  return `INSERT anon HTTP ${postAnon.status} · SELECT anon HTTP ${getAnon.status} · INSERT user_id ajeno HTTP ${postAjeno.status} → rechazados`;
+  return `INSERT anon HTTP ${postAnon.status} · SELECT anon HTTP ${getAnon.status} · SELECT autenticado HTTP ${getAuth.status} · INSERT user_id ajeno HTTP ${postAjeno.status} → rechazados`;
 });
 
 await check('Encuesta duplicada con red: no se inserta de nuevo', async () => {
@@ -1489,6 +1496,23 @@ await check('Usuario nuevo: preferencias propias y progreso aislado (0 %)', asyn
   await page.screenshot({ path: join(evidenceDir, '12c-usuario-nuevo-certificado-bloqueado.png') });
   return `preferencias propias (oscuro/grande) sin tocar las del primero; progreso ${percent} y 0/7 bloques completados; vista previa edita nombre/fecha; certificado bloqueado (sin POST ni descarga)`;
 }, 1500);
+
+await check('A1/W6: el cambio de usuario cierra la sesión remota anterior y abre la del nuevo', async () => {
+  const logs = await readAppLogs();
+  const cerrada = logs.some(entry =>
+    entry.source === 'auth' && entry.message === 'sesion-anterior-cerrada' && entry.details?.motivo === 'cambio-de-cuenta'
+  );
+  assert(cerrada, 'no se registró auth: sesion-anterior-cerrada (motivo cambio-de-cuenta)');
+
+  const sesionUid = await readSupabaseSessionUserId();
+  const perfilB = await readJsonLocal(`${expectedPrefix}user:${testEmailB}`);
+  const perfilA = await readJsonLocal(`${expectedPrefix}user:${testEmail}`);
+  assert(sesionUid, 'no hay sesión remota de Supabase tras el login del segundo usuario');
+  assert(perfilB?.remoteUserId === sesionUid, `remoteUserId de B (${perfilB?.remoteUserId}) ≠ sesión (${sesionUid})`);
+  assert(perfilA?.remoteUserId && perfilA.remoteUserId !== sesionUid, 'la sesión remota debería ser la del usuario B, no la de A');
+
+  return `sesion-anterior-cerrada registrada; sesión activa del usuario B (${sesionUid})`;
+});
 
 await check('Otro usuario con el mismo contenido sí se envía (huella por usuario)', async () => {
   const before = snapshotWrites();

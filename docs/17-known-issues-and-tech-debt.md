@@ -1834,9 +1834,14 @@ Actualmente no existen defectos críticos que impidan el funcionamiento general 
 - **E2E web (A1)**: 44/44 checks OK (`RESULTADO: OK`), 9 POST 201 (surveys 3,
   simulations 4, certificates 2), 2 identidades (cuenta principal y alias
   `+usuario2`), 0 errores de consola/página, checks A1 OK (JWT propio, `user_id =
-  sub = remoteUserId`, negativas RLS anónimo/`user_id` ajeno, logout).
+  sub = remoteUserId`, negativas RLS anónimo/SELECT autenticado/`user_id` ajeno,
+  logout). Después se añadieron el check explícito W6 (cambio de usuario) y el
+  script `scripts/e2e-auth-offline.mjs` (W1–W4, W13, W18 parcial), pendientes de
+  ejecutar.
 - **E2E APK (A1)**: 44/44 checks OK en teléfono TECNO KN8 (Android 16) y en
-  emulador Pixel_6 (Android 17); 9 POST 201 por dispositivo; checks A1 OK.
+  emulador Pixel_6 (Android 17); 9 POST 201 por dispositivo; checks A1 OK. Se
+  añadieron después W6, force-stop/relanzamiento y logcat sin fatales (47 checks,
+  pendientes de ejecutar).
 - **Pruebas locales**: 119 en scripts + 344 Angular = **463**; simulación local de
   C1 en dos etapas: 7 escenarios × 10 casos.
 

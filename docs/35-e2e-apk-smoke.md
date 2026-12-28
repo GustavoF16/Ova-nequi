@@ -5,10 +5,14 @@ El E2E web valida la aplicación Angular/Ionic desplegada en un navegador; esta
 prueba valida **la APK real instalada** en Android, con la WebView de Capacitor y
 el almacenamiento nativo de la aplicación (SQLite y Secure Storage).
 
-> **A1 (28/12/2026)**: las suites E2E ejecutan ahora **44 checks** (40 pasos
-> originales + 4 checks A1). Corrida validada en Integration con la APK
-> `1.0.319-integration` (commit `40aac51`): **44/44 OK** en TECNO KN8 y en
-> emulador `Pixel_6`. Ver «Datos y archivos que deja la prueba».
+> **A1 (28/12/2026)**: las suites E2E ejecutan los 40 pasos originales + checks
+> A1 (JWT propio con `user_id = sub = remoteUserId`, negativas RLS incluido
+> SELECT autenticado, todas las escrituras con JWT propio y 2 identidades,
+> cambio de usuario W6, logout sin `sb-*-auth-token`). Corrida validada en
+> Integration con la APK `1.0.319-integration` (commit `40aac51`): **44/44 OK**
+> en TECNO KN8 y en emulador `Pixel_6`; después se añadieron el check W6, el de
+> force-stop/relanzamiento y el de logcat sin fatales (**47 checks**, pendientes de
+> ejecutar). Ver «Datos y archivos que deja la prueba».
 
 Estado al **24 de diciembre de 2026**: validado en un teléfono físico **TECNO KN8**
 (Android 16, SDK 36) con la APK `1.0.293-integration` (versionCode `293`, commit
@@ -775,8 +779,11 @@ ficticios y RLS intacto:
 
 Los checks A1 de la APK verifican además que cada `POST` lleva Bearer JWT (no la
 clave publishable), que `user_id` = `sub` = `remoteUserId`, que INSERT/SELECT
-anónimos y el INSERT con `user_id` ajeno son rechazados, y que tras el logout no
-queda `sb-*-auth-token` en la WebView. Antes de escribir `resumen.json` y
+anónimos, SELECT autenticado e INSERT con `user_id` ajeno son rechazados, que el
+cambio de usuario registra `auth: sesion-anterior-cerrada` (W6), que la sesión
+local y remota persiste tras `force-stop` y relanzamiento, que el `logcat` no
+contiene `FATAL EXCEPTION` de la APK y que tras el logout no queda
+`sb-*-auth-token` en la WebView. Antes de escribir `resumen.json` y
 `logs-aplicacion.json` se verifica P8 (sin contraseña, clave publishable, JWT ni
 tokens).
 

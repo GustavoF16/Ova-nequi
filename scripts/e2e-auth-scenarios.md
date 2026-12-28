@@ -78,13 +78,16 @@ se omiten con aviso y no fallan la suite base.
 - **Contraseña**: variable de entorno OBLIGATORIA `OVA_E2E_PASSWORD_<AMBIENTE>` (p. ej. `OVA_E2E_PASSWORD_INTEGRATION`) con la contraseña vigente en Supabase Auth. Nunca se guarda en el repo, ni se imprime, ni se escribe en evidencias. Sin variable, el script aborta antes de abrir el navegador.
 - **Verificación A1 añadida** (sin quitar los 40 checks originales):
   - Cada `POST /rest/v1/...` debe llevar `Authorization: Bearer <JWT>` (no la clave publishable), `user_id` del body = `sub` del JWT = `remoteUserId` del perfil.
-  - Negativas RLS: INSERT anónimo, SELECT anónimo e INSERT autenticado con `user_id` ajeno son rechazados.
+  - Negativas RLS: INSERT anónimo, SELECT anónimo, SELECT autenticado e INSERT autenticado con `user_id` ajeno son rechazados.
+  - Cambio de usuario (W6): el log contiene `auth: sesion-anterior-cerrada` (`motivo: cambio-de-cuenta`) y la sesión remota activa es la del nuevo usuario.
   - Tras el logout no queda `sb-*-auth-token` en `localStorage`.
   - Antes de escribir `resumen.json` y `logs-aplicacion.json`, P8 verifica que no contienen la contraseña, la clave publishable, JWT ni tokens.
 - **Espera de vinculación remota**: como el login no espera a Supabase (D6), tras navegar a `/home` el script espera (`esperarVinculacionRemota`, `vinculacionCompletaEnPerfil`) a que el perfil local quede `VINCULADA` con `remoteUserId` = uid de la sesión de supabase-js antes de abrir la siguiente página. Sin esto, navegar demasiado pronto interrumpía `vincular()` y disparaba la anomalía R3 (UUID falso/ofuscado del registro previo).
 - **Preparar el segundo usuario (una vez)**: `E2E_ENVIRONMENT=Integration` + `OVA_E2E_PASSWORD_INTEGRATION` + `node scripts/e2e-web-smoke.mjs --preparar-segundo-usuario` → ejecuta SOLO el signUp del alias `+usuario2`, imprime la clasificación (`listoParaE2E`, `siguientePaso`) y termina sin abrir el navegador. Después hay que confirmar el correo del alias desde el buzón.
+- **Escenarios offline/pre-vinculación (`scripts/e2e-auth-offline.mjs`)**: W1 (registro sin red → cola con dueño original), W2 (login offline sin vínculo remoto `PENDIENTE`), W13 (logout sin red), W3 (login con red → `VINCULADA` y vaciado de cola R2), W4 (el elemento pre-vinculación se asocia al UUID real: POST con JWT propio, `user_id = sub`), W18 parcial (F5 conserva la vinculación) y W13b (logout con red sin `sb-*-auth-token`). Evidencias en `%TEMP%\ova-nequi-e2e-offline-*` con auditoría P8.
 - **Escrituras esperadas por corrida limpia**: surveys 3 · simulations 4 · certificates 2 (9 filas en Integration; limpieza manual posterior).
-- `scripts/e2e-apk-smoke.mjs` mantiene todavía los correos `e2e.<stamp>@example.com`; se adaptará en la etapa APK.
+- **`scripts/e2e-apk-smoke.mjs`**: adaptado igual que el web (cuenta E2E, alias `+usuario2`, contraseña por `OVA_E2E_PASSWORD_<AMBIENTE>`, espera de vinculación, checks A1, P8 antes de escribir logs/resumen/logcat) y ampliado con: SELECT autenticado rechazado, check W6, persistencia de sesión tras `force-stop`/relanzamiento y logcat sin `FATAL EXCEPTION` de la APK. Ejecutado OK en TECNO KN8 y emulador Pixel_6.
+- **Cobertura por escenario**: ver `scripts/e2e-auth-steps.mjs` (campos `cobertura` de W0–W20 y A0–A-T14).
 
 - `npm test` → U1–U23 (scripts tests vía `vitest.scripts.config.mts` + suite Angular).
 - `npx ng lint` → limpio.

@@ -1017,6 +1017,32 @@ await check('La sesión persiste tras recargar la página', async () => {
   return `recarga en /home con la sesión de ${login.email}`;
 });
 
+await check('A1/APK: la sesión persiste tras force-stop y relanzamiento (A-P2/A-P3)', async () => {
+  adbShell(`am force-stop ${pkg}`);
+  await sleep(1500);
+  adbShell(`monkey -p ${pkg} -c android.intent.category.LAUNCHER 1`, { allowFail: true, timeout: 60000 });
+  await sleep(3000);
+  try {
+    await browser?.close();
+  } catch {
+    // La conexión anterior se cierra; abajo se reconecta.
+  }
+  await forwardDevtools();
+  await waitForCdpEndpoint();
+  await connectCdp();
+  await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded' });
+  await page.waitForURL('**/home', { timeout: 20000 });
+  const login = await readJsonLocal(`${expectedPrefix}login`);
+  assert(login?.email === testEmail, `la sesión local no persistió tras force-stop: ${JSON.stringify(login?.email)}`);
+  const sesionUid = await readSupabaseSessionUserId();
+  const perfil = await readJsonLocal(`${expectedPrefix}user:${testEmail}`);
+  assert(
+    sesionUid && sesionUid === perfil?.remoteUserId,
+    `la sesión remota no persistió o no coincide: ${sesionUid} vs ${perfil?.remoteUserId}`
+  );
+  return `sesión local y remota (${sesionUid}) persisten tras force-stop y relanzamiento`;
+});
+
 await check('PWA: service worker activo y manifest válido', async () => {
   await waitForCondition('service worker controlando la página', async () =>
     await page.evaluate(() => Boolean(navigator.serviceWorker?.controller)), 30000);
@@ -1405,6 +1431,13 @@ await check('A1: negativas RLS — anon y user_id ajeno son rechazados', async (
   await getAnon.text();
   assert(getAnon.status >= 400, `SELECT anónimo NO fue rechazado: HTTP ${getAnon.status}`);
 
+  // 2b) SELECT autenticado (JWT real del usuario A): no hay política SELECT (Fase 2)
+  const getAuth = await fetch(`${restUrl}/surveys?select=id&limit=1`, {
+    headers: { apikey: anonKey, Authorization: `Bearer ${ultimoAccessToken}` }
+  });
+  await getAuth.text();
+  assert(getAuth.status >= 400, `SELECT autenticado NO fue rechazado: HTTP ${getAuth.status}`);
+
   // 3) INSERT autenticado (JWT real del usuario A) con user_id AJENO
   const uuidAjeno = '00000000-0000-4000-8000-000000000000';
   assert(uuidAjeno !== uid, 'el UUID ajeno de prueba no puede ser el propio');
@@ -1421,7 +1454,7 @@ await check('A1: negativas RLS — anon y user_id ajeno son rechazados', async (
   const postAjenoBody = await postAjeno.text();
   assert(postAjeno.status >= 400, `INSERT con user_id ajeno NO fue rechazado: HTTP ${postAjeno.status} ${postAjenoBody.slice(0, 120)}`);
 
-  return `INSERT anon HTTP ${postAnon.status} · SELECT anon HTTP ${getAnon.status} · INSERT user_id ajeno HTTP ${postAjeno.status} → rechazados`;
+  return `INSERT anon HTTP ${postAnon.status} · SELECT anon HTTP ${getAnon.status} · SELECT autenticado HTTP ${getAuth.status} · INSERT user_id ajeno HTTP ${postAjeno.status} → rechazados`;
 });
 
 await check('Encuesta duplicada con red: no se inserta de nuevo', async () => {
@@ -1930,6 +1963,23 @@ await check('Usuario nuevo: preferencias propias y progreso aislado (0 %)', asyn
   return `preferencias propias (oscuro/grande) sin tocar las del primero; progreso ${percent} y 0/7 bloques completados; vista previa edita nombre/fecha; certificado bloqueado (sin POST ni descarga)`;
 }, 1500);
 
+await check('A1/W6: el cambio de usuario cierra la sesión remota anterior y abre la del nuevo', async () => {
+  const logs = await readAppLogs();
+  const cerrada = logs.some(entry =>
+    entry.source === 'auth' && entry.message === 'sesion-anterior-cerrada' && entry.details?.motivo === 'cambio-de-cuenta'
+  );
+  assert(cerrada, 'no se registró auth: sesion-anterior-cerrada (motivo cambio-de-cuenta)');
+
+  const sesionUid = await readSupabaseSessionUserId();
+  const perfilB = await readJsonLocal(`${expectedPrefix}user:${testEmailB}`);
+  const perfilA = await readJsonLocal(`${expectedPrefix}user:${testEmail}`);
+  assert(sesionUid, 'no hay sesión remota de Supabase tras el login del segundo usuario');
+  assert(perfilB?.remoteUserId === sesionUid, `remoteUserId de B (${perfilB?.remoteUserId}) ≠ sesión (${sesionUid})`);
+  assert(perfilA?.remoteUserId && perfilA.remoteUserId !== sesionUid, 'la sesión remota debería ser la del usuario B, no la de A');
+
+  return `sesion-anterior-cerrada registrada; sesión activa del usuario B (${sesionUid})`;
+});
+
 await check('Otro usuario con el mismo contenido sí se envía (huella por usuario)', async () => {
   const before = snapshotWrites();
   const attemptsBefore = postAttempts('surveys');
@@ -2108,6 +2158,18 @@ const logcatLines = logcatOut.split(/\r?\n/).filter(line =>
 );
 const logcatPath = join(evidenceDir, 'logcat.txt');
 writeFileSync(logcatPath, logcatLines.join('\n'));
+
+// A-HY1: el logcat no debe contener excepciones fatales de la APK.
+const logcatFatales = [];
+for (let i = 0; i < logcatLines.length; i++) {
+  if (/FATAL EXCEPTION/.test(logcatLines[i]) && logcatLines.slice(i, i + 6).some(line => line.includes(pkg))) {
+    logcatFatales.push(logcatLines[i]);
+  }
+}
+await check('A1/APK: logcat sin errores fatales de la APK (A-HY1)', async () => {
+  assert(logcatFatales.length === 0, `logcat con errores fatales: ${logcatFatales.slice(0, 5).join(' | ')}`);
+  return `logcat revisado: ${logcatLines.length} líneas, 0 errores fatales`;
+}, 0);
 
 const summary = {
   baseUrl,
