@@ -47,6 +47,7 @@ entrada (19).
 - `npm test`: **119 pruebas de scripts + 344 de Angular = 463**, exit 0.
 - `npx ng lint`: limpio.
 - `node scripts/simulate-auth-probe.mjs`: 7 escenarios × 10 casos = 70 casos verificados, sin red (`fetch` 0 llamadas), P1–P8 OK.
+- Lista detallada de pendientes para retomar: [36 - A1 (Supabase Auth): pendientes y próximos pasos](./36-pendientes-a1.md).
 
 ## Actualización 27 de diciembre de 2026 (19) — A1 Autenticación remota (código, fases 1.1–1.7)
 

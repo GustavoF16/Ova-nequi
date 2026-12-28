@@ -945,6 +945,19 @@ Filesystem, lanzador supervisado `scripts/run-e2e-apk.ps1`, variables de entorno
 criterio de `RESULTADO: OK`, evidencias, corridas validadas (40/40 históricas; 44/44 con A1 en TECNO KN8 y emulador) y
 hallazgos pendientes de decisión.
 
+### 36 - A1 (Supabase Auth): pendientes y próximos pasos
+
+```text
+
+docs/36-pendientes-a1.md
+
+```
+
+Lista detallada de pendientes para retomar A1 en otra rama temporal: validación
+de los checks nuevos tras desplegar en Integration, limpieza manual de datos de
+prueba, promoción a Laboratory/main (G5), cobertura E2E aún no automatizada y
+decisiones vigentes (Confirm email ON, contraseña E2E).
+
 ### Evidencias SonarQube local
 
 ```text
