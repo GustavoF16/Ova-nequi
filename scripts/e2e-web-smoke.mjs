@@ -29,7 +29,7 @@ import {
   vinculacionCompletaEnPerfil
 } from './lib/e2e-accounts.mjs';
 import { resumirAutorizacion } from './lib/e2e-auth-request.mjs';
-import { ejecutarNegativasRls, resumirEscriturasA1 } from './e2e-auth-steps.mjs';
+import { ejecutarNegativasRls, ejecutarLecturaPropia, resumirEscriturasA1 } from './e2e-auth-steps.mjs';
 import { construirResumenPreparacion } from './lib/e2e-prepare.mjs';
 import { verificarEvidencias, TIPO_SECRETO } from './lib/auth-sanitize.mjs';
 
@@ -1007,14 +1007,7 @@ await check('A1: negativas RLS — anon y user_id ajeno son rechazados', async (
     email: testEmail
   });
 
-  // SELECT autenticado (JWT real del usuario A): no hay política SELECT todavía
-  const getAuth = await fetch(`${environmentEntry.url.replace(/\/$/, '')}/rest/v1/surveys?select=id&limit=1`, {
-    headers: { apikey: environmentEntry.anonKey, Authorization: `Bearer ${ultimoAccessToken}` }
-  });
-  await getAuth.text();
-  assert(getAuth.status >= 400, `SELECT autenticado NO fue rechazado: HTTP ${getAuth.status}`);
-
-  return `${resultado.detalle} · SELECT autenticado HTTP ${getAuth.status}`;
+  return resultado.detalle;
 });
 
 await check('Encuesta duplicada con red: no se inserta de nuevo', async () => {
@@ -1511,6 +1504,27 @@ await check('Otro usuario con el mismo contenido sí se envía (huella por usuar
   await page.screenshot({ path: join(evidenceDir, '12f-segundo-usuario-encuesta.png') });
   return `mismo contenido con ${testEmailB}: surveys ${before.surveys} → ${writeCount('surveys')}; huellas fp:survey=${surveyFingerprints.length}`;
 }, 1500);
+
+await check('A1/T16: cada usuario lee solo sus filas (SELECT con JWT propio)', async () => {
+  const uidA = (await readJsonLocal(`${expectedPrefix}user:${testEmail}`))?.remoteUserId;
+  const uidB = (await readJsonLocal(`${expectedPrefix}user:${testEmailB}`))?.remoteUserId;
+  assert(uidA && uidB && uidA !== uidB, 'se esperaban dos UIDs distintos (A y B)');
+  const tokenA = tokensPorUid.get(uidA);
+  const tokenB = tokensPorUid.get(uidB);
+  assert(tokenA && tokenB, 'faltan JWT capturados de A o de B');
+
+  const restUrl = `${environmentEntry.url.replace(/\/$/, '')}/rest/v1`;
+  const lecturaA = await ejecutarLecturaPropia({
+    restUrl, anonKey: environmentEntry.anonKey, accessToken: tokenA, uid: uidA
+  });
+  const lecturaB = await ejecutarLecturaPropia({
+    restUrl, anonKey: environmentEntry.anonKey, accessToken: tokenB, uid: uidB
+  });
+  assert(lecturaA.filas > 0, 'el usuario A debería ver sus filas');
+  assert(lecturaB.filas > 0, 'el usuario B debería ver sus filas');
+
+  return `A: ${lecturaA.detalle} | B: ${lecturaB.detalle}`;
+});
 
 await check('A1: todas las escrituras usaron JWT propio (sin Bearer anon) y user_id = sub', async () => {
   assert(apiRequests.length > 0, 'no hubo intentos de escritura registrados');

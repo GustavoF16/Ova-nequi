@@ -15,7 +15,9 @@
 --   - índices por `user_id`
 --   - RLS: solo `authenticated` inserta sus propias filas (`auth.uid() = user_id`)
 --   - `anon` sin ningún privilegio sobre las 3 tablas (`revoke all`)
---   - `authenticated` sin REFERENCES/TRIGGER/TRUNCATE (solo INSERT)
+--   - `authenticated` sin REFERENCES/TRIGGER/TRUNCATE (solo INSERT y SELECT)
+--   - Fase 2 / T16: `authenticated` puede LEER solo sus propias filas
+--     (`Users select own ...` con `using (auth.uid() = user_id)` + `grant select`)
 --
 -- DIFERENCIA respecto al diseño v10 §6.1: el SQL aplicado es la versión
 -- AMPLIADA, que añade:
@@ -104,7 +106,22 @@ create policy "Users insert own certificates"
   on public.certificates for insert to authenticated
   with check (auth.uid() = user_id);
 
--- 4) Mínimo privilegio: anon sin nada; authenticated solo INSERT
+-- 3b) Fase 2 / T16: lectura de filas propias (SELECT con RLS por auth.uid())
+drop policy if exists "Users select own surveys"     on public.surveys;
+drop policy if exists "Users select own simulations" on public.simulations;
+drop policy if exists "Users select own certificates" on public.certificates;
+
+create policy "Users select own surveys"
+  on public.surveys for select to authenticated
+  using (auth.uid() = user_id);
+create policy "Users select own simulations"
+  on public.simulations for select to authenticated
+  using (auth.uid() = user_id);
+create policy "Users select own certificates"
+  on public.certificates for select to authenticated
+  using (auth.uid() = user_id);
+
+-- 4) Mínimo privilegio: anon sin nada; authenticated solo INSERT y SELECT
 revoke all on public.surveys      from anon;
 revoke all on public.simulations  from anon;
 revoke all on public.certificates from anon;
@@ -116,5 +133,8 @@ revoke references, trigger, truncate on public.certificates from authenticated;
 grant insert on table public.surveys      to authenticated;
 grant insert on table public.simulations  to authenticated;
 grant insert on table public.certificates to authenticated;
+grant select on table public.surveys      to authenticated;
+grant select on table public.simulations  to authenticated;
+grant select on table public.certificates to authenticated;
 
 commit;
