@@ -45,11 +45,7 @@
 > en el teléfono, validación E2E completa en emulador y portabilidad del guardián
 > a Node/Linux para CI.
 >
-> **Deuda restante vigente:** autenticación remota e identidad
-> verificada (02, 11), upsert por usuario en Supabase (requiere identidad
-> remota), recuperación de contraseña (10), resolución de
-> conflictos offline (12), firma release para Play Store, Quality Gate
-> bloqueante, dependencias bloqueadas por peers y `npm ci` lento.
+> **Deuda restante vigente:** **A1 (autenticación remota con Supabase Auth)** implementado y validado en Integration el 28/12/2026 (ver sección A1 al final); quedan: recuperación de contraseña (10, Fase 2), resolución de conflictos offline (12), firma release para Play Store, Quality Gate bloqueante, dependencias bloqueadas por peers y `npm ci` lento.
 > Incidencias abiertas conocidas de este ciclo:
 > - Aviso cosmético del builder de pruebas de Angular 22 sobre
 >   `polyfills.ts`/`zone-flags.ts` (resuelto el 23/12/2026) (el archivo sí entra en el bundle).
@@ -420,13 +416,10 @@ Alta
 
 
 
-Pendiente en la parte remota. Supabase REST está configurado y la app inserta
-encuestas, simulaciones y certificados (`ApiService`), pero no hay autenticación
-remota ni autorización por identidad. `supabase/schema.sql` solo define las
-tablas `surveys`, `simulations` y `certificates` con permisos de `insert` para
-`anon`/`authenticated` (`with check (true)`), sin tabla de usuarios ni políticas
-por usuario. La autenticación actual es local (perfil con PBKDF2 en Secure
-Storage) y la gestión de tokens remota corresponde a la Incidencia 11.
+Pendiente en la parte remota.
+Supabase REST está configurado y la app inserta encuestas, simulaciones y certificados (`ApiService`).
+Desde A1 (28/12/2026, Integration) sí existe autenticación remota con Supabase Auth: las escrituras se firman con el JWT de la sesión y llevan `user_id = auth.uid()`; `supabase/schema.sql` aplica RLS con `auth.uid() = user_id` para `authenticated` y retira todos los permisos a `anon` (ver la sección A1 al final).
+La lectura multiusuario (`SELECT` por usuario) y la recuperación de contraseña quedan para Fase 2.
 
 
 
@@ -477,9 +470,11 @@ remota y la autorización por identidad siguen pendientes
 
 
 
-Existe un backend Supabase funcional para la recepción de datos académicos,
-pero todavía no existe autenticación remota ni un modelo de autorización
-multiusuario completo.
+Existe un backend Supabase funcional para la recepción de datos académicos.
+Desde A1 (28/12/2026, Integration) existe autenticación remota (Supabase Auth) y
+autorización por identidad (`auth.uid() = user_id` con RLS): las escrituras van
+firmadas con el JWT de la sesión. La lectura por usuario (SELECT) queda para
+Fase 2.
 
 
 
@@ -888,10 +883,11 @@ Resuelto y verificado por GitHub Actions (CI 48171040965): lint, 30 pruebas,
 build de producción y Docker smoke test pasaron. Se agregaron pruebas de inicio
 de sesión, generación de certificados y acceso SQL; las suites existentes cubren
 registro, redacción de datos sensibles, sesiones y sincronización offline.
-Actualizado el 25/12/2026: la suite tiene **249 pruebas** con **95.97 %** de
-cobertura de líneas (meta ≥ 95 %), lint limpio y `npm audit` en 0; en la rama
-`chore/tech-debt-batch` se sumaron las pruebas de idempotencia de
-sincronización y de cierre de conexiones SQLite, y en `test/e2e-idempotency` se
+Actualizado el 28/12/2026: la suite tiene **463 pruebas** (119 de scripts + 344
+Angular; última corrida local: 93.41 % sentencias, 86.41 % ramas, 89.36 %
+funciones y 94.04 % líneas), lint limpio y `npm audit` en 0. Incluye las pruebas
+de A1 (Supabase Auth, JWT, RLS, cola por identidad), idempotencia de
+sincronización y cierre de conexiones SQLite; en `test/e2e-idempotency` se
 añadió la prueba de reemplazo de clase de tamaño de texto en Configuración.
 
 
@@ -1232,9 +1228,9 @@ Baja
 
 Resuelta: el botón global «Salir» solicita confirmación; cancelar mantiene la
 sesión y confirmar la cierra, muestra "Sesión cerrada" y redirige a `/login`.
-Cubierto por `app.component.spec.ts` con Vitest. La suite actual (249 pruebas,
-Chrome real mediante Playwright) queda en verde; la nota histórica sobre
-Karma/ChromeHeadless ya no aplica.
+Cubierto por `app.component.spec.ts` con Vitest. La suite actual (463 pruebas:
+119 de scripts + 344 de Angular, Chrome real mediante Playwright) queda en verde;
+la nota histórica sobre Karma/ChromeHeadless ya no aplica.
 
 
 
@@ -1304,8 +1300,7 @@ el hash PBKDF2-SHA256 (100 000 iteraciones) con salt y el **cambio de contraseñ
 local** desde Configuración (`StorageService.changePassword`: verifica la actual,
 valida la nueva, genera un salt nuevo y re-hashea; `configuracion.page.ts` con
 formulario y pruebas en `storage.service.spec.ts` y `configuracion.page.spec.ts`).
-Falta la **recuperación** de contraseña, que depende de la autenticación remota
-(Incidencias 02/11).
+Falta la **recuperación** de contraseña (Fase 2; el cambio de contraseña remoto con sesión ya está implementado en A1 y validado en Integration).
 
 
 
@@ -1339,7 +1334,7 @@ Falta la **recuperación** de contraseña, que depende de la autenticación remo
 
 
 
-- Recuperación contraseña (requiere autenticación remota, Incidencias 02/11).
+- Recuperación de contraseña (Fase 2 / A4 pospuesta).
 
 
 
@@ -1571,7 +1566,7 @@ PWA incompleta.
 
 
 
-Pendiente en la parte remota: autenticación remota, identidad verificada y tokens (Incidencias 02 y 11). La escritura de encuestas, simulaciones y certificados en Supabase REST está operativa.
+A1 (28/12/2026): autenticación remota con Supabase Auth implementada y validada en Integration (JWT por sesión, `user_id = auth.uid()`, RLS). La escritura de encuestas, simulaciones y certificados en Supabase REST está operativa. Pendiente: recuperación de contraseña (Fase 2) y promoción a Laboratory/main (G5).
 
 
 
@@ -1772,12 +1767,14 @@ Actualmente no existen defectos críticos que impidan el funcionamiento general 
 
 ---
 
-# A1 — Autenticación remota (Supabase Auth) — estado 27/12/2026
+# A1 — Autenticación remota (Supabase Auth) — estado 28/12/2026
 
 > Rama `feat/supabase-auth` (desde `origin/Integration`). Diseño de referencia:
 > `diseno-a1-supabase-auth-v10.md` (APROBADO Y CERRADO). Fases 1.1–1.7
-> completadas en código; despliegue a Integration (1.8) y SQL (1.10, G2)
-> pendientes de aprobación.
+> completadas en código; **desplegado en Integration** (build Jenkins #62,
+> commit `40aac51`, puerto 8082); **SQL 6.1 ampliado aplicado y verificado en
+> Integration** (G2, 28/12/2026); **C1 ejecutado en dos etapas** y **E2E web +
+> APK (teléfono y emulador) en verde**.
 
 ## Implementado (código + pruebas)
 
@@ -1800,18 +1797,83 @@ Actualmente no existen defectos críticos que impidan el funcionamiento general 
 - **1.7** `supabase/schema.sql` actualizado al esquema objetivo (user_id +
   RLS cerrada); `docs/17` y `docs/19` actualizados.
 
+## Validación real en Integration (28/12/2026) — proyecto `veuiarvqulhtufdedbay`
+
+- **G2 · SQL 6.1 ampliado**: aplicado en Integration y verificado. Evidencias:
+  `evidencias/rls-precheck-integration-2026-12-27.md` y
+  `evidencias/rls-postcheck-integration-2026-12-28.md`. Resultado: 3 políticas
+  `Users insert own surveys|simulations|certificates` con `auth.uid() = user_id`,
+  0 políticas anónimas, `anon` sin privilegios, `authenticated` solo `INSERT`,
+  RLS activa y `user_id uuid` en las 3 tablas. `supabase/schema.sql` alineado
+  con la migración aplicada.
+- **C1 · Supabase Auth real**:
+  - 1.ª corrida (28/12, `e2e.1798454644917@example.com`): Supabase rechazó el
+    dominio `example.com` (`email_address_invalid`); se confirmó `invalid_credentials`
+    ambiguo (contraseña incorrecta vs usuario inexistente) y `updateUser` sin
+    sesión → «Auth session missing!».
+  - Configuración real observada: **Confirm email ON** (el diseño v10 D4 asumía
+    OFF; no se desactiva). C1 se ejecutó en dos etapas:
+    - **Etapa A** (`--etapa A`, 13:51 UTC): `signup-nuevo` HTTP 200; usuario
+      creado, correo pendiente; `utilizable=false`; 9 casos omitidos. Registro de
+      limpieza previo → `pendiente-limpieza`.
+    - Confirmación manual en Gmail: `email_confirmed_at = 2026-12-28 13:55:32.456508+00`.
+    - **Etapa B** (`--etapa B`, 14:05 UTC): `signin-correcto` 200 (sesión),
+      `signin-incorrecto` 400 `invalid_credentials`, `signin-inexistente` 400
+      `invalid_credentials`, `updateUser-con-sesion` 200,
+      `updateUser-sin-sesion` 400 «Auth session missing!», `rate-limit-1/2`
+      400 `invalid_credentials` (sin 429).
+  - Limitaciones documentadas:
+    - `signup-existente` (validado 28/12/2026 con el alias ya existente): Supabase
+      responde **HTTP 200** con usuario ofuscado (`identities: []`), sin error →
+      `cuentaExistente: true`, `usuarioCreado: false`
+      (`evidencias/c1-signup-existente-2026-12-28.md`). Es exactamente lo que
+      detecta la corrección de `SupabaseAuthGateway.signUp`.
+    - `idempotencia-signup`: el signUp repetido sobre el alias no crea otro usuario
+      (respuesta ofuscada). Conteo esperado en `auth.users`: 1.
+    - HTTP 429 real no apareció en C1 (no se provoca a propósito); la 1.ª corrida
+      observó el código real `over_email_send_rate_limit` y la lógica 429/rate-limit
+      está cubierta por unitarias y simulación.
+  - Evidencias: `evidencias/auth-responses-integration-etapa-{a,b}.json`,
+    `evidencias/auth-error-codes-etapa-{a,b}.md`,
+    `evidencias/e2e-auth-users-pending-cleanup.json`,
+    `evidencias/c1-signup-existente-2026-12-28.md`.
+- **Corrección app**: `SupabaseAuthGateway.signUp` detecta el usuario ofuscado
+  (`identities: []` = Confirm email ON + email existente) y devuelve
+  `user_already_exists` → `altaCuenta()` marca `RESTRINGIDO` en vez de `VINCULADA`
+  con un UUID falso.
+- **E2E web (A1)**: 44/44 checks OK (`RESULTADO: OK`), 9 POST 201 (surveys 3,
+  simulations 4, certificates 2), 2 identidades (cuenta principal y alias
+  `+usuario2`), 0 errores de consola/página, checks A1 OK (JWT propio, `user_id =
+  sub = remoteUserId`, negativas RLS anónimo/SELECT autenticado/`user_id` ajeno,
+  logout). Después se añadieron el check explícito W6 (cambio de usuario) y el
+  script `scripts/e2e-auth-offline.mjs` (W1–W4, W13, W18 parcial), pendientes de
+  ejecutar.
+- **E2E APK (A1)**: 44/44 checks OK en teléfono TECNO KN8 (Android 16) y en
+  emulador Pixel_6 (Android 17); 9 POST 201 por dispositivo; checks A1 OK. Se
+  añadieron después W6, force-stop/relanzamiento y logcat sin fatales (47 checks,
+  pendientes de ejecutar).
+- **Pruebas locales**: 119 en scripts + 344 Angular = **463**; simulación local de
+  C1 en dos etapas: 7 escenarios × 10 casos.
+
 ## Deuda restante (A1)
 
-- **SQL 6.1 (G2)**: `user_id uuid` + índices + RLS cerrada + revoke anon.
-  Aprobación independiente pendiente; hasta entonces los POST con `user_id`
-  fallan y los elementos esperan en cola (sin pérdida, retraso documentado).
-- **Promoción**: PR manual a Integration (1.8), Jenkins → 8082, luego E2E
-  (1.12–1.14) y promoción a Laboratory/main con aprobación G5.
+- **Laboratory y main**: sin migración SQL ni pruebas A1 todavía; se harán en la
+  promoción (G5) con su pre-check y aprobación G2 propios.
+- **Limpieza manual** (hallazgo F): en Integration quedaron filas de prueba con
+  las cuentas E2E (`ovanequi.integration.e2e@gmail.com` y
+  `ovanequi.integration.e2e+usuario2@gmail.com`) y 2 usuarios Auth pendientes en
+  Authentication → Users; registro en `evidencias/e2e-auth-users-pending-cleanup.json`.
+- **Confirm email ON** (diferencia con D4 del diseño v10): se mantiene activado;
+  C1 se ejecuta en dos etapas (registro → confirmación manual → autenticación).
+- **Contraseña E2E**: por decisión del usuario (28/12/2026), **no se cambia** mientras
+  la aplicación esté en desarrollo. Se usa la contraseña vigente de Supabase Auth por
+  `OVA_E2E_PASSWORD_<AMBIENTE>` (no en Git/logs/evidencias). Nota: el valor actual
+  coincide con la constante sintética `CONTRASENAS_CAPTURA.nueva` de
+  `scripts/lib/auth-probe-flow.mjs`; antes de abrir el repositorio o pasar a producción
+  habrá que rotarla.
 - **Recuperación de contraseña** (reset por email): Fase 2 (A4 pospuesta).
 - **Resolución de conflictos offline** (12): sin versionado/conflictos.
 - **RLS por email** descartada (Plan B); `user_id` es el diseño principal.
-- **Limpieza de datos de prueba** `e2e.*@example.com` en Supabase: manual,
-  hallazgo F (la hace el usuario).
-- **Escenarios W/A** (W1–W16, A-P1..) se integran en las suites E2E al
-  ejecutarlas contra Integration (1.12–1.14).
+- **Cambios locales sin push/PR** en `feat/supabase-auth` (2 commits locales:
+  `1b7f0f6`, `cba582c`).
 

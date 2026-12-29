@@ -5,6 +5,15 @@ El E2E web valida la aplicación Angular/Ionic desplegada en un navegador; esta
 prueba valida **la APK real instalada** en Android, con la WebView de Capacitor y
 el almacenamiento nativo de la aplicación (SQLite y Secure Storage).
 
+> **A1 (28/12/2026)**: las suites E2E ejecutan los 40 pasos originales + checks
+> A1 (JWT propio con `user_id = sub = remoteUserId`, negativas RLS incluido
+> SELECT autenticado, todas las escrituras con JWT propio y 2 identidades,
+> cambio de usuario W6, logout sin `sb-*-auth-token`). Corrida validada en
+> Integration con la APK `1.0.319-integration` (commit `40aac51`): **44/44 OK**
+> en TECNO KN8 y en emulador `Pixel_6`; después se añadieron el check W6, el de
+> force-stop/relanzamiento y el de logcat sin fatales (**47 checks**, pendientes de
+> ejecutar). Ver «Datos y archivos que deja la prueba».
+
 Estado al **24 de diciembre de 2026**: validado en un teléfono físico **TECNO KN8**
 (Android 16, SDK 36) con la APK `1.0.293-integration` (versionCode `293`, commit
 `eb9cece` de `Integration`): **40/40 pasos OK**, `RESULTADO: OK`, código de salida
@@ -757,13 +766,26 @@ Cada corrida escribe **datos ficticios reales en el Supabase del ambiente de la
 APK** (en las corridas citadas, Integration `veuiarvqulhtufdedbay`), con datos
 ficticios y RLS intacto:
 
-- dos usuarios de prueba (`e2e.<marca-de-tiempo>@example.com` y
-  `e2e.<marca-de-tiempo>.b@example.com`, más su perfil local/nativo y registro de
-  usuario asociado);
+- dos usuarios de prueba: la cuenta Gmail E2E del ambiente
+  (`ovanequi.integration.e2e@gmail.com` en Integration) y su alias `+usuario2`
+  (`ovanequi.integration.e2e+usuario2@gmail.com`), más su perfil local/nativo y
+  registro de usuario asociado. La contraseña vigente de Supabase Auth se
+  suministra por `OVA_E2E_PASSWORD_<AMBIENTE>` y nunca se guarda en el repo ni
+  en evidencias;
 - **3 filas en `surveys`** (A `si/si`, A `no/no` y B `si/si`);
 - **4 filas en `simulations`** (dos de `50000` y dos de `25000`: las simulaciones
   son historial y a propósito no se deduplican por contenido);
 - **2 filas en `certificates`** (original y con nombre/fecha editados).
+
+Los checks A1 de la APK verifican además que cada `POST` lleva Bearer JWT (no la
+clave publishable), que `user_id` = `sub` = `remoteUserId`, que INSERT/SELECT
+anónimos, SELECT autenticado e INSERT con `user_id` ajeno son rechazados, que el
+cambio de usuario registra `auth: sesion-anterior-cerrada` (W6), que la sesión
+local y remota persiste tras `force-stop` y relanzamiento, que el `logcat` no
+contiene `FATAL EXCEPTION` de la APK y que tras el logout no queda
+`sb-*-auth-token` en la WebView. Antes de escribir `resumen.json` y
+`logs-aplicacion.json` se verifica P8 (sin contraseña, clave publishable, JWT ni
+tokens).
 
 Nunca se usa ni se guarda en el repo la Secret Key de Supabase: la aplicación usa
 sus credenciales públicas (`anon` / publishable) y las políticas RLS habituales.
@@ -813,7 +835,9 @@ No uses `rm -f /sdcard/Download/certificado-nequi*` a ciegas en un teléfono de
 desarrollo/personal: ahí pueden estar PDF generados manualmente en otras fechas.
 Las filas de prueba de Supabase se pueden borrar desde el **dashboard de Supabase**
 del ambiente (tablas `surveys`, `simulations`, `certificates`), filtrando por la
-columna `user_email` con los correos `e2e.*@example.com` de las corridas.
+columna `user_email` con los correos `e2e.*@example.com` de las corridas
+anteriores, o con las cuentas A1 `ovanequi.integration.e2e@gmail.com` y
+`ovanequi.integration.e2e+usuario2@gmail.com` en Integration.
 
 ## Solución de problemas
 

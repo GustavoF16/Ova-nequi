@@ -705,12 +705,14 @@ POST {apiUrl}/certificates
 La URL debe terminar en `/rest/v1`. La clave permitida en la app es únicamente
 la clave pública `anon`; nunca se debe incluir `service_role`.
 
-El esquema está en [`supabase/schema.sql`](../supabase/schema.sql). Incluye los
-permisos `INSERT` para los roles `anon` y `authenticated`, además de RLS para
-los tres recursos. Esta configuración permite la demostración actual, pero
-`user_email` todavía proviene del cliente y no es una identidad autorizada.
-La autenticación remota, políticas por usuario, recuperación de contraseña,
-idempotencia persistente y tokens de servidor son fases posteriores.
+El esquema está en [`supabase/schema.sql`](../supabase/schema.sql). Desde A1
+(28/12/2026, Integration) la migración SQL 6.1 ampliada está aplicada:
+`user_id uuid` en las tres tablas, RLS con `auth.uid() = user_id` solo para
+`authenticated`, `anon` sin privilegios sobre las tablas y solo `INSERT` para
+`authenticated`. Las escrituras se firman con el JWT de Supabase Auth y llevan
+`user_id = auth.uid()`; `user_email` sigue siendo informativo. La recuperación
+de contraseña y la lectura por usuario (SELECT) quedan para Fase 2. Detalle en
+la sección A1 de [17 - Known Issues](./17-known-issues-and-tech-debt.md).
 
 ### Protección contra duplicados
 
@@ -771,12 +773,10 @@ pero deben tratarse como deuda técnica separada.
 
 ## Límites actuales
 
-1. No existe autenticación remota.
-2. La autenticación remota y la autorización por identidad aún no están
-   implementadas.
+1. La autenticación remota (A1, Supabase Auth) está implementada en Integration (28/12/2026); Laboratory y main aún no tienen la migración SQL ni las pruebas A1 (se harán en la promoción G5).
+2. La autorización por identidad en escrituras está implementada (`auth.uid() = user_id` con RLS); la lectura por usuario (SELECT) y la recuperación de contraseña quedan para Fase 2.
 3. La APK es debug y no está firmada para distribución.
-4. El API actual acepta `user_email` como dato enviado por el cliente; esto no
-   debe considerarse control de autorización para producción.
+4. `user_email` sigue siendo un dato informativo enviado por el cliente; la autorización real es `user_id = auth.uid()`.
 5. La PWA tiene artefactos generados y debe validarse en un servidor HTTPS real.
 6. El backend debe diseñar idempotencia persistente y autorización antes de
    un uso multiusuario real.
@@ -787,7 +787,7 @@ pero deben tratarse como deuda técnica separada.
 ## Orden recomendado para continuar
 
 1. Mantener el proyecto Supabase Free y revisar su uso mensual.
-2. Añadir autenticación remota y autorización basada en identidad.
+2. Promover A1 a Laboratory y main (pre-check, aprobación G2, SQL y pruebas A1 propios) y completar Fase 2 (recuperación de contraseña, SELECT por usuario).
 3. Diseñar idempotencia persistente para reintentos y recuperación de fallos.
 4. Validar la PWA en HTTPS real y añadir pruebas E2E.
 5. Preparar firma release y distribución únicamente si el proyecto lo requiere.

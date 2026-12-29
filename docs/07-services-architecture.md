@@ -654,8 +654,11 @@ Preparado pero no instalado.
 ## Backend
 
 Supabase REST está configurado para sincronizar los tres recursos de la app.
-No existe autenticación remota y `user_email` aún se origina en el cliente, por
-lo que no equivale a autorización de identidad para producción.
+Desde A1 (28/12/2026, Integration) existe autenticación remota con Supabase Auth:
+las escrituras se firman con el JWT de la sesión y llevan `user_id = auth.uid()`,
+y RLS solo permite insertar filas propias (`auth.uid() = user_id`); `anon` no
+tiene permisos sobre las tablas. `user_email` sigue siendo informativo. Si no hay
+sesión remota, la cola local espera (reglas R1–R4).
 
 ---
 

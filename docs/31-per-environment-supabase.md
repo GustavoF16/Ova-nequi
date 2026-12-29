@@ -100,7 +100,9 @@ Quién define `OVA_ENVIRONMENT`:
   variables `SUPABASE_URL`/`SUPABASE_ANON_KEY`.
 - Lint limpio, **226 pruebas** y build en verde (cobertura de líneas
   96.39 % y sentencias 95.49 % tras ampliar las pruebas de `logging`,
-  `storage`, `network` y `app.component`).
+  `storage`, `network` y `app.component`). *(Cifras de esa fecha; estado
+  actual de pruebas en [16 - Testing Strategy](./16-testing-strategy.md): 463
+  pruebas.)*
 - Nota de diagnóstico: la raíz `/rest/v1/` responde 401 incluso con claves
   válidas; para validar una clave se usa una tabla inexistente (404 = clave
   válida, 401 = clave inválida).
