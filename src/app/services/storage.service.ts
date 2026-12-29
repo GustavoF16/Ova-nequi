@@ -1098,6 +1098,36 @@ export class StorageService implements RemoteStateStore {
     await this.saveValue(this.passwordMaterialKey(email), state);
   }
 
+  /**
+   * A4 — Tras restablecer la contraseña por recuperación (enlace del correo),
+   * alinea el hash local si el perfil existe en este dispositivo y limpia los
+   * estados de contraseña pendientes.
+   * Devuelve true si existía el perfil local.
+   */
+  async actualizarPasswordLocalTrasRecuperacion(email: string, newPassword: string): Promise<boolean> {
+    if (!email) {
+      return false;
+    }
+
+    const profile = await this.loadUserProfile(email);
+    if (!profile) {
+      return false;
+    }
+
+    const { salt, hash } = await this.hashPassword(newPassword);
+    await this.saveUserProfile({
+      ...profile,
+      email,
+      salt,
+      passwordHash: hash,
+      password: undefined
+    });
+    await this.savePasswordState(email, 'IDLE');
+    await this.saveMaterialState(email, null);
+    await this.removeValue(this.passwordPendingKey(email));
+    return true;
+  }
+
   async loadPendingSyncQueue(): Promise<PendingSyncItem[]> {
     const value = await this.loadValue(this.pendingSyncItemsKey);
     if (!value) return [];

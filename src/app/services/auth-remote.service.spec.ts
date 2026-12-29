@@ -17,9 +17,12 @@ class FakeGateway implements AuthGateway {
   signInResult: AuthGatewayResult = { ok: false, error: new TypeError('Failed to fetch') };
   signUpResult: AuthGatewayResult = { ok: false, error: new TypeError('Failed to fetch') };
   updateResult: AuthGatewayResult = { ok: false, error: new TypeError('Failed to fetch') };
+  resetResult: AuthGatewayResult = { ok: true };
   sessionUserId: string | null = null;
+  sessionEmail: string | null = null;
   signInCalls = 0;
   signOutCalls = 0;
+  resetCalls = 0;
   signOutError: Error | null = null;
 
   async signIn(): Promise<AuthGatewayResult> {
@@ -43,13 +46,18 @@ class FakeGateway implements AuthGateway {
     return this.updateResult;
   }
 
+  async resetPasswordForEmail(): Promise<AuthGatewayResult> {
+    this.resetCalls++;
+    return this.resetResult;
+  }
+
   async getSessionUserId(): Promise<string | null> {
     return this.sessionUserId;
   }
 
   async getSession(): Promise<AuthSession | null> {
     return this.sessionUserId
-      ? { userId: this.sessionUserId, accessToken: 'jwt-falso' }
+      ? { userId: this.sessionUserId, accessToken: 'jwt-falso', email: this.sessionEmail }
       : null;
   }
 }
@@ -373,5 +381,44 @@ describe('AuthRemoteService', () => {
 
     expect(await service.vincular(EMAIL, 'Secreta-123')).toBe('VINCULADA');
     expect(eventos.some(e => e.evento === 'signout-previo-omitido')).toBe(true);
+  });
+
+  // ------------------------------------------------------------------
+  // A4 — Recuperación de contraseña (reset por email)
+  // ------------------------------------------------------------------
+  it('A4: solicita el correo de recuperación y devuelve true si Supabase lo acepta', async () => {
+    const { gateway, service } = crear();
+    gateway.resetResult = { ok: true };
+
+    expect(await service.solicitarRecuperacionPassword(EMAIL)).toBe(true);
+    expect(gateway.resetCalls).toBe(1);
+  });
+
+  it('A4: si falla la solicitud devuelve false y registra el error sin datos sensibles', async () => {
+    const { gateway, service, eventos } = crear();
+    gateway.resetResult = { ok: false, error: { code: 'over_email_send_rate_limit' } };
+
+    expect(await service.solicitarRecuperacionPassword(EMAIL)).toBe(false);
+    expect(eventos.some(e => e.evento === 'recuperacion-error')).toBe(true);
+  });
+
+  it('A4: expone la sesión remota (con email) y permite cerrarla', async () => {
+    const { gateway, service } = crear();
+    gateway.sessionUserId = UUID;
+    gateway.sessionEmail = EMAIL;
+
+    expect(await service.sesionRemota()).toEqual({
+      userId: UUID,
+      accessToken: 'jwt-falso',
+      email: EMAIL
+    });
+
+    await service.cerrarSesionRemota();
+    expect(gateway.signOutCalls).toBe(1);
+  });
+
+  it('A4: sin sesión remota devuelve null y no lanza', async () => {
+    const { service } = crear();
+    expect(await service.sesionRemota()).toBeNull();
   });
 });

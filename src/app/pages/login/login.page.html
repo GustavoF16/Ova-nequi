@@ -51,6 +51,13 @@
         }
 
         <div class="page-help">
+          <button
+            type="button"
+            class="link-recuperar"
+            (click)="recuperarContrasena()"
+            [disabled]="recuperando()">
+            ¿Olvidaste tu contraseña?
+          </button>
           <p>
             ¿No tienes una cuenta?
             <a routerLink="/register">Crear cuenta</a>

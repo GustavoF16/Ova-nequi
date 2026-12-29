@@ -81,11 +81,28 @@ export class SupabaseAuthGateway implements AuthGateway {
     return { ok: true, userId: data.user?.id };
   }
 
+  /** A4: envía el correo de recuperación; el enlace vuelve a /recuperar. */
+  async resetPasswordForEmail(email: string): Promise<AuthGatewayResult> {
+    const redirectTo = typeof globalThis.location !== 'undefined'
+      ? `${globalThis.location.origin}/recuperar`
+      : undefined;
+    const { error } = await this.client.auth.resetPasswordForEmail(
+      email,
+      redirectTo ? { redirectTo } : undefined
+    );
+
+    if (error) {
+      return { ok: false, error: { code: error.code, message: error.message } };
+    }
+
+    return { ok: true };
+  }
+
   async getSessionUserId(): Promise<string | null> {
     return (await this.getSession())?.userId ?? null;
   }
 
-  async getSession(): Promise<{ userId: string; accessToken: string } | null> {
+  async getSession(): Promise<{ userId: string; accessToken: string; email?: string | null } | null> {
     // getSession() de supabase-js refresca el token vencido automáticamente
     // (autoRefreshToken): la firma de escritura siempre sale vigente.
     const { data } = await this.client.auth.getSession();
@@ -95,7 +112,11 @@ export class SupabaseAuthGateway implements AuthGateway {
       return null;
     }
 
-    return { userId: session.user.id, accessToken: session.access_token };
+    return {
+      userId: session.user.id,
+      accessToken: session.access_token,
+      email: session.user.email ?? null
+    };
   }
 }
 
