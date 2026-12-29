@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_ENV } from '../../environments/supabase-env';
+import { leerCaptchaToken } from '../utils/captcha';
 import { AUTH_GATEWAY, AuthGateway, AuthGatewayResult } from './auth-remote.service';
 
 /**
@@ -31,7 +32,12 @@ export class SupabaseAuthGateway implements AuthGateway {
   }
 
   async signUp(email: string, password: string): Promise<AuthGatewayResult> {
-    const { data, error } = await this.client.auth.signUp({ email, password });
+    const captchaToken = leerCaptchaToken();
+    const { data, error } = await this.client.auth.signUp({
+      email,
+      password,
+      ...(captchaToken ? { options: { captchaToken } } : {})
+    });
 
     if (error) {
       return { ok: false, error: { code: error.code, message: error.message } };
@@ -52,7 +58,12 @@ export class SupabaseAuthGateway implements AuthGateway {
   }
 
   async signIn(email: string, password: string): Promise<AuthGatewayResult> {
-    const { data, error } = await this.client.auth.signInWithPassword({ email, password });
+    const captchaToken = leerCaptchaToken();
+    const { data, error } = await this.client.auth.signInWithPassword({
+      email,
+      password,
+      ...(captchaToken ? { options: { captchaToken } } : {})
+    });
 
     if (error) {
       return { ok: false, error: { code: error.code, message: error.message } };
@@ -86,9 +97,14 @@ export class SupabaseAuthGateway implements AuthGateway {
     const redirectTo = typeof globalThis.location !== 'undefined'
       ? `${globalThis.location.origin}/recuperar`
       : undefined;
+    const captchaToken = leerCaptchaToken();
+    const opciones = {
+      ...(redirectTo ? { redirectTo } : {}),
+      ...(captchaToken ? { captchaToken } : {})
+    };
     const { error } = await this.client.auth.resetPasswordForEmail(
       email,
-      redirectTo ? { redirectTo } : undefined
+      Object.keys(opciones).length > 0 ? opciones : undefined
     );
 
     if (error) {

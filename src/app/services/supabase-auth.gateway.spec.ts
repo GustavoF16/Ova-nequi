@@ -17,7 +17,7 @@ function crearGatewayConSignUp(signUp: AsyncMock): SupabaseAuthGateway {
 }
 
 describe('SupabaseAuthGateway.signUp', () => {
-  it('devuelve ok con el userId cuando Supabase crea el usuario (identities no vacío)', async () => {
+  it('devuelve ok con el userId cuando Supabase crea el usuario (identities no vacÃ­o)', async () => {
     const signUp = vi.fn().mockResolvedValue({
       data: { user: { id: 'uuid-real', identities: [{ provider: 'email' }] }, session: null },
       error: null
@@ -57,7 +57,7 @@ describe('SupabaseAuthGateway.signUp', () => {
     });
   });
 
-  it('no trata como existente un usuario nuevo aunque no haya sesión (confirmación ON)', async () => {
+  it('no trata como existente un usuario nuevo aunque no haya sesiÃ³n (confirmaciÃ³n ON)', async () => {
     const signUp = vi.fn().mockResolvedValue({
       data: { user: { id: 'uuid-nuevo', identities: [{ provider: 'email' }] }, session: null },
       error: null
@@ -85,7 +85,7 @@ describe('SupabaseAuthGateway.signUp', () => {
 });
 
 describe('SupabaseAuthGateway.resetPasswordForEmail', () => {
-  it('envía el correo de recuperación con redirectTo /recuperar', async () => {
+  it('envÃ­a el correo de recuperaciÃ³n con redirectTo /recuperar', async () => {
     const resetPasswordForEmail = vi.fn().mockResolvedValue({ data: {}, error: null });
     const gateway = crearGateway({ resetPasswordForEmail });
 
@@ -111,7 +111,7 @@ describe('SupabaseAuthGateway.resetPasswordForEmail', () => {
 });
 
 describe('SupabaseAuthGateway.getSession', () => {
-  it('devuelve userId, accessToken y email de la sesión vigente', async () => {
+  it('devuelve userId, accessToken y email de la sesiÃ³n vigente', async () => {
     const getSession = vi.fn().mockResolvedValue({
       data: {
         session: {
@@ -130,10 +130,70 @@ describe('SupabaseAuthGateway.getSession', () => {
     });
   });
 
-  it('sin sesión devuelve null', async () => {
+  it('sin sesiÃ³n devuelve null', async () => {
     const getSession = vi.fn().mockResolvedValue({ data: { session: null }, error: null });
     const gateway = crearGateway({ getSession });
 
     expect(await gateway.getSession()).toBeNull();
+  });
+});
+
+describe('SupabaseAuthGateway CAPTCHA opcional', () => {
+  afterEach(() => {
+    delete (globalThis as Record<string, unknown>)['__OVA_CAPTCHA_TOKEN__'];
+  });
+
+  it('sin token global no aÃ±ade options al signUp/signIn', async () => {
+    const signUp = vi.fn().mockResolvedValue({
+      data: { user: { id: 'uuid', identities: [{ provider: 'email' }] }, session: null },
+      error: null
+    });
+    const signInWithPassword = vi.fn().mockResolvedValue({
+      data: { user: { id: 'uuid' }, session: null },
+      error: null
+    });
+    const gateway = crearGateway({ signUp, signInWithPassword });
+
+    await gateway.signUp('a@example.com', 'Clave1234');
+    await gateway.signIn('a@example.com', 'Clave1234');
+
+    expect(signUp).toHaveBeenCalledWith({ email: 'a@example.com', password: 'Clave1234' });
+    expect(signInWithPassword).toHaveBeenCalledWith({ email: 'a@example.com', password: 'Clave1234' });
+  });
+
+  it('con token global lo envÃ­a como options.captchaToken en signUp y signIn', async () => {
+    (globalThis as Record<string, unknown>)['__OVA_CAPTCHA_TOKEN__'] = 'token-captcha';
+    const signUp = vi.fn().mockResolvedValue({
+      data: { user: { id: 'uuid', identities: [{ provider: 'email' }] }, session: null },
+      error: null
+    });
+    const signInWithPassword = vi.fn().mockResolvedValue({
+      data: { user: { id: 'uuid' }, session: null },
+      error: null
+    });
+    const gateway = crearGateway({ signUp, signInWithPassword });
+
+    await gateway.signUp('a@example.com', 'Clave1234');
+    await gateway.signIn('a@example.com', 'Clave1234');
+
+    expect(signUp).toHaveBeenCalledWith({
+      email: 'a@example.com', password: 'Clave1234', options: { captchaToken: 'token-captcha' }
+    });
+    expect(signInWithPassword).toHaveBeenCalledWith({
+      email: 'a@example.com', password: 'Clave1234', options: { captchaToken: 'token-captcha' }
+    });
+  });
+
+  it('resetPasswordForEmail reenvÃ­a captchaToken y redirectTo cuando existen', async () => {
+    (globalThis as Record<string, unknown>)['__OVA_CAPTCHA_TOKEN__'] = 'token-captcha';
+    const resetPasswordForEmail = vi.fn().mockResolvedValue({ data: {}, error: null });
+    const gateway = crearGateway({ resetPasswordForEmail });
+
+    await gateway.resetPasswordForEmail('a@example.com');
+
+    expect(resetPasswordForEmail).toHaveBeenCalledWith('a@example.com', expect.objectContaining({
+      captchaToken: 'token-captcha',
+      redirectTo: expect.stringMatching(/\/recuperar$/)
+    }));
   });
 });
