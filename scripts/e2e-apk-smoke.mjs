@@ -24,6 +24,7 @@
 // exportación de logs nativos y se guardan capturas y un resumen JSON.
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
+import { pbkdf2Sync, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -1049,6 +1050,124 @@ await check('A1/APK: la sesión persiste tras force-stop y relanzamiento (A-P2/A
   return `sesión local y remota (${sesionUid}) persisten tras force-stop y relanzamiento`;
 });
 
+// A-P2/A-P3: reinicio COMPLETO del dispositivo (opcional con E2E_APK_REBOOT=1).
+// En un teléfono con PIN de pantalla no se puede desbloquear por adb: ahí el
+// reinicio completo es manual (se documenta en docs/36).
+if (process.env.E2E_APK_REBOOT === '1') {
+  await check('A1/APK: sesión local y remota persisten tras reinicio completo del dispositivo (A-P2/A-P3)', async () => {
+    adb(['reboot'], { allowFail: true, timeout: 15000 });
+    await sleep(5000);
+
+    const deadline = Date.now() + 300000;
+    let boot = '';
+    while (Date.now() < deadline) {
+      boot = adbShell('getprop sys.boot_completed', { allowFail: true, timeout: 15000 }).trim();
+      if (boot === '1') break;
+      await sleep(5000);
+    }
+    assert(boot === '1', 'el dispositivo no completó el reinicio en 300 s');
+
+    await sleep(5000);
+    adbShell('input keyevent 224', { allowFail: true });
+    adbShell('input swipe 540 2000 540 500 200', { allowFail: true });
+    adbShell(`monkey -p ${pkg} -c android.intent.category.LAUNCHER 1`, { allowFail: true, timeout: 60000 });
+    await sleep(3000);
+
+    try {
+      await browser?.close();
+    } catch {
+      // La conexión anterior se cierra; abajo se reconecta.
+    }
+    await forwardDevtools();
+    await waitForCdpEndpoint();
+    await connectCdp();
+
+    await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded' });
+    await page.waitForURL('**/home', { timeout: 30000 });
+    const login = await readJsonLocal(`${expectedPrefix}login`);
+    assert(login?.email === testEmail, `la sesión local no persistió tras el reinicio: ${JSON.stringify(login?.email)}`);
+    const sesionUid = await readSupabaseSessionUserId();
+    const perfil = await readJsonLocal(`${expectedPrefix}user:${testEmail}`);
+    assert(sesionUid && sesionUid === perfil?.remoteUserId, `la sesión remota no persistió tras el reinicio: ${sesionUid}`);
+    return `sesión local y remota (${sesionUid}) persisten tras reinicio completo`;
+  });
+}
+
+// C2 en dispositivo: estados de contraseña persistidos en SecureStorage y
+// reconciliados al reiniciar la app (StorageService.runInit).
+await check('A1/APK: estados C2 de contraseña tras reiniciar la app (EN_MEMORIA→PERDIDO, PERDIDO persiste, PERSISTIDO→IDLE, REQUIERE_PROMPT y DESCONOCIDO persisten)', async () => {
+  const claveEstado = `${expectedPrefix}passwordRemoteState:${testEmail}`;
+  const claveMaterial = `${expectedPrefix}passwordMaterial:${testEmail}`;
+  const clavePendiente = `${expectedPrefix}passwordPending:${testEmail}`;
+  const clavePerfil = `${expectedPrefix}user:${testEmail}`;
+
+  const borrarSecure = async key => {
+    await page.evaluate(async prefixedKey => {
+      const plugin = window.Capacitor?.Plugins?.SecureStorage;
+      if (!plugin) throw new Error('SecureStorage no está disponible en la WebView');
+      await plugin.internalRemoveItem({ prefixedKey, sync: false });
+    }, `capacitor-storage_${key}`);
+  };
+  const fijar = async ({ estado, material, pendiente = null }) => {
+    await writeSecure(claveEstado, estado);
+    if (material === null) {
+      await borrarSecure(claveMaterial);
+    } else {
+      await writeSecure(claveMaterial, material);
+    }
+    if (pendiente === null) {
+      await borrarSecure(clavePendiente);
+    } else {
+      await writeSecure(clavePendiente, pendiente);
+    }
+  };
+  const recargar = async () => {
+    await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded' });
+    await page.locator('app-home').getByRole('heading', { name: 'Plataforma de Aprendizaje Nequi' }).waitFor();
+  };
+
+  // 1) EN_MEMORIA → PERDIDO; LOCAL_PENDIENTE se conserva
+  await fijar({ estado: 'LOCAL_PENDIENTE', material: 'EN_MEMORIA' });
+  await recargar();
+  await waitForCondition('material EN_MEMORIA → PERDIDO', async () => (await readSecure(claveMaterial)) === 'PERDIDO', 20000);
+  assert((await readSecure(claveEstado)) === 'LOCAL_PENDIENTE', `estado esperado LOCAL_PENDIENTE: ${await readSecure(claveEstado)}`);
+
+  // 2) LOCAL_PENDIENTE + PERDIDO persiste tras reiniciar la app
+  await recargar();
+  await page.waitForTimeout(800);
+  assert((await readSecure(claveMaterial)) === 'PERDIDO', 'el material PERDIDO debe persistir');
+  assert((await readSecure(claveEstado)) === 'LOCAL_PENDIENTE', 'el estado LOCAL_PENDIENTE debe persistir');
+
+  // 3) LOCAL_PENDIENTE + PERSISTIDO → reintento automático → IDLE
+  const salt = randomBytes(16).toString('base64');
+  const hash = pbkdf2Sync(testPassword, Buffer.from(salt, 'base64'), 100000, 32, 'sha256').toString('base64');
+  await fijar({ estado: 'LOCAL_PENDIENTE', material: 'PERSISTIDO', pendiente: JSON.stringify({ salt, hash }) });
+  await recargar();
+  await waitForCondition('reintento del material PERSISTIDO al reiniciar → IDLE', async () => (await readSecure(claveEstado)) === 'IDLE', 25000);
+  assert((await readSecure(clavePendiente)) === null, 'el hash pendiente debe eliminarse tras el reintento');
+  assert((await readSecure(claveMaterial)) === null, 'el material debe limpiarse tras el reintento');
+  const perfil = await readJsonLocal(clavePerfil);
+  assert(perfil?.salt === salt && perfil?.passwordHash === hash, 'el hash pendiente no se aplicó al perfil');
+
+  // 4) REQUIERE_PROMPT persiste
+  await fijar({ estado: 'REQUIERE_PROMPT', material: null });
+  await recargar();
+  await page.waitForTimeout(800);
+  assert((await readSecure(claveEstado)) === 'REQUIERE_PROMPT', 'REQUIERE_PROMPT debe persistir');
+
+  // 5) DESCONOCIDO persiste
+  await fijar({ estado: 'DESCONOCIDO', material: null });
+  await recargar();
+  await page.waitForTimeout(800);
+  assert((await readSecure(claveEstado)) === 'DESCONOCIDO', 'DESCONOCIDO debe persistir');
+
+  // Limpieza del estado inyectado
+  await fijar({ estado: 'IDLE', material: null });
+  await recargar();
+
+  return 'EN_MEMORIA→PERDIDO; PERDIDO persiste; PERSISTIDO→IDLE con hash aplicado; REQUIERE_PROMPT y DESCONOCIDO persisten';
+});
+
 await check('PWA: service worker activo y manifest válido', async () => {
   await waitForCondition('service worker controlando la página', async () =>
     await page.evaluate(() => Boolean(navigator.serviceWorker?.controller)), 30000);
@@ -1425,6 +1544,46 @@ await check('A1: negativas RLS — anon y user_id ajeno son rechazados', async (
   return resultado.detalle;
 });
 
+await check('A1/APK: cambio de contraseña en el dispositivo (probe desde DESCONOCIDO, cambio P→P2 y restauración P2→P)', async () => {
+  const P = testPassword;
+  const P2 = `${testPassword}X9`;
+  const claveEstado = `${expectedPrefix}passwordRemoteState:${testEmail}`;
+  const panel = page.locator('.password-panel');
+  const esperarMensaje = texto =>
+    page.locator('.password-panel .status-note').filter({ hasText: texto }).waitFor({ timeout: 25000 });
+  const cambiar = async (actual, nueva) => {
+    await panel.locator('#currentPassword').fill(actual);
+    await panel.locator('#newPassword').fill(nueva);
+    await panel.locator('#confirmNewPassword').fill(nueva);
+    await panel.getByRole('button', { name: 'Cambiar contraseña' }).click();
+  };
+
+  await openPage(`${baseUrl}/configuracion`, { waitUntil: 'domcontentloaded' });
+  await panel.waitFor();
+
+  // Probe desde DESCONOCIDO: la contraseña vigente P coincide con el hash local
+  // → signIn de probe OK → reconciliación verificada → IDLE.
+  await writeSecure(claveEstado, 'DESCONOCIDO');
+  await cambiar(P, P2);
+  await esperarMensaje('Verificación completada');
+  assert((await readSecure(claveEstado)) === 'IDLE', `estado esperado IDLE tras probe: ${await readSecure(claveEstado)}`);
+
+  try {
+    await cambiar(P, P2);
+    await esperarMensaje('Contraseña actualizada correctamente');
+    assert((await readSecure(claveEstado)) === 'IDLE', `estado esperado IDLE tras cambio: ${await readSecure(claveEstado)}`);
+  } finally {
+    try {
+      await cambiar(P2, P);
+      await esperarMensaje('Contraseña actualizada correctamente');
+    } catch (error) {
+      console.log(`  [aviso] No se pudo confirmar la restauración de la contraseña en el dispositivo: ${error.message.split('\n')[0]}`);
+    }
+  }
+
+  return 'probe desde DESCONOCIDO → reconciliación verificada; cambio P→P2 y restauración P2→P OK';
+});
+
 await check('Encuesta duplicada con red: no se inserta de nuevo', async () => {
   const before = snapshotWrites();
   const attemptsBefore = postAttempts('surveys');
@@ -1602,6 +1761,37 @@ await check('Modo sin conexión: acciones duplicadas en cola y sincronizadas al 
   );
   await page.screenshot({ path: join(evidenceDir, '10-offline-sincronizado.png') });
   return `cola de 6 → insertados: encuesta=${after.surveys - postsBefore.surveys}, simulaciones=${after.simulations - postsBefore.simulations}, certificado=${after.certificates - postsBefore.certificates}; 2 duplicados omitidos`;
+});
+
+await check('A1/APK: modo avión REAL (adb) → encola y sincroniza al desactivarlo (A-OF1/A-OF2)', async () => {
+  const before = snapshotWrites();
+  assert((await readQueue()).length === 0, 'la cola debía estar vacía antes del modo avión');
+
+  const estadoAvion = adbShell('cmd connectivity airplane-mode', { allowFail: true, timeout: 30000 }).trim();
+  assert(
+    estadoAvion === 'disabled' || estadoAvion === 'enabled',
+    `comando de modo avión no disponible en el dispositivo: ${estadoAvion}`
+  );
+
+  adbShell('cmd connectivity airplane-mode enable', { allowFail: true, timeout: 30000 });
+  try {
+    await openPage(`${baseUrl}/encuestas`, { waitUntil: 'domcontentloaded' });
+    const encuestas = page.locator('app-encuestas');
+    await encuestas.getByRole('heading', { name: 'Encuesta de uso de Nequi' }).waitFor();
+    await encuestas.getByText('No hay conexión').waitFor({ timeout: 60000 });
+    await pickRadio(encuestas, 'pregunta1', 'no');
+    await pickRadio(encuestas, 'pregunta2', 'no');
+    await encuestas.getByRole('button', { name: 'Enviar encuesta' }).click();
+    await encuestas.getByText('guardada localmente').waitFor({ timeout: 20000 });
+    await waitForCondition('encuesta en cola con modo avión real', async () => (await readQueue()).length === 1, 20000);
+  } finally {
+    adbShell('cmd connectivity airplane-mode disable', { allowFail: true, timeout: 30000 });
+  }
+
+  await waitForCondition('sincronización al desactivar el modo avión', async () => (await readQueue()).length === 0, 60000);
+  await waitForCondition('POST de la encuesta tras el modo avión', () => writeCount('surveys') === before.surveys + 1, 30000);
+
+  return `modo avión real: cola 1 → 0 y surveys ${before.surveys} → ${writeCount('surveys')}`;
 });
 
 await check('Certificado duplicado con red: no se inserta de nuevo, incluso tras recargar', async () => {

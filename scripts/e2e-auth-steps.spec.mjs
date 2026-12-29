@@ -30,13 +30,17 @@ function fetchFalso(respuestas) {
 }
 
 describe('Catálogo de escenarios A1 (e2e-auth-steps)', () => {
-  it('mantiene los 20 escenarios W0–W20 y los 10 de la suite A', () => {
+  it('mantiene los 21 escenarios W0–W20 y los escenarios de la suite A', () => {
     expect(ESCENARIOS_WEB).toHaveLength(21);
     expect(ESCENARIOS_WEB.map(e => e.id)).toEqual([
       'W0', 'W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8', 'W9', 'W10',
       'W11', 'W12', 'W13', 'W14', 'W15', 'W16', 'W17', 'W18', 'W19', 'W20'
     ]);
-    expect(ESCENARIOS_APK).toHaveLength(10);
+    expect(ESCENARIOS_APK.length).toBeGreaterThanOrEqual(10);
+    expect(ESCENARIOS_APK.map(e => e.id)).toEqual(expect.arrayContaining([
+      'A0', 'A-P1', 'A-P2', 'A-P3', 'A-P4', 'A-P5', 'A-B1', 'A-B2',
+      'A-OF1', 'A-OF2', 'A-RL1', 'A-HY1', 'A-T14'
+    ]));
     expect(ESCENARIOS_WEB.every(e => typeof e.cobertura === 'string' && e.cobertura.length > 0)).toBe(true);
     expect(ESCENARIOS_APK.every(e => typeof e.cobertura === 'string' && e.cobertura.length > 0)).toBe(true);
   });

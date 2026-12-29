@@ -38,11 +38,14 @@ export const ESCENARIOS_APK = [
   { id: 'A0', titulo: 'Paso 0 disponible (K1–K5)', pasos: ['e2e-check-projects OK'], cobertura: 'scripts/e2e-check-projects.mjs' },
   { id: 'A-P1', titulo: 'Vinculación en APK (storage seguro)', pasos: ['login', 'UUID en perfil'], cobertura: 'scripts/e2e-apk-smoke.mjs (login + perfil VINCULADA)' },
   { id: 'A-P2', titulo: 'Sesión remota en storage adapter', pasos: ['persistencia'], cobertura: 'scripts/e2e-apk-smoke.mjs (check force-stop y relanzamiento)' },
-  { id: 'A-P3', titulo: 'Reconciliación tras reinicio (C2)', pasos: ['EN_MEMORIA→PERDIDO', 'PERSISTIDO reintento'], cobertura: 'scripts/e2e-apk-smoke.mjs (reinicio completo/reboot) + unitarias C2' },
+  { id: 'A-P3', titulo: 'Reconciliación tras reinicio (C2)', pasos: ['EN_MEMORIA→PERDIDO', 'PERSISTIDO reintento'], cobertura: 'scripts/e2e-apk-smoke.mjs (estados C2 en dispositivo + reinicio completo opcional con E2E_APK_REBOOT=1) + unitarias C2' },
   { id: 'A-P4', titulo: 'Cola con identidad por elemento', pasos: ['offline pre-vinculación'], cobertura: 'scripts/e2e-apk-smoke.mjs (Modo sin conexión, context.setOffline)' },
   { id: 'A-P5', titulo: 'Escritura firmada (JWT)', pasos: ['POST con Bearer JWT'], cobertura: 'scripts/e2e-apk-smoke.mjs (checks A1)' },
   { id: 'A-B1', titulo: 'RLS negativos (T6/T7)', pasos: ['sin sesión → rechazo'], cobertura: 'scripts/e2e-apk-smoke.mjs (check A1 negativas RLS) + ejecutarNegativasRls compartido' },
-  { id: 'A-B2', titulo: 'T17: sin contraseña en logs', pasos: ['auditar logs'], cobertura: 'scripts/e2e-apk-smoke.mjs (P8 antes de escribir logs)' },
+  { id: 'A-B2', titulo: 'T17: sin contraseña en logs', pasos: ['auditar logs'], cobertura: 'scripts/e2e-apk-smoke.mjs (P8 antes de escribir logs) + check de cambio de contraseña/probe en dispositivo' },
+  { id: 'A-OF1', titulo: 'Modo avión real → encola', pasos: ['adb airplane-mode enable', 'encuesta guardada localmente'], cobertura: 'scripts/e2e-apk-smoke.mjs (check A1/APK modo avión REAL)' },
+  { id: 'A-OF2', titulo: 'Al desactivar el modo avión → sincroniza', pasos: ['adb airplane-mode disable', 'POST 201'], cobertura: 'scripts/e2e-apk-smoke.mjs (check A1/APK modo avión REAL)' },
+  { id: 'A-RL1', titulo: 'RLS rechazado sin crash', pasos: ['negativas RLS', 'SELECT autenticado'], cobertura: 'scripts/e2e-apk-smoke.mjs (checks A1 RLS)' },
   { id: 'A-HY1', titulo: 'T13: sin secretos en evidencias', pasos: ['auditar'], cobertura: 'scripts/e2e-apk-smoke.mjs (check logcat sin fatales + P8)' },
   { id: 'A-T14', titulo: 'Suite A completa', pasos: ['40/40'], cobertura: 'Manual (Suite M)' }
 ];
