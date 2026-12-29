@@ -37,6 +37,7 @@ import {
   vinculacionCompletaEnPerfil
 } from './lib/e2e-accounts.mjs';
 import { resumirAutorizacion } from './lib/e2e-auth-request.mjs';
+import { ejecutarNegativasRls, resumirEscriturasA1 } from './e2e-auth-steps.mjs';
 import { verificarEvidencias, TIPO_SECRETO } from './lib/auth-sanitize.mjs';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -250,6 +251,9 @@ const apiRequests = [];
 // Último access token observado en una escritura legítima (solo en memoria para
 // las pruebas negativas de RLS; NUNCA se imprime ni se escribe en la evidencia).
 let ultimoAccessToken = '';
+// Tokens por uid SOLO en memoria (para la comprobación T16 de lectura propia);
+// nunca se escriben en el resumen ni en la evidencia.
+const tokensPorUid = new Map();
 let appLogEntries = [];
 // Operaciones de la primera encuesta en línea, usadas por los escenarios de duplicados.
 let firstSurveyId = '';
@@ -340,7 +344,9 @@ const attachPageListeners = targetPage => {
         const firma = resumirAutorizacion({ authorization, body, anonKey: environmentEntry.anonKey });
         apiRequests.push({ table: url.pathname.split('/').pop(), at: iso(), ...firma });
         if (firma.esJwt && !firma.esClaveAnon && authorization.startsWith('Bearer ')) {
-          ultimoAccessToken = authorization.slice('Bearer '.length).trim();
+          const token = authorization.slice('Bearer '.length).trim();
+          ultimoAccessToken = token;
+          if (firma.jwtSub) tokensPorUid.set(firma.jwtSub, token);
         }
       }
     } catch {
@@ -1404,57 +1410,26 @@ await check('A1: escrituras firmadas con el JWT del usuario (user_id = sub = aut
 });
 
 await check('A1: negativas RLS — anon y user_id ajeno son rechazados', async () => {
-  const restUrl = `${environmentEntry.url.replace(/\/$/, '')}/rest/v1`;
-  const anonKey = environmentEntry.anonKey;
   const uid = (await readJsonLocal(`${expectedPrefix}user:${testEmail}`))?.remoteUserId;
   assert(uid, 'el perfil no tiene remoteUserId');
   assert(ultimoAccessToken, 'no se capturó el JWT de una escritura anterior');
 
-  // 1) INSERT anónimo (solo clave publishable, sin JWT de usuario)
-  const postAnon = await fetch(`${restUrl}/surveys`, {
-    method: 'POST',
-    headers: {
-      apikey: anonKey,
-      Authorization: `Bearer ${anonKey}`,
-      'Content-Type': 'application/json',
-      Prefer: 'return=minimal'
-    },
-    body: JSON.stringify({ user_email: testEmail, respuesta1: 'si', respuesta2: 'si' })
+  const resultado = await ejecutarNegativasRls({
+    restUrl: `${environmentEntry.url.replace(/\/$/, '')}/rest/v1`,
+    anonKey: environmentEntry.anonKey,
+    accessToken: ultimoAccessToken,
+    uid,
+    email: testEmail
   });
-  const postAnonBody = await postAnon.text();
-  assert(postAnon.status >= 400, `INSERT anónimo NO fue rechazado: HTTP ${postAnon.status} ${postAnonBody.slice(0, 120)}`);
 
-  // 2) SELECT anónimo
-  const getAnon = await fetch(`${restUrl}/surveys?select=id&limit=1`, {
-    headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` }
-  });
-  await getAnon.text();
-  assert(getAnon.status >= 400, `SELECT anónimo NO fue rechazado: HTTP ${getAnon.status}`);
-
-  // 2b) SELECT autenticado (JWT real del usuario A): no hay política SELECT (Fase 2)
-  const getAuth = await fetch(`${restUrl}/surveys?select=id&limit=1`, {
-    headers: { apikey: anonKey, Authorization: `Bearer ${ultimoAccessToken}` }
+  // SELECT autenticado (JWT real del usuario A): no hay política SELECT todavía
+  const getAuth = await fetch(`${environmentEntry.url.replace(/\/$/, '')}/rest/v1/surveys?select=id&limit=1`, {
+    headers: { apikey: environmentEntry.anonKey, Authorization: `Bearer ${ultimoAccessToken}` }
   });
   await getAuth.text();
   assert(getAuth.status >= 400, `SELECT autenticado NO fue rechazado: HTTP ${getAuth.status}`);
 
-  // 3) INSERT autenticado (JWT real del usuario A) con user_id AJENO
-  const uuidAjeno = '00000000-0000-4000-8000-000000000000';
-  assert(uuidAjeno !== uid, 'el UUID ajeno de prueba no puede ser el propio');
-  const postAjeno = await fetch(`${restUrl}/surveys`, {
-    method: 'POST',
-    headers: {
-      apikey: anonKey,
-      Authorization: `Bearer ${ultimoAccessToken}`,
-      'Content-Type': 'application/json',
-      Prefer: 'return=minimal'
-    },
-    body: JSON.stringify({ user_email: testEmail, respuesta1: 'si', respuesta2: 'si', user_id: uuidAjeno })
-  });
-  const postAjenoBody = await postAjeno.text();
-  assert(postAjeno.status >= 400, `INSERT con user_id ajeno NO fue rechazado: HTTP ${postAjeno.status} ${postAjenoBody.slice(0, 120)}`);
-
-  return `INSERT anon HTTP ${postAnon.status} · SELECT anon HTTP ${getAnon.status} · SELECT autenticado HTTP ${getAuth.status} · INSERT user_id ajeno HTTP ${postAjeno.status} → rechazados`;
+  return `${resultado.detalle} · SELECT autenticado HTTP ${getAuth.status}`;
 });
 
 await check('Encuesta duplicada con red: no se inserta de nuevo', async () => {
@@ -2006,12 +1981,8 @@ await check('Otro usuario con el mismo contenido sí se envía (huella por usuar
 await check('A1: todas las escrituras usaron JWT propio (sin Bearer anon) y user_id = sub', async () => {
   assert(apiRequests.length > 0, 'no hubo intentos de escritura registrados');
 
-  const malFirmadas = apiRequests.filter(item =>
-    !item.bearer || !item.esJwt || item.esClaveAnon || !item.coincideSubUserId
-  );
+  const { malFirmadas, uids } = resumirEscriturasA1(apiRequests);
   assert(malFirmadas.length === 0, `escrituras mal firmadas: ${JSON.stringify(malFirmadas)}`);
-
-  const uids = [...new Set(apiRequests.map(item => item.jwtSub))];
   assert(uids.length === 2, `se esperaban 2 identidades (usuario A y usuario B), hubo ${uids.length}: ${uids.join(', ')}`);
 
   return `${apiRequests.length} POSTs, todos con Bearer JWT y user_id = sub; 2 identidades distintas`;
