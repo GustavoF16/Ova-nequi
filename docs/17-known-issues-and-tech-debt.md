@@ -473,8 +473,9 @@ remota y la autorización por identidad siguen pendientes
 Existe un backend Supabase funcional para la recepción de datos académicos.
 Desde A1 (28/12/2026, Integration) existe autenticación remota (Supabase Auth) y
 autorización por identidad (`auth.uid() = user_id` con RLS): las escrituras van
-firmadas con el JWT de la sesión. La lectura por usuario (SELECT) queda para
-Fase 2.
+firmadas con el JWT de la sesión. En Fase 2 (rama `feat/a1-fase2`, 29/12/2026) se
+añadieron la política SELECT de filas propias, la recuperación de contraseña por
+email y el soporte opcional de CAPTCHA.
 
 
 
@@ -1334,7 +1335,7 @@ Falta la **recuperación** de contraseña (Fase 2; el cambio de contraseña remo
 
 
 
-- Recuperación de contraseña (Fase 2 / A4 pospuesta).
+- Recuperación de contraseña: **implementada en A4 (29/12/2026)** en la app (`/recuperar` + enlace «¿Olvidaste tu contraseña?»); requiere configurar SMTP en Supabase Dashboard.
 
 
 
@@ -1854,6 +1855,30 @@ Actualmente no existen defectos críticos que impidan el funcionamiento general 
   pendientes de ejecutar).
 - **Pruebas locales**: 119 en scripts + 344 Angular = **463**; simulación local de
   C1 en dos etapas: 7 escenarios × 10 casos.
+- **Fase 2 implementada en la rama `feat/a1-fase2` (29/12/2026)**:
+  - **Recuperación de contraseña (A4)**: `AuthGateway.resetPasswordForEmail`,
+    `SupabaseAuthGateway.resetPasswordForEmail` (redirectTo `<origin>/recuperar`),
+    `AuthRemoteService.solicitarRecuperacionPassword/sesionRemota/cerrarSesionRemota`,
+    página `/recuperar` (`RecuperarPage`) y botón «¿Olvidaste tu contraseña?» en el
+    login; `StorageService.actualizarPasswordLocalTrasRecuperacion`. El enlace del
+    correo crea una sesión de recuperación (supabase-js); la página actualiza la
+    contraseña en Supabase (`updateUser`), alinea el hash local si existe y cierra
+    la sesión. El SMTP gratuito (Resend/Brevo) y la plantilla se configuran en
+    Supabase Dashboard (externo; no en el repo).
+  - **SELECT por usuario (T16)**: `supabase/schema.sql` añade `grant select` y
+    políticas `Users select own …` (`using (auth.uid() = user_id)`) para las 3
+    tablas; las suites E2E verifican que A y B solo leen sus filas.
+  - **CAPTCHA opcional**: `src/app/utils/captcha.ts` lee
+    `window.__OVA_CAPTCHA_TOKEN__` y el gateway lo envía como
+    `options.captchaToken` en signUp/signIn/reset si está configurado
+    (hCaptcha/Turnstile en Supabase Attack Protection).
+  - **E2E**: `scripts/e2e-auth-password.mjs` (W7–W12 + W18, ejecutado OK en
+    Integration), módulo compartido `scripts/e2e-auth-steps.mjs`, suite APK
+    ampliada (C2 en dispositivo, cambio de contraseña/probe, reboot opcional con
+    `E2E_APK_REBOOT=1`, modo avión real, logcat sin fatales) y script offline W1–W4
+    verificado OK.
+  - **Pruebas locales**: **131 de scripts + 375 de Angular = 506**.
+  - HTTP 429 real: se documenta como limitación aceptada (no se provoca).
 
 ## Deuda restante (A1)
 
@@ -1871,9 +1896,13 @@ Actualmente no existen defectos críticos que impidan el funcionamiento general 
   coincide con la constante sintética `CONTRASENAS_CAPTURA.nueva` de
   `scripts/lib/auth-probe-flow.mjs`; antes de abrir el repositorio o pasar a producción
   habrá que rotarla.
-- **Recuperación de contraseña** (reset por email): Fase 2 (A4 pospuesta).
+- **Aplicar la migración SELECT en Integration**: el SQL actualizado de
+  `supabase/schema.sql` (`Users select own …` + `grant select`) debe ejecutarse en
+  Integration antes de correr las suites que verifican T16.
+- **SMTP y CAPTCHA en Supabase Dashboard**: configurar SMTP (Resend/Brevo gratis) y
+  hCaptcha/Turnstile solo si aparecen spam; la app ya está preparada.
 - **Resolución de conflictos offline** (12): sin versionado/conflictos.
 - **RLS por email** descartada (Plan B); `user_id` es el diseño principal.
-- **Cambios locales sin push/PR** en `feat/supabase-auth` (2 commits locales:
-  `1b7f0f6`, `cba582c`).
+- **Rama `feat/a1-fase2`**: commits locales sobre `origin/Integration` (`5c1fbce`),
+  sin push/PR todavía (ver docs/19).
 

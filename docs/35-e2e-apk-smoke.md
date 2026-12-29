@@ -10,9 +10,10 @@ el almacenamiento nativo de la aplicación (SQLite y Secure Storage).
 > SELECT autenticado, todas las escrituras con JWT propio y 2 identidades,
 > cambio de usuario W6, logout sin `sb-*-auth-token`). Corrida validada en
 > Integration con la APK `1.0.319-integration` (commit `40aac51`): **44/44 OK**
-> en TECNO KN8 y en emulador `Pixel_6`; después se añadieron el check W6, el de
-> force-stop/relanzamiento y el de logcat sin fatales (**47 checks**, pendientes de
-> ejecutar). Ver «Datos y archivos que deja la prueba».
+> en TECNO KN8 y en emulador `Pixel_6`; después se añadieron W6, force-stop,
+> logcat sin fatales, SELECT propio, C2 en dispositivo y cambio de contraseña/probe
+> en dispositivo (**52 checks**; 51 sin el reboot opcional `E2E_APK_REBOOT=1`).
+> Ver «Datos y archivos que deja la prueba».
 
 Estado al **24 de diciembre de 2026**: validado en un teléfono físico **TECNO KN8**
 (Android 16, SDK 36) con la APK `1.0.293-integration` (versionCode `293`, commit

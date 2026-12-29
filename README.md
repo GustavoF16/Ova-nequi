@@ -109,12 +109,23 @@ duplicados por doble clic, reconexiones simultáneas o eventos repetidos de red.
 - Login: `signIn` best-effort; si queda en sesión remota (`VINCULADA`) se dispara
   el vaciado de la cola pendiente. Si no hay red o sesión remota, la cola espera.
 - Escrituras firmadas con `Authorization: Bearer <JWT>` y `user_id = auth.uid()`;
-  RLS en Supabase: `auth.uid() = user_id` solo para `authenticated`.
+  RLS en Supabase: `auth.uid() = user_id` para `authenticated` en `INSERT` y `SELECT`
+  (cada usuario lee e inserta solo sus filas).
 - Cambio de contraseña remoto-primero con reconciliación (`probe()`); en
   Integration la confirmación de correo está activada, por lo que la validación
   de C1 se ejecuta en dos etapas (registro → confirmar correo → autenticación).
+- **Recuperación de contraseña (A4)**: enlace «¿Olvidaste tu contraseña?» en el
+  login y página `/recuperar`. Supabase Auth envía el correo de recuperación
+  (SMTP configurable en Supabase Dashboard); al abrir el enlace, la app pide la
+  nueva contraseña, la actualiza en Supabase (`updateUser`), alinea el hash local
+  si existe y cierra la sesión. El enlace se redirige a `<origen>/recuperar`.
+- **CAPTCHA opcional**: si se activa hCaptcha/Turnstile en Supabase (Attack
+  Protection) y el widget publica el token en `window.__OVA_CAPTCHA_TOKEN__`, el
+  gateway lo envía en `options.captchaToken` en `signUp`/`signIn`/`reset`; sin
+  token el comportamiento es idéntico.
 - Detalle: [docs/17-known-issues-and-tech-debt.md](docs/17-known-issues-and-tech-debt.md)
-  (sección A1), [docs/31-per-environment-supabase.md](docs/31-per-environment-supabase.md).
+  (sección A1), [docs/36-pendientes-a1.md](docs/36-pendientes-a1.md),
+  [docs/31-per-environment-supabase.md](docs/31-per-environment-supabase.md).
 
 ## Offline First
 
@@ -167,7 +178,7 @@ duplicados por doble clic, reconexiones simultáneas o eventos repetidos de red.
 - Vitest
 - Playwright (Chrome)
 - Angular TestBed
-- **463 pruebas** (119 de scripts + 344 de Angular); última corrida local: cobertura de líneas 94.04 %, sentencias 93.41 %, ramas 86.41 % y funciones 89.36 %
+- **506 pruebas** (131 de scripts + 375 de Angular); cobertura de líneas superior al 93 %
 - E2E del curso: `npm run test:e2e` (Chrome visible; requiere la app desplegada en Integration y la variable `OVA_E2E_PASSWORD_INTEGRATION` con la contraseña vigente de la cuenta E2E; ver [docs/33-e2e-web-smoke.md](docs/33-e2e-web-smoke.md))
 - E2E de la APK Android: `npm run test:e2e:apk` (APK debug instalada en teléfono o emulador conectado por `adb`; WebView por CDP, SQLite/Secure Storage y selector nativo del PDF; requiere `OVA_E2E_PASSWORD_<AMBIENTE>` y `E2E_APK_SERIAL` si hay varios dispositivos; ver [docs/35-e2e-apk-smoke.md](docs/35-e2e-apk-smoke.md))
 - Lanzador supervisado del E2E de la APK: `npm run test:e2e:apk:guard -- -Serial <serial>` (`scripts/run-e2e-apk.ps1`, con guardián de suspensión si no hay salida en el primer minuto)
