@@ -1,38 +1,82 @@
 # 36 - A1 (Supabase Auth): pendientes y próximos pasos
 
-> **Estado:** 28/12/2026. Lista detallada para retomar en otra rama temporal
-> cuando los cambios estén desplegados en Integration.
+> **Estado:** 29/12/2026. Lista detallada para retomar en otra rama temporal.
 > Diseño de referencia: `diseno-a1-supabase-auth-v10.md`.
-> Rama temporal: `feat/supabase-auth` (`origin/feat/supabase-auth` en `6f083ac`),
-> PR hacia `Integration` abierto (el merge lo hace el usuario).
+> Integration está desplegado con `5c1fbce` (merge del PR #119, 29/12/2026 02:59 UTC;
+> Jenkins #63 `SUCCESS`).
+> Rama temporal de trabajo actual: **`feat/a1-fase2`** (creada desde
+> `origin/Integration` = `5c1fbce`) con los commits de Fase 2, sin push/PR aún.
+
+## Fase 2 implementada en `feat/a1-fase2` (29/12/2026)
+
+| Item | Implementación | Commit |
+|---|---|---|
+| 4. Módulo compartido `e2e-auth-steps.mjs` | `ejecutarNegativasRls`, `ejecutarLecturaPropia`, `resumirEscriturasA1` + catálogo con cobertura; importado por web y APK; 12 pruebas | `303a0d3` |
+| 6. SELECT por usuario (T16) | `supabase/schema.sql`: `grant select` + políticas `Users select own …` (`using (auth.uid() = user_id)`); el E2E verifica que A y B solo leen sus filas | `184c493` |
+| 5. Recuperación de contraseña (A4) | `/recuperar` (`RecuperarPage`), enlace en login, `resetPasswordForEmail`, `updateUser` + hash local (`actualizarPasswordLocalTrasRecuperacion`), cierre de sesión; SMTP se configura en Supabase Dashboard (externo) | `f3d0a49` |
+| 7. CAPTCHA opcional | `src/app/utils/captcha.ts` (`window.__OVA_CAPTCHA_TOKEN__`) → `options.captchaToken` en signUp/signIn/reset; sin token, comportamiento idéntico | `5da9ef7` |
+| 1 y 2. E2E W7–W12 + W18 (C2) | `scripts/e2e-auth-password.mjs`: **ejecutado OK (7/7)** en Integration; W8 DESCONOCIDO, W10 probe→IDLE, W7 P→P2 + login, W7b restauración, W9/W18 estados tras F5, W11 RESTRINGIDO | `7a47672` |
+| 3. Suite APK ampliada | C2 en dispositivo, cambio de contraseña/probe en dispositivo, reboot completo opcional (`E2E_APK_REBOOT=1`), modo avión real, logcat sin fatales, W6; **52 checks** (51 sin reboot opcional) | `f5bcbec` |
+| Mejora previa | Cherry-pick de `1e9cc14` (robustez de los E2E offline/APK y resultados de validación) | `7781075` |
+
+Validación local: **131 pruebas de scripts + 375 de Angular = 506**, lint limpio.
+`e2e-auth-password.mjs` ejecutado OK contra Integration (7/7, `RESULTADO: OK`; evidencias
+`%TEMP%\ova-nequi-e2e-password-2026-12-29T11-53-59-076Z`; contraseña E2E restaurada).
+Pendientes de ejecutar: web (46 checks), offline (5) y APK (52) — requieren aplicar antes la
+migración SELECT en Integration y actualizar la APK al commit con los cambios.
 
 ## 0. Estado actual (resumen)
 
-- **Commits nuevos en la rama temporal (aún no en Integration):**
-  - `1b7f0f6` feat(auth): A1 validado en Integration (C1 en dos etapas y E2E
-    web/APK con JWT) y documentación actualizada
-  - `cba582c` test(e2e): amplía cobertura A1 (W1-W4, W6, W13, W18, SELECT,
-    force-stop, logcat)
-  - `6f083ac` docs(auth): documenta decisión de contraseña E2E y validación de
-    email existente
-- **Integration (`8082`, proyecto `veuiarvqulhtufdedbay`):** desplegado en
-  `40aac51` (PR #118). Los 3 commits nuevos NO están desplegados hasta que se
-  fusione el PR y se ejecute Jenkins.
+- **Integration (`8082`, proyecto `veuiarvqulhtufdedbay`):** desplegado con
+  `5c1fbce` (merge del PR #119; Jenkins #63 `SUCCESS`).
+  Incluye C1 en dos etapas, E2E web/APK A1, `schema.sql` con el SQL 6.1 ampliado y
+  la corrección del gateway.
+  La rama `feat/a1-fase2` (Fase 2) aún no está desplegada.
 - **Base de datos Integration:** SQL 6.1 **ampliado** aplicado y verificado
   (G2, 28/12/2026):
   - 3 políticas `Users insert own surveys|simulations|certificates` con
     `(auth.uid() = user_id)`, 0 anónimas.
-  - `anon` sin privilegios sobre las 3 tablas; `authenticated` solo `INSERT`.
+  - `anon` sin privilegios sobre las 3 tablas; `authenticated` solo `INSERT`
+    (y `SELECT` de filas propias tras aplicar la migración SELECT de Fase 2).
   - RLS `true` en las 3 tablas; `user_id uuid` en las 3 tablas.
   - `supabase/schema.sql` **ya está alineado** con esa migración (bloque
-    `begin; … commit;`).
+    `begin; … commit;`) e incluye ya las políticas `Users select own …` +
+    `grant select` de Fase 2 (pendientes de ejecutar en Integration).
 - **Cuentas Gmail E2E (confirmadas):**
   - `ovanequi.integration.e2e@gmail.com` (UID `6f576503-32bd-4f56-ac3f-0a1d3bce2127`)
   - `ovanequi.integration.e2e+usuario2@gmail.com` (UID `beb7d018-b8fd-4997-8964-9cfffeb005d`)
 - **Validado en Integration:** C1 Etapas A y B, E2E web (44/44), E2E APK
   teléfono (44/44) y emulador (44/44).
-- **Pruebas locales:** 119 de scripts + 344 de Angular = **463**; lint limpio;
+- **Pruebas locales:** 131 de scripts + 375 de Angular = **506**; lint limpio;
   simulación C1 (7 escenarios × 10 casos) OK.
+
+## Resultados de la validación tras desplegar `5c1fbce` (29/12/2026)
+
+- Limpieza previa ejecutada por el usuario: `surveys` 11 · `simulations` 16 ·
+  `certificates` 8 → **0/0/0**; los 2 usuarios Auth siguen confirmados.
+- `scripts/e2e-auth-offline.mjs` (5 checks: W1/W2, W13, W3/W4, W18 parcial,
+  W13b): **RESULTADO: OK**. Evidencias:
+  `%TEMP%\ova-nequi-e2e-offline-2026-12-29T04-38-07-346Z`.
+  - Ajustes hechos durante la validación: esperar el precacheado completo del
+    Service Worker (`ngsw.json` → grupo `app`, 37 URLs) antes de pasar a offline;
+    definir `testCedula`; clasificar como esperadas las respuestas HTTP recibidas
+    durante la fase offline simulada (el proxy responde 504).
+- `scripts/e2e-web-smoke.mjs` (45 checks): **RESULTADO: OK**. Evidencias:
+  `%TEMP%\ova-nequi-e2e-2026-12-29T04-38-46-110Z`. Incluye `A1/W6` y
+  `SELECT autenticado HTTP 403` en las negativas RLS.
+- `scripts/e2e-apk-smoke.mjs` en **TECNO KN8** (47 checks): **46/47**. Único fallo:
+  `Sesión expirada (24 h): se cierra y se pide login :: Timeout esperando: toast
+  de sesión expirada` (el toast dura 2 s y el script empezaba a observarlo después
+  de la navegación). Se ajustó el script para observarlo en paralelo con la
+  recarga/navegación (`Promise.all`) sin quitar aserciones. El teléfono quedó
+  bloqueado (PIN) y falta re-ejecutar.
+- `scripts/e2e-apk-smoke.mjs` en **emulador Pixel_6**: no completado por recursos
+  del host (el selector nativo `documentsui` se quedó colgado en un intento;
+  timeouts lentos tras un reinicio del servidor en otro). El 28/12 la versión de
+  44 checks pasó 44/44 en el emulador.
+- Filas creadas en Integration durante estas corridas (sin borrar): **29**
+  (`surveys` 11 · `simulations` 13 · `certificates` 5). Los 2 usuarios Auth no
+  cambiaron.
 
 ## 1. Primero al desplegar en Integration
 
@@ -122,24 +166,27 @@ Cuentas ya creadas:
 - Laboratory: `ovanequi.laboratory.e2e@gmail.com`
 - main: `ovanequi.main.production.e2e@gmail.com`
 
-## 4. Cobertura de pruebas todavía no automatizada en E2E
+## 4. Cobertura de pruebas
 
 Ver el catálogo con `cobertura` por escenario en `scripts/e2e-auth-steps.mjs`.
 
-- **W7–W12** (cambio de contraseña normal/timeout/recarga/probe/RESTRINGIDO/perfil
-  previo): cubiertos por unitarias (`storage.service.spec.ts`) y C1 Etapa B real
-  (`updateUser` con/sin sesión). Automatizarlos en E2E exige rotar la contraseña
-  real e inyectar fallos de red.
-- **W16** SELECT por usuario: Fase 2 (no hay política SELECT; la negativa ya se
-  verifica).
-- **W18** C2 en todos los estados: unitarias; en E2E solo F5 tras vincular.
-- **A-P1..A-P5** parcial: force-stop cubierto; revisar resto.
-- **A-OF1/2** con modo avión real (los scripts usan `context.setOffline`).
+- **W1–W4, W13, W18 parcial (offline/pre-vinculación)**: automatizado en
+  `scripts/e2e-auth-offline.mjs` (ejecutado OK el 29/12: 5/5).
+- **W7–W12 + W18 (C2 tras F5)**: automatizado en `scripts/e2e-auth-password.mjs`
+  (ejecutado OK el 29/12: 7/7). Incluye W8 (timeout → `DESCONOCIDO`), W10
+  (`probe()` → reconciliación → `IDLE`), W7 (P→P2 + login), W7b (restauración
+  P2→P), W9/W18 (estados C2 tras F5) y W11 (`RESTRINGIDO` sin sesión remota).
+  El contexto de ese script bloquea el Service Worker (`serviceWorkers: 'block'`)
+  para que `page.route` intercepte `PUT /auth/v1/user` en W8.
+- **W5, W6, W14, W15, W19, W20 y T16**: automatizado en `e2e-web-smoke.mjs` (46
+  checks) y `e2e-apk-smoke.mjs` (52 checks).
+- **Suite APK ampliada**: C2 en dispositivo (SecureStorage), cambio de contraseña/probe
+  en dispositivo con restauración, reboot completo opcional (`E2E_APK_REBOOT=1`),
+  modo avión real (`adb cmd connectivity airplane-mode`), logcat sin fatales.
 - **A-T14** y **Suite M**: checklist manual (`docs/35`).
-- **C1:** `signup-existente` validado en real el 28/12 (HTTP 200, usuario ofuscado,
-  `identities: []`); `idempotencia-signup` confirmado (`count = 1`); el HTTP 429
-  real no se provoca a propósito (la 1.ª corrida observó
-  `over_email_send_rate_limit`; hay pruebas unitarias y simulación para 429).
+- **HTTP 429 real**: no se provoca a propósito (solo documentado). La 1.ª corrida
+  de C1 observó `over_email_send_rate_limit`; la lógica 429/rate-limit está
+  cubierta por unitarias y simulación.
 
 ## 5. Decisiones vigentes y avisos
 
@@ -186,5 +233,34 @@ node scripts/auth-probe-capture.mjs --project Integration --etapa B --run
 # E2E web, offline y APK (requieren OVA_E2E_PASSWORD_INTEGRATION vigente)
 node scripts/e2e-web-smoke.mjs
 node scripts/e2e-auth-offline.mjs
+node scripts/e2e-auth-password.mjs
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-e2e-apk.ps1 -Serial <serial> -Package io.github.gustavof16.ovanequi.integration
 ```
+
+## 7. Configuración externa pendiente en Supabase Dashboard (no está en el repo)
+
+### SMTP gratuito para recuperación de contraseña (A4)
+1. Supabase → proyecto → **Project Settings → Authentication → SMTP Settings** →
+   activar **Custom SMTP** (p. ej. Resend: host `smtp.resend.com`, puerto `465`/
+   `587`, usuario `resend`, contraseña = API key, remitente verificado).
+   La API key del SMTP **no** se guarda en este repo.
+2. **Authentication → URL Configuration**: añadir la URL de la app del ambiente
+   (p. ej. `http://integration.localhost:8082/recuperar`) en **Redirect URLs**.
+3. **Authentication → Email Templates → Reset password**: conservar el enlace
+   `{{ .ConfirmationURL }}` (redirige a `/recuperar` con la sesión de recuperación).
+4. Mantener **Confirm email ON**.
+5. Probar manualmente desde el login con «¿Olvidaste tu contraseña?» y el correo de la cuenta E2E.
+
+### CAPTCHA opcional (solo si aparece spam)
+1. Supabase → **Authentication → Attack Protection** → activar **CAPTCHA**
+   (hCaptcha o Cloudflare Turnstile) e introducir la **Secret Key** en Supabase.
+2. En el frontend, el widget debe publicar el token en
+   `window.__OVA_CAPTCHA_TOKEN__` antes de enviar el formulario; el gateway lo
+   reenvía como `options.captchaToken` en `signUp`, `signInWithPassword` y
+   `resetPasswordForEmail`, y el signUp/2.0 se verifica en el servidor de Supabase.
+3. Sin token configurado, el comportamiento actual no cambia (no hay CAPTCHA por ahora).
+
+### Límite HTTP 429 (solo documentación)
+No se provoca a propósito. Supabase → Authentication → **Rate Limits** muestra los límites
+configurados; la lógica de la app para `429` / `over_request_rate_limit` / 
+`over_email_send_rate_limit` está cubierta por pruebas unitarias y la simulación C1.

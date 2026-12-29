@@ -971,4 +971,32 @@ describe('StorageService', () => {
             expect(await reloaded.verifyPassword('NuevaClave2', perfil?.salt, perfil?.passwordHash)).toBe(true);
         });
     });
+
+    describe('recuperación de contraseña (A4)', () => {
+        it('actualiza el hash local si existe el perfil y limpia los estados de contraseña', async () => {
+            const { salt, hash } = await service.hashPassword('Password1');
+            await service.saveUserProfile({ email: 'ana@example.com', salt, passwordHash: hash });
+            await service.savePasswordState('ana@example.com', 'DESCONOCIDO');
+            await service.saveMaterialState('ana@example.com', 'PERSISTIDO');
+            localStorage.setItem(storageKey('passwordPending:ana@example.com'), JSON.stringify({ salt: 's', hash: 'h' }));
+
+            expect(await service.actualizarPasswordLocalTrasRecuperacion('ana@example.com', 'NuevaClave2')).toBe(true);
+
+            const perfil = await service.loadUserProfile('ana@example.com');
+            expect(await service.verifyPassword('NuevaClave2', perfil?.salt, perfil?.passwordHash)).toBe(true);
+            expect(await service.verifyPassword('Password1', perfil?.salt, perfil?.passwordHash)).toBe(false);
+            expect(await service.loadPasswordState('ana@example.com')).toBe('IDLE');
+            expect(await service.loadMaterialState('ana@example.com')).toBeNull();
+            expect(localStorage.getItem(storageKey('passwordPending:ana@example.com'))).toBeNull();
+        });
+
+        it('no hace nada si el perfil local no existe (otro dispositivo)', async () => {
+            expect(await service.actualizarPasswordLocalTrasRecuperacion('nadie@example.com', 'NuevaClave2')).toBe(false);
+            expect(await service.loadUserProfile('nadie@example.com')).toBeNull();
+        });
+
+        it('con email vacío devuelve false sin tocar almacenamiento', async () => {
+            expect(await service.actualizarPasswordLocalTrasRecuperacion('', 'NuevaClave2')).toBe(false);
+        });
+    });
 });

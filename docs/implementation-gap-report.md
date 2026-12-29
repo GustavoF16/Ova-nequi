@@ -117,7 +117,7 @@ Siguientes pasos recomendados (acciónable)
 -----------------------------------------
 1. Elegir e instalar el plugin de secure storage compatible con Capacitor en tu entorno y ejecutar `npx cap sync`. (Hecho: `@aparajita/capacitor-secure-storage` 8.0.1)
 2. Ejecutar pruebas manuales (ve sección de pruebas abajo).
-3. Completar Fase 2 de autenticación remota: recuperación de contraseña y lectura por usuario (SELECT).
+3. Configurar SMTP gratuito (Resend/Brevo) en Supabase Dashboard para la recuperación de contraseña y, si aparece spam, activar hCaptcha/Turnstile (Attack Protection) y publicar el token en `window.__OVA_CAPTCHA_TOKEN__`.
 4. Mantener y ampliar las pruebas E2E (web y APK).
 5. Promover A1 a Laboratory/main (pre-check, aprobación G2, SQL y pruebas propias) y limpiar datos de prueba cuando se autorice.
 

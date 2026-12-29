@@ -29,6 +29,7 @@ import {
   vinculacionCompletaEnPerfil
 } from './lib/e2e-accounts.mjs';
 import { resumirAutorizacion } from './lib/e2e-auth-request.mjs';
+import { ejecutarNegativasRls, ejecutarLecturaPropia, resumirEscriturasA1 } from './e2e-auth-steps.mjs';
 import { construirResumenPreparacion } from './lib/e2e-prepare.mjs';
 import { verificarEvidencias, TIPO_SECRETO } from './lib/auth-sanitize.mjs';
 
@@ -180,6 +181,9 @@ const apiRequests = [];
 // Último access token observado en una escritura legítima (solo en memoria para
 // las pruebas negativas de RLS; NUNCA se imprime ni se escribe en la evidencia).
 let ultimoAccessToken = '';
+// Tokens por uid SOLO en memoria (para la comprobación T16 de lectura propia);
+// nunca se escriben en el resumen ni en la evidencia.
+const tokensPorUid = new Map();
 let appLogEntries = [];
 // Operaciones de la primera encuesta en línea, usadas por los escenarios de duplicados.
 let firstSurveyId = '';
@@ -267,7 +271,9 @@ page.on('request', request => {
       const firma = resumirAutorizacion({ authorization, body, anonKey: environmentEntry.anonKey });
       apiRequests.push({ table: url.pathname.split('/').pop(), at: iso(), ...firma });
       if (firma.esJwt && !firma.esClaveAnon && authorization.startsWith('Bearer ')) {
-        ultimoAccessToken = authorization.slice('Bearer '.length).trim();
+        const token = authorization.slice('Bearer '.length).trim();
+        ultimoAccessToken = token;
+        if (firma.jwtSub) tokensPorUid.set(firma.jwtSub, token);
       }
     }
   } catch {
@@ -989,57 +995,19 @@ await check('A1: escrituras firmadas con el JWT del usuario (user_id = sub = aut
 });
 
 await check('A1: negativas RLS — anon y user_id ajeno son rechazados', async () => {
-  const restUrl = `${environmentEntry.url.replace(/\/$/, '')}/rest/v1`;
-  const anonKey = environmentEntry.anonKey;
   const uid = (await readJsonLocal(`${expectedPrefix}user:${testEmail}`))?.remoteUserId;
   assert(uid, 'el perfil no tiene remoteUserId');
   assert(ultimoAccessToken, 'no se capturó el JWT de una escritura anterior');
 
-  // 1) INSERT anónimo (solo clave publishable, sin JWT de usuario)
-  const postAnon = await fetch(`${restUrl}/surveys`, {
-    method: 'POST',
-    headers: {
-      apikey: anonKey,
-      Authorization: `Bearer ${anonKey}`,
-      'Content-Type': 'application/json',
-      Prefer: 'return=minimal'
-    },
-    body: JSON.stringify({ user_email: testEmail, respuesta1: 'si', respuesta2: 'si' })
+  const resultado = await ejecutarNegativasRls({
+    restUrl: `${environmentEntry.url.replace(/\/$/, '')}/rest/v1`,
+    anonKey: environmentEntry.anonKey,
+    accessToken: ultimoAccessToken,
+    uid,
+    email: testEmail
   });
-  const postAnonBody = await postAnon.text();
-  assert(postAnon.status >= 400, `INSERT anónimo NO fue rechazado: HTTP ${postAnon.status} ${postAnonBody.slice(0, 120)}`);
 
-  // 2) SELECT anónimo
-  const getAnon = await fetch(`${restUrl}/surveys?select=id&limit=1`, {
-    headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` }
-  });
-  await getAnon.text();
-  assert(getAnon.status >= 400, `SELECT anónimo NO fue rechazado: HTTP ${getAnon.status}`);
-
-  // 2b) SELECT autenticado (JWT real del usuario A): no hay política SELECT (Fase 2)
-  const getAuth = await fetch(`${restUrl}/surveys?select=id&limit=1`, {
-    headers: { apikey: anonKey, Authorization: `Bearer ${ultimoAccessToken}` }
-  });
-  await getAuth.text();
-  assert(getAuth.status >= 400, `SELECT autenticado NO fue rechazado: HTTP ${getAuth.status}`);
-
-  // 3) INSERT autenticado (JWT real del usuario A) con user_id AJENO
-  const uuidAjeno = '00000000-0000-4000-8000-000000000000';
-  assert(uuidAjeno !== uid, 'el UUID ajeno de prueba no puede ser el propio');
-  const postAjeno = await fetch(`${restUrl}/surveys`, {
-    method: 'POST',
-    headers: {
-      apikey: anonKey,
-      Authorization: `Bearer ${ultimoAccessToken}`,
-      'Content-Type': 'application/json',
-      Prefer: 'return=minimal'
-    },
-    body: JSON.stringify({ user_email: testEmail, respuesta1: 'si', respuesta2: 'si', user_id: uuidAjeno })
-  });
-  const postAjenoBody = await postAjeno.text();
-  assert(postAjeno.status >= 400, `INSERT con user_id ajeno NO fue rechazado: HTTP ${postAjeno.status} ${postAjenoBody.slice(0, 120)}`);
-
-  return `INSERT anon HTTP ${postAnon.status} · SELECT anon HTTP ${getAnon.status} · SELECT autenticado HTTP ${getAuth.status} · INSERT user_id ajeno HTTP ${postAjeno.status} → rechazados`;
+  return resultado.detalle;
 });
 
 await check('Encuesta duplicada con red: no se inserta de nuevo', async () => {
@@ -1537,15 +1505,32 @@ await check('Otro usuario con el mismo contenido sí se envía (huella por usuar
   return `mismo contenido con ${testEmailB}: surveys ${before.surveys} → ${writeCount('surveys')}; huellas fp:survey=${surveyFingerprints.length}`;
 }, 1500);
 
+await check('A1/T16: cada usuario lee solo sus filas (SELECT con JWT propio)', async () => {
+  const uidA = (await readJsonLocal(`${expectedPrefix}user:${testEmail}`))?.remoteUserId;
+  const uidB = (await readJsonLocal(`${expectedPrefix}user:${testEmailB}`))?.remoteUserId;
+  assert(uidA && uidB && uidA !== uidB, 'se esperaban dos UIDs distintos (A y B)');
+  const tokenA = tokensPorUid.get(uidA);
+  const tokenB = tokensPorUid.get(uidB);
+  assert(tokenA && tokenB, 'faltan JWT capturados de A o de B');
+
+  const restUrl = `${environmentEntry.url.replace(/\/$/, '')}/rest/v1`;
+  const lecturaA = await ejecutarLecturaPropia({
+    restUrl, anonKey: environmentEntry.anonKey, accessToken: tokenA, uid: uidA
+  });
+  const lecturaB = await ejecutarLecturaPropia({
+    restUrl, anonKey: environmentEntry.anonKey, accessToken: tokenB, uid: uidB
+  });
+  assert(lecturaA.filas > 0, 'el usuario A debería ver sus filas');
+  assert(lecturaB.filas > 0, 'el usuario B debería ver sus filas');
+
+  return `A: ${lecturaA.detalle} | B: ${lecturaB.detalle}`;
+});
+
 await check('A1: todas las escrituras usaron JWT propio (sin Bearer anon) y user_id = sub', async () => {
   assert(apiRequests.length > 0, 'no hubo intentos de escritura registrados');
 
-  const malFirmadas = apiRequests.filter(item =>
-    !item.bearer || !item.esJwt || item.esClaveAnon || !item.coincideSubUserId
-  );
+  const { malFirmadas, uids } = resumirEscriturasA1(apiRequests);
   assert(malFirmadas.length === 0, `escrituras mal firmadas: ${JSON.stringify(malFirmadas)}`);
-
-  const uids = [...new Set(apiRequests.map(item => item.jwtSub))];
   assert(uids.length === 2, `se esperaban 2 identidades (usuario A y usuario B), hubo ${uids.length}: ${uids.join(', ')}`);
 
   return `${apiRequests.length} POSTs, todos con Bearer JWT y user_id = sub; 2 identidades distintas`;
@@ -1652,14 +1637,19 @@ await check('Sesión expirada (24 h): se cierra y se pide login', async () => {
     return message.includes('Sesión expirada');
   }, 10000);
 
-  // 1) Sesión vencida al recargar una ruta privada: la guarda redirige al login
+  // 1) Sesión vencida al recargar una ruta privada: la guarda redirige al login.
+  // El toast dura 2 s: se observa desde antes de disparar la recarga.
   await loginFromUi(testEmailB);
   await expireStoredLogin();
-  await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded' });
-  await page.waitForURL('**/login', { timeout: 15000 });
+  await Promise.all([
+    waitForExpiredToast(),
+    (async () => {
+      await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded' });
+      await page.waitForURL('**/login', { timeout: 15000 });
+    })()
+  ]);
   const loginAfter = await readLocal(loginKey);
   assert(!loginAfter || loginAfter === '' || loginAfter === '""', `la clave login debería quedar vacía tras expirar: ${loginAfter}`);
-  await waitForExpiredToast();
 
   // 2) Con la página ya abierta (sin navegar): un interruptor de Configuración consulta
   //    la sesión, la app la cierra y debe volver sola al login con el aviso.
@@ -1667,11 +1657,15 @@ await check('Sesión expirada (24 h): se cierra y se pide login', async () => {
   await openPage(`${baseUrl}/configuracion`, { waitUntil: 'domcontentloaded' });
   await page.locator('app-configuracion').getByRole('heading', { name: 'Opciones de accesibilidad' }).waitFor({ timeout: 15000 });
   await expireStoredLogin();
-  await page.locator('ion-toggle[aria-label="Activar modo oscuro"]').click();
-  await page.waitForURL('**/login', { timeout: 15000 });
+  await Promise.all([
+    waitForExpiredToast(),
+    (async () => {
+      await page.locator('ion-toggle[aria-label="Activar modo oscuro"]').click();
+      await page.waitForURL('**/login', { timeout: 15000 });
+    })()
+  ]);
   const loginAfterOpenPage = await readLocal(loginKey);
   assert(!loginAfterOpenPage || loginAfterOpenPage === '' || loginAfterOpenPage === '""', `la clave login debería quedar vacía tras expirar con la página abierta: ${loginAfterOpenPage}`);
-  await waitForExpiredToast();
 
   return 'sesión con expires vencido → login vacío y redirección a /login (también en página abierta) con aviso "Sesión expirada"';
 });

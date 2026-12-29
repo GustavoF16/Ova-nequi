@@ -14,7 +14,7 @@ describe('LoginPage', () => {
         'loadLogin' | 'loadUserProfile' | 'verifyPassword' | 'saveLogin' | 'hashPassword' | 'saveUserProfile'
         | 'flushPendingSyncQueue'>>;
     let loggingService: MockedObject<Pick<LoggingService, 'trace'>>;
-    let authRemote: MockedObject<Pick<AuthRemoteService, 'vincular'>>;
+    let authRemote: MockedObject<Pick<AuthRemoteService, 'vincular' | 'solicitarRecuperacionPassword'>>;
     let router: Router;
 
     beforeEach(() => {
@@ -43,7 +43,9 @@ describe('LoginPage', () => {
         };
         authRemote = {
             vincular: vi.fn().mockName("AuthRemoteService.vincular")
-                .mockResolvedValue('VINCULADA' as VinculacionEstado)
+                .mockResolvedValue('VINCULADA' as VinculacionEstado),
+            solicitarRecuperacionPassword: vi.fn().mockName("AuthRemoteService.solicitarRecuperacionPassword")
+                .mockResolvedValue(true)
         };
 
         TestBed.configureTestingModule({
@@ -300,5 +302,46 @@ describe('LoginPage', () => {
 
         expect(authRemote.vincular).not.toHaveBeenCalled();
         await expect(component.ultimaVinculacion).resolves.toBeNull();
+    });
+
+    // ------------------------------------------------------------------
+    // A4 — Recuperación de contraseña (reset por email)
+    // ------------------------------------------------------------------
+    it('A4: sin correo válido no solicita recuperación', async () => {
+        component.email.set('correo-invalido');
+
+        await component.recuperarContrasena();
+
+        expect(authRemote.solicitarRecuperacionPassword).not.toHaveBeenCalled();
+        expect(component.mensaje()).toContain('Ingresa tu correo electrónico');
+    });
+
+    it('A4: solicita la recuperación y muestra un mensaje neutro', async () => {
+        component.email.set(' ANA@EXAMPLE.COM ');
+
+        await component.recuperarContrasena();
+
+        expect(authRemote.solicitarRecuperacionPassword).toHaveBeenCalledWith('ana@example.com');
+        expect(component.mensaje()).toBe('✅ Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.');
+        expect(component.recuperando()).toBe(false);
+    });
+
+    it('A4: informa si no se pudo enviar el correo de recuperación', async () => {
+        authRemote.solicitarRecuperacionPassword.mockResolvedValue(false);
+        component.email.set('ana@example.com');
+
+        await component.recuperarContrasena();
+
+        expect(component.mensaje()).toContain('No se pudo enviar el correo de recuperación');
+    });
+
+    it('A4: un fallo inesperado del servicio no rompe la página', async () => {
+        authRemote.solicitarRecuperacionPassword.mockRejectedValue(new Error('boom'));
+        component.email.set('ana@example.com');
+
+        await component.recuperarContrasena();
+
+        expect(component.mensaje()).toContain('No se pudo enviar el correo de recuperación');
+        expect(component.recuperando()).toBe(false);
     });
 });

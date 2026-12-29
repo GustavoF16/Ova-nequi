@@ -708,10 +708,12 @@ la clave pública `anon`; nunca se debe incluir `service_role`.
 El esquema está en [`supabase/schema.sql`](../supabase/schema.sql). Desde A1
 (28/12/2026, Integration) la migración SQL 6.1 ampliada está aplicada:
 `user_id uuid` en las tres tablas, RLS con `auth.uid() = user_id` solo para
-`authenticated`, `anon` sin privilegios sobre las tablas y solo `INSERT` para
-`authenticated`. Las escrituras se firman con el JWT de Supabase Auth y llevan
-`user_id = auth.uid()`; `user_email` sigue siendo informativo. La recuperación
-de contraseña y la lectura por usuario (SELECT) quedan para Fase 2. Detalle en
+`authenticated`, `anon` sin privilegios sobre las tablas y `INSERT`/`SELECT`
+(propios) para `authenticated`. Las escrituras se firman con el JWT de Supabase Auth
+y llevan `user_id = auth.uid()`; `user_email` sigue siendo informativo. La
+recuperación de contraseña (`/recuperar`) y el SELECT de filas propias están
+implementados en la rama `feat/a1-fase2` (29/12/2026); el SMTP de recuperación se
+configura en Supabase Dashboard. Detalle en
 la sección A1 de [17 - Known Issues](./17-known-issues-and-tech-debt.md).
 
 ### Protección contra duplicados
@@ -774,7 +776,7 @@ pero deben tratarse como deuda técnica separada.
 ## Límites actuales
 
 1. La autenticación remota (A1, Supabase Auth) está implementada en Integration (28/12/2026); Laboratory y main aún no tienen la migración SQL ni las pruebas A1 (se harán en la promoción G5).
-2. La autorización por identidad en escrituras está implementada (`auth.uid() = user_id` con RLS); la lectura por usuario (SELECT) y la recuperación de contraseña quedan para Fase 2.
+2. La autorización por identidad está implementada (`auth.uid() = user_id` con RLS para INSERT y SELECT propios); la recuperación de contraseña y el SELECT de filas propias están implementados en `feat/a1-fase2` (29/12/2026); la UI aún no consume lectura remota.
 3. La APK es debug y no está firmada para distribución.
 4. `user_email` sigue siendo un dato informativo enviado por el cliente; la autorización real es `user_id = auth.uid()`.
 5. La PWA tiene artefactos generados y debe validarse en un servidor HTTPS real.
@@ -787,7 +789,7 @@ pero deben tratarse como deuda técnica separada.
 ## Orden recomendado para continuar
 
 1. Mantener el proyecto Supabase Free y revisar su uso mensual.
-2. Promover A1 a Laboratory y main (pre-check, aprobación G2, SQL y pruebas A1 propios) y completar Fase 2 (recuperación de contraseña, SELECT por usuario).
+2. Promover A1 a Laboratory y main (pre-check, aprobación G2, SQL y pruebas A1 propios) y completar Fase 2 (captura real de 429, A-T14/Suite M manuales).
 3. Diseñar idempotencia persistente para reintentos y recuperación de fallos.
 4. Validar la PWA en HTTPS real y añadir pruebas E2E.
 5. Preparar firma release y distribución únicamente si el proyecto lo requiere.

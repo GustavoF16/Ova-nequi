@@ -57,6 +57,8 @@ try {
   console.error(error.message);
   process.exit(1);
 }
+const stamp = Date.now();
+const testCedula = String(10000000 + (stamp % 89999999));
 
 const secretosE2E = [
   { valor: testPassword, tipo: TIPO_SECRETO.PASSWORD },
@@ -77,6 +79,10 @@ const failedRequests = [];
 const httpErrors = [];
 const apiWrites = [];
 const apiRequests = [];
+// Marca las respuestas HTTP capturadas mientras se simula "sin conexión":
+// son esperadas (la app debe caer al comportamiento offline/cola).
+let faseOffline = false;
+const MARCA_OFFLINE = '[esperado: offline simulado]';
 
 const assert = (condition, message) => {
   if (!condition) throw new Error(message);
@@ -168,6 +174,49 @@ const readSupabaseSessionUserId = async () => {
   }
 };
 
+// Espera a que el Service Worker controle la página y termine de precachear los
+// assets (incluidos los chunks diferidos), para poder navegar dentro de la SPA
+// sin red. El SW se registra al estabilizarse la app y precachea `/*.js`: se
+// espera a tener al menos las URLs del grupo `app` publicadas en `ngsw.json`.
+const waitForServiceWorkerCache = async (timeout = 90000) => {
+  const esperadas = await page.evaluate(async () => {
+    const response = await fetch('/ngsw.json', { cache: 'no-store' });
+    if (!response.ok) return 0;
+    const ngsw = await response.json();
+    return ngsw?.assetGroups?.find(g => g.name === 'app')?.urls?.length ?? 0;
+  });
+  if (esperadas === 0) {
+    throw new Error('ngsw.json no publica el grupo de assets app; no se puede validar el precacheado');
+  }
+
+  await page.waitForFunction(
+    () => Boolean(navigator.serviceWorker && navigator.serviceWorker.controller),
+    null,
+    { timeout }
+  );
+
+  const deadline = Date.now() + timeout;
+  let total = 0;
+
+  while (Date.now() < deadline) {
+    total = await page.evaluate(async () => {
+      let count = 0;
+      for (const key of await caches.keys()) {
+        if (!key.includes(':assets:app:cache')) continue;
+        const cache = await caches.open(key);
+        count += (await cache.keys()).length;
+      }
+      return count;
+    });
+
+    if (total >= esperadas) {
+      return { total, esperadas };
+    }
+    await page.waitForTimeout(500);
+  }
+  throw new Error(`Timeout esperando el precacheado del Service Worker: ${total}/${esperadas}`);
+};
+
 page.on('console', message => {
   const type = message.type();
   const text = message.text();
@@ -187,7 +236,8 @@ page.on('response', response => {
     console.log(`  >> POST /${response.url().split('/').pop()} respondió HTTP ${response.status()}`);
   }
   if (response.status() >= 400) {
-    httpErrors.push(`${response.status()} ${request.method()} ${response.url()} @ ${iso()}`);
+    const entrada = `${response.status()} ${request.method()} ${response.url()} @ ${iso()}`;
+    httpErrors.push(faseOffline ? `${entrada} ${MARCA_OFFLINE}` : entrada);
   }
 });
 page.on('request', request => {
@@ -223,9 +273,10 @@ console.log(`Evidencias: ${evidenceDir}`);
 // ---------------------------------------------------------------------------
 await check('W1/W2: registro y login SIN RED → perfil local, sin vínculo remoto y encuesta en cola', async () => {
   await openPage(`${baseUrl}/register`, { waitUntil: 'domcontentloaded' });
-  // Espera a que PreloadAllModules haya cargado los chunks diferidos: después
-  // se navega dentro de la SPA sin red (pushState).
-  await page.waitForTimeout(3000);
+  // Espera a que el Service Worker precachee los chunks diferidos: después se
+  // navega dentro de la SPA sin red (pushState).
+  const cacheados = await waitForServiceWorkerCache();
+  faseOffline = true;
   await context.setOffline(true);
 
   const register = page.locator('app-register');
@@ -271,7 +322,7 @@ await check('W1/W2: registro y login SIN RED → perfil local, sin vínculo remo
   assert(queue[0].userEmail === testEmail, `dueño de la cola: ${queue[0].userEmail}`);
   assert(postAttempts('surveys') === 0, 'no debería intentar POST sin red');
 
-  return `perfil PENDIENTE sin remoteUserId; cola local con 1 encuesta de ${testEmail}; 0 intentos de POST`;
+  return `${cacheados.total}/${cacheados.esperadas} assets precacheados por el SW; perfil PENDIENTE sin remoteUserId; cola local con 1 encuesta de ${testEmail}; 0 intentos de POST`;
 });
 
 // ---------------------------------------------------------------------------
@@ -300,6 +351,7 @@ await check('W13: logout SIN RED limpia la sesión local sin romper la app', asy
 // ---------------------------------------------------------------------------
 await check('W3/W4: login CON RED → VINCULADA y vaciado de la cola con JWT propio (user_id = sub)', async () => {
   await context.setOffline(false);
+  faseOffline = false;
   await page.waitForTimeout(500);
 
   const login = page.locator('app-login');
@@ -411,7 +463,8 @@ console.log(`Escrituras API: ${apiWrites.map(item => `${item.table}=${item.statu
 console.log(`Error de consola: ${consoleErrors.length} · Errores de página: ${pageErrors.length} · HTTP >= 400: ${httpErrors.length}`);
 
 // Misma clasificación de incidencias de entorno que el E2E web principal.
-const expectedHttp = entry => /^\d{3} .*\/(?:rest\/v1\/|storage\/v1\/version)\?probe=/.test(entry);
+const expectedHttp = entry => entry.includes(MARCA_OFFLINE) ||
+  /^\d{3} .*\/(?:rest\/v1\/|storage\/v1\/version)\?probe=/.test(entry);
 const unexpectedHttp = httpErrors.filter(entry => !expectedHttp(entry));
 const transientNet = /net::ERR_CONNECTION_RESET|net::ERR_CONNECTION_REFUSED|net::ERR_EMPTY_RESPONSE|net::ERR_INTERNET_DISCONNECTED|net::ERR_SOCKET_NOT_CONNECTED/;
 const transientConsole = consoleErrors.filter(entry => transientNet.test(entry));

@@ -20,8 +20,9 @@ criterios funcionales:
 > `user_id = sub = remoteUserId`, negativas RLS incluido SELECT autenticado,
 > todas las escrituras con JWT propio y 2 identidades, cambio de usuario W6,
 > logout sin `sb-*-auth-token`). En la corrida validada del 28/12 fueron **44
-> checks**; después se añadió el check explícito W6 (45). Los escenarios offline
-> W1–W4, W13 y W18 parcial están en `scripts/e2e-auth-offline.mjs`. Ver «Notas».
+> checks**; después se añadieron el check explícito W6 (45), el SELECT de filas
+> propias T16 (46) y los scripts `scripts/e2e-auth-offline.mjs` (W1–W4, W13,
+> W18) y `scripts/e2e-auth-password.mjs` (W7–W12, W18). Ver «Notas».
 
 - `scripts/e2e-web-smoke.mjs` (`npm run test:e2e`): contra la **aplicación web
   desplegada** en Chrome/Chromium visible (`http://<ambiente>.localhost:<puerto>`).

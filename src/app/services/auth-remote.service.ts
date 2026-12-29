@@ -68,6 +68,8 @@ export interface AuthSession {
   userId: string;
   /** JWT de acceso para `Authorization: Bearer <JWT>`. */
   accessToken: string;
+  /** Email de la sesión (lo usa la recuperación de contraseña). */
+  email?: string | null;
 }
 
 /**
@@ -79,6 +81,8 @@ export interface AuthGateway {
   signIn(email: string, password: string): Promise<AuthGatewayResult>;
   signOut(): Promise<AuthGatewayResult>;
   updateUserPassword(password: string): Promise<AuthGatewayResult>;
+  /** A4: envía el correo de recuperación de contraseña (reset por email). */
+  resetPasswordForEmail(email: string): Promise<AuthGatewayResult>;
   getSessionUserId(): Promise<string | null>;
   /** Sesión vigente para firmar escrituras (5.3); null sin sesión. */
   getSession(): Promise<AuthSession | null>;
@@ -284,6 +288,51 @@ export class AuthRemoteService {
   async cambiarPasswordRemoto(password: string): Promise<PasswordRemoteState> {
     const resultado = await this.gateway.updateUserPassword(password);
     return evaluarCambioPasswordRemoto(resultado, this.logger);
+  }
+
+  // ------------------------------------------------------------------
+  // A4 — Recuperación de contraseña (reset por email)
+  // ------------------------------------------------------------------
+
+  /**
+   * A4: solicita el correo de recuperación de contraseña a Supabase Auth.
+   * La respuesta es neutra (no se revela si el correo está registrado).
+   * Devuelve true si la solicitud se aceptó.
+   */
+  async solicitarRecuperacionPassword(email: string): Promise<boolean> {
+    const resultado = await this.gateway.resetPasswordForEmail(email);
+
+    if (resultado.ok) {
+      return true;
+    }
+
+    const info = classifyAuthError(resultado.error);
+    this.logger('recuperacion-error', {
+      crudo: info.crudo,
+      categoria: info.categoria,
+      hipotetico: info.hipotetico
+    });
+    return false;
+  }
+
+  /** Sesión remota vigente (la usa la página de recuperación tras el enlace). */
+  async sesionRemota(): Promise<AuthSession | null> {
+    try {
+      return await this.gateway.getSession();
+    } catch {
+      return null;
+    }
+  }
+
+  /** Cierre de sesión remota best-effort (p. ej. tras restablecer la contraseña). */
+  async cerrarSesionRemota(): Promise<void> {
+    try {
+      await this.gateway.signOut();
+    } catch (error) {
+      this.logger('signout-omitido', {
+        motivo: error instanceof Error ? error.message : String(error)
+      });
+    }
   }
 
   /** ¿Se puede reintentar el material? Solo PERSISTIDO (5.5.2). */

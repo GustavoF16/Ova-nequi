@@ -24,6 +24,7 @@
 // exportación de logs nativos y se guardan capturas y un resumen JSON.
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
+import { pbkdf2Sync, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -37,6 +38,7 @@ import {
   vinculacionCompletaEnPerfil
 } from './lib/e2e-accounts.mjs';
 import { resumirAutorizacion } from './lib/e2e-auth-request.mjs';
+import { ejecutarNegativasRls, ejecutarLecturaPropia, resumirEscriturasA1 } from './e2e-auth-steps.mjs';
 import { verificarEvidencias, TIPO_SECRETO } from './lib/auth-sanitize.mjs';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -250,6 +252,9 @@ const apiRequests = [];
 // Último access token observado en una escritura legítima (solo en memoria para
 // las pruebas negativas de RLS; NUNCA se imprime ni se escribe en la evidencia).
 let ultimoAccessToken = '';
+// Tokens por uid SOLO en memoria (para la comprobación T16 de lectura propia);
+// nunca se escriben en el resumen ni en la evidencia.
+const tokensPorUid = new Map();
 let appLogEntries = [];
 // Operaciones de la primera encuesta en línea, usadas por los escenarios de duplicados.
 let firstSurveyId = '';
@@ -340,7 +345,9 @@ const attachPageListeners = targetPage => {
         const firma = resumirAutorizacion({ authorization, body, anonKey: environmentEntry.anonKey });
         apiRequests.push({ table: url.pathname.split('/').pop(), at: iso(), ...firma });
         if (firma.esJwt && !firma.esClaveAnon && authorization.startsWith('Bearer ')) {
-          ultimoAccessToken = authorization.slice('Bearer '.length).trim();
+          const token = authorization.slice('Bearer '.length).trim();
+          ultimoAccessToken = token;
+          if (firma.jwtSub) tokensPorUid.set(firma.jwtSub, token);
         }
       }
     } catch {
@@ -1043,6 +1050,124 @@ await check('A1/APK: la sesión persiste tras force-stop y relanzamiento (A-P2/A
   return `sesión local y remota (${sesionUid}) persisten tras force-stop y relanzamiento`;
 });
 
+// A-P2/A-P3: reinicio COMPLETO del dispositivo (opcional con E2E_APK_REBOOT=1).
+// En un teléfono con PIN de pantalla no se puede desbloquear por adb: ahí el
+// reinicio completo es manual (se documenta en docs/36).
+if (process.env.E2E_APK_REBOOT === '1') {
+  await check('A1/APK: sesión local y remota persisten tras reinicio completo del dispositivo (A-P2/A-P3)', async () => {
+    adb(['reboot'], { allowFail: true, timeout: 15000 });
+    await sleep(5000);
+
+    const deadline = Date.now() + 300000;
+    let boot = '';
+    while (Date.now() < deadline) {
+      boot = adbShell('getprop sys.boot_completed', { allowFail: true, timeout: 15000 }).trim();
+      if (boot === '1') break;
+      await sleep(5000);
+    }
+    assert(boot === '1', 'el dispositivo no completó el reinicio en 300 s');
+
+    await sleep(5000);
+    adbShell('input keyevent 224', { allowFail: true });
+    adbShell('input swipe 540 2000 540 500 200', { allowFail: true });
+    adbShell(`monkey -p ${pkg} -c android.intent.category.LAUNCHER 1`, { allowFail: true, timeout: 60000 });
+    await sleep(3000);
+
+    try {
+      await browser?.close();
+    } catch {
+      // La conexión anterior se cierra; abajo se reconecta.
+    }
+    await forwardDevtools();
+    await waitForCdpEndpoint();
+    await connectCdp();
+
+    await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded' });
+    await page.waitForURL('**/home', { timeout: 30000 });
+    const login = await readJsonLocal(`${expectedPrefix}login`);
+    assert(login?.email === testEmail, `la sesión local no persistió tras el reinicio: ${JSON.stringify(login?.email)}`);
+    const sesionUid = await readSupabaseSessionUserId();
+    const perfil = await readJsonLocal(`${expectedPrefix}user:${testEmail}`);
+    assert(sesionUid && sesionUid === perfil?.remoteUserId, `la sesión remota no persistió tras el reinicio: ${sesionUid}`);
+    return `sesión local y remota (${sesionUid}) persisten tras reinicio completo`;
+  });
+}
+
+// C2 en dispositivo: estados de contraseña persistidos en SecureStorage y
+// reconciliados al reiniciar la app (StorageService.runInit).
+await check('A1/APK: estados C2 de contraseña tras reiniciar la app (EN_MEMORIA→PERDIDO, PERDIDO persiste, PERSISTIDO→IDLE, REQUIERE_PROMPT y DESCONOCIDO persisten)', async () => {
+  const claveEstado = `${expectedPrefix}passwordRemoteState:${testEmail}`;
+  const claveMaterial = `${expectedPrefix}passwordMaterial:${testEmail}`;
+  const clavePendiente = `${expectedPrefix}passwordPending:${testEmail}`;
+  const clavePerfil = `${expectedPrefix}user:${testEmail}`;
+
+  const borrarSecure = async key => {
+    await page.evaluate(async prefixedKey => {
+      const plugin = window.Capacitor?.Plugins?.SecureStorage;
+      if (!plugin) throw new Error('SecureStorage no está disponible en la WebView');
+      await plugin.internalRemoveItem({ prefixedKey, sync: false });
+    }, `capacitor-storage_${key}`);
+  };
+  const fijar = async ({ estado, material, pendiente = null }) => {
+    await writeSecure(claveEstado, estado);
+    if (material === null) {
+      await borrarSecure(claveMaterial);
+    } else {
+      await writeSecure(claveMaterial, material);
+    }
+    if (pendiente === null) {
+      await borrarSecure(clavePendiente);
+    } else {
+      await writeSecure(clavePendiente, pendiente);
+    }
+  };
+  const recargar = async () => {
+    await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded' });
+    await page.locator('app-home').getByRole('heading', { name: 'Plataforma de Aprendizaje Nequi' }).waitFor();
+  };
+
+  // 1) EN_MEMORIA → PERDIDO; LOCAL_PENDIENTE se conserva
+  await fijar({ estado: 'LOCAL_PENDIENTE', material: 'EN_MEMORIA' });
+  await recargar();
+  await waitForCondition('material EN_MEMORIA → PERDIDO', async () => (await readSecure(claveMaterial)) === 'PERDIDO', 20000);
+  assert((await readSecure(claveEstado)) === 'LOCAL_PENDIENTE', `estado esperado LOCAL_PENDIENTE: ${await readSecure(claveEstado)}`);
+
+  // 2) LOCAL_PENDIENTE + PERDIDO persiste tras reiniciar la app
+  await recargar();
+  await page.waitForTimeout(800);
+  assert((await readSecure(claveMaterial)) === 'PERDIDO', 'el material PERDIDO debe persistir');
+  assert((await readSecure(claveEstado)) === 'LOCAL_PENDIENTE', 'el estado LOCAL_PENDIENTE debe persistir');
+
+  // 3) LOCAL_PENDIENTE + PERSISTIDO → reintento automático → IDLE
+  const salt = randomBytes(16).toString('base64');
+  const hash = pbkdf2Sync(testPassword, Buffer.from(salt, 'base64'), 100000, 32, 'sha256').toString('base64');
+  await fijar({ estado: 'LOCAL_PENDIENTE', material: 'PERSISTIDO', pendiente: JSON.stringify({ salt, hash }) });
+  await recargar();
+  await waitForCondition('reintento del material PERSISTIDO al reiniciar → IDLE', async () => (await readSecure(claveEstado)) === 'IDLE', 25000);
+  assert((await readSecure(clavePendiente)) === null, 'el hash pendiente debe eliminarse tras el reintento');
+  assert((await readSecure(claveMaterial)) === null, 'el material debe limpiarse tras el reintento');
+  const perfil = await readJsonLocal(clavePerfil);
+  assert(perfil?.salt === salt && perfil?.passwordHash === hash, 'el hash pendiente no se aplicó al perfil');
+
+  // 4) REQUIERE_PROMPT persiste
+  await fijar({ estado: 'REQUIERE_PROMPT', material: null });
+  await recargar();
+  await page.waitForTimeout(800);
+  assert((await readSecure(claveEstado)) === 'REQUIERE_PROMPT', 'REQUIERE_PROMPT debe persistir');
+
+  // 5) DESCONOCIDO persiste
+  await fijar({ estado: 'DESCONOCIDO', material: null });
+  await recargar();
+  await page.waitForTimeout(800);
+  assert((await readSecure(claveEstado)) === 'DESCONOCIDO', 'DESCONOCIDO debe persistir');
+
+  // Limpieza del estado inyectado
+  await fijar({ estado: 'IDLE', material: null });
+  await recargar();
+
+  return 'EN_MEMORIA→PERDIDO; PERDIDO persiste; PERSISTIDO→IDLE con hash aplicado; REQUIERE_PROMPT y DESCONOCIDO persisten';
+});
+
 await check('PWA: service worker activo y manifest válido', async () => {
   await waitForCondition('service worker controlando la página', async () =>
     await page.evaluate(() => Boolean(navigator.serviceWorker?.controller)), 30000);
@@ -1404,57 +1529,59 @@ await check('A1: escrituras firmadas con el JWT del usuario (user_id = sub = aut
 });
 
 await check('A1: negativas RLS — anon y user_id ajeno son rechazados', async () => {
-  const restUrl = `${environmentEntry.url.replace(/\/$/, '')}/rest/v1`;
-  const anonKey = environmentEntry.anonKey;
   const uid = (await readJsonLocal(`${expectedPrefix}user:${testEmail}`))?.remoteUserId;
   assert(uid, 'el perfil no tiene remoteUserId');
   assert(ultimoAccessToken, 'no se capturó el JWT de una escritura anterior');
 
-  // 1) INSERT anónimo (solo clave publishable, sin JWT de usuario)
-  const postAnon = await fetch(`${restUrl}/surveys`, {
-    method: 'POST',
-    headers: {
-      apikey: anonKey,
-      Authorization: `Bearer ${anonKey}`,
-      'Content-Type': 'application/json',
-      Prefer: 'return=minimal'
-    },
-    body: JSON.stringify({ user_email: testEmail, respuesta1: 'si', respuesta2: 'si' })
+  const resultado = await ejecutarNegativasRls({
+    restUrl: `${environmentEntry.url.replace(/\/$/, '')}/rest/v1`,
+    anonKey: environmentEntry.anonKey,
+    accessToken: ultimoAccessToken,
+    uid,
+    email: testEmail
   });
-  const postAnonBody = await postAnon.text();
-  assert(postAnon.status >= 400, `INSERT anónimo NO fue rechazado: HTTP ${postAnon.status} ${postAnonBody.slice(0, 120)}`);
 
-  // 2) SELECT anónimo
-  const getAnon = await fetch(`${restUrl}/surveys?select=id&limit=1`, {
-    headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` }
-  });
-  await getAnon.text();
-  assert(getAnon.status >= 400, `SELECT anónimo NO fue rechazado: HTTP ${getAnon.status}`);
+  return resultado.detalle;
+});
 
-  // 2b) SELECT autenticado (JWT real del usuario A): no hay política SELECT (Fase 2)
-  const getAuth = await fetch(`${restUrl}/surveys?select=id&limit=1`, {
-    headers: { apikey: anonKey, Authorization: `Bearer ${ultimoAccessToken}` }
-  });
-  await getAuth.text();
-  assert(getAuth.status >= 400, `SELECT autenticado NO fue rechazado: HTTP ${getAuth.status}`);
+await check('A1/APK: cambio de contraseña en el dispositivo (probe desde DESCONOCIDO, cambio P→P2 y restauración P2→P)', async () => {
+  const P = testPassword;
+  const P2 = `${testPassword}X9`;
+  const claveEstado = `${expectedPrefix}passwordRemoteState:${testEmail}`;
+  const panel = page.locator('.password-panel');
+  const esperarMensaje = texto =>
+    page.locator('.password-panel .status-note').filter({ hasText: texto }).waitFor({ timeout: 25000 });
+  const cambiar = async (actual, nueva) => {
+    await panel.locator('#currentPassword').fill(actual);
+    await panel.locator('#newPassword').fill(nueva);
+    await panel.locator('#confirmNewPassword').fill(nueva);
+    await panel.getByRole('button', { name: 'Cambiar contraseña' }).click();
+  };
 
-  // 3) INSERT autenticado (JWT real del usuario A) con user_id AJENO
-  const uuidAjeno = '00000000-0000-4000-8000-000000000000';
-  assert(uuidAjeno !== uid, 'el UUID ajeno de prueba no puede ser el propio');
-  const postAjeno = await fetch(`${restUrl}/surveys`, {
-    method: 'POST',
-    headers: {
-      apikey: anonKey,
-      Authorization: `Bearer ${ultimoAccessToken}`,
-      'Content-Type': 'application/json',
-      Prefer: 'return=minimal'
-    },
-    body: JSON.stringify({ user_email: testEmail, respuesta1: 'si', respuesta2: 'si', user_id: uuidAjeno })
-  });
-  const postAjenoBody = await postAjeno.text();
-  assert(postAjeno.status >= 400, `INSERT con user_id ajeno NO fue rechazado: HTTP ${postAjeno.status} ${postAjenoBody.slice(0, 120)}`);
+  await openPage(`${baseUrl}/configuracion`, { waitUntil: 'domcontentloaded' });
+  await panel.waitFor();
 
-  return `INSERT anon HTTP ${postAnon.status} · SELECT anon HTTP ${getAnon.status} · SELECT autenticado HTTP ${getAuth.status} · INSERT user_id ajeno HTTP ${postAjeno.status} → rechazados`;
+  // Probe desde DESCONOCIDO: la contraseña vigente P coincide con el hash local
+  // → signIn de probe OK → reconciliación verificada → IDLE.
+  await writeSecure(claveEstado, 'DESCONOCIDO');
+  await cambiar(P, P2);
+  await esperarMensaje('Verificación completada');
+  assert((await readSecure(claveEstado)) === 'IDLE', `estado esperado IDLE tras probe: ${await readSecure(claveEstado)}`);
+
+  try {
+    await cambiar(P, P2);
+    await esperarMensaje('Contraseña actualizada correctamente');
+    assert((await readSecure(claveEstado)) === 'IDLE', `estado esperado IDLE tras cambio: ${await readSecure(claveEstado)}`);
+  } finally {
+    try {
+      await cambiar(P2, P);
+      await esperarMensaje('Contraseña actualizada correctamente');
+    } catch (error) {
+      console.log(`  [aviso] No se pudo confirmar la restauración de la contraseña en el dispositivo: ${error.message.split('\n')[0]}`);
+    }
+  }
+
+  return 'probe desde DESCONOCIDO → reconciliación verificada; cambio P→P2 y restauración P2→P OK';
 });
 
 await check('Encuesta duplicada con red: no se inserta de nuevo', async () => {
@@ -1634,6 +1761,37 @@ await check('Modo sin conexión: acciones duplicadas en cola y sincronizadas al 
   );
   await page.screenshot({ path: join(evidenceDir, '10-offline-sincronizado.png') });
   return `cola de 6 → insertados: encuesta=${after.surveys - postsBefore.surveys}, simulaciones=${after.simulations - postsBefore.simulations}, certificado=${after.certificates - postsBefore.certificates}; 2 duplicados omitidos`;
+});
+
+await check('A1/APK: modo avión REAL (adb) → encola y sincroniza al desactivarlo (A-OF1/A-OF2)', async () => {
+  const before = snapshotWrites();
+  assert((await readQueue()).length === 0, 'la cola debía estar vacía antes del modo avión');
+
+  const estadoAvion = adbShell('cmd connectivity airplane-mode', { allowFail: true, timeout: 30000 }).trim();
+  assert(
+    estadoAvion === 'disabled' || estadoAvion === 'enabled',
+    `comando de modo avión no disponible en el dispositivo: ${estadoAvion}`
+  );
+
+  adbShell('cmd connectivity airplane-mode enable', { allowFail: true, timeout: 30000 });
+  try {
+    await openPage(`${baseUrl}/encuestas`, { waitUntil: 'domcontentloaded' });
+    const encuestas = page.locator('app-encuestas');
+    await encuestas.getByRole('heading', { name: 'Encuesta de uso de Nequi' }).waitFor();
+    await encuestas.getByText('No hay conexión').waitFor({ timeout: 60000 });
+    await pickRadio(encuestas, 'pregunta1', 'no');
+    await pickRadio(encuestas, 'pregunta2', 'no');
+    await encuestas.getByRole('button', { name: 'Enviar encuesta' }).click();
+    await encuestas.getByText('guardada localmente').waitFor({ timeout: 20000 });
+    await waitForCondition('encuesta en cola con modo avión real', async () => (await readQueue()).length === 1, 20000);
+  } finally {
+    adbShell('cmd connectivity airplane-mode disable', { allowFail: true, timeout: 30000 });
+  }
+
+  await waitForCondition('sincronización al desactivar el modo avión', async () => (await readQueue()).length === 0, 60000);
+  await waitForCondition('POST de la encuesta tras el modo avión', () => writeCount('surveys') === before.surveys + 1, 30000);
+
+  return `modo avión real: cola 1 → 0 y surveys ${before.surveys} → ${writeCount('surveys')}`;
 });
 
 await check('Certificado duplicado con red: no se inserta de nuevo, incluso tras recargar', async () => {
@@ -2003,15 +2161,32 @@ await check('Otro usuario con el mismo contenido sí se envía (huella por usuar
   return `mismo contenido con ${testEmailB}: surveys ${before.surveys} → ${writeCount('surveys')}; huellas fp:survey=${surveyFingerprints.length}`;
 }, 1500);
 
+await check('A1/T16: cada usuario lee solo sus filas (SELECT con JWT propio)', async () => {
+  const uidA = (await readJsonLocal(`${expectedPrefix}user:${testEmail}`))?.remoteUserId;
+  const uidB = (await readJsonLocal(`${expectedPrefix}user:${testEmailB}`))?.remoteUserId;
+  assert(uidA && uidB && uidA !== uidB, 'se esperaban dos UIDs distintos (A y B)');
+  const tokenA = tokensPorUid.get(uidA);
+  const tokenB = tokensPorUid.get(uidB);
+  assert(tokenA && tokenB, 'faltan JWT capturados de A o de B');
+
+  const restUrl = `${environmentEntry.url.replace(/\/$/, '')}/rest/v1`;
+  const lecturaA = await ejecutarLecturaPropia({
+    restUrl, anonKey: environmentEntry.anonKey, accessToken: tokenA, uid: uidA
+  });
+  const lecturaB = await ejecutarLecturaPropia({
+    restUrl, anonKey: environmentEntry.anonKey, accessToken: tokenB, uid: uidB
+  });
+  assert(lecturaA.filas > 0, 'el usuario A debería ver sus filas');
+  assert(lecturaB.filas > 0, 'el usuario B debería ver sus filas');
+
+  return `A: ${lecturaA.detalle} | B: ${lecturaB.detalle}`;
+});
+
 await check('A1: todas las escrituras usaron JWT propio (sin Bearer anon) y user_id = sub', async () => {
   assert(apiRequests.length > 0, 'no hubo intentos de escritura registrados');
 
-  const malFirmadas = apiRequests.filter(item =>
-    !item.bearer || !item.esJwt || item.esClaveAnon || !item.coincideSubUserId
-  );
+  const { malFirmadas, uids } = resumirEscriturasA1(apiRequests);
   assert(malFirmadas.length === 0, `escrituras mal firmadas: ${JSON.stringify(malFirmadas)}`);
-
-  const uids = [...new Set(apiRequests.map(item => item.jwtSub))];
   assert(uids.length === 2, `se esperaban 2 identidades (usuario A y usuario B), hubo ${uids.length}: ${uids.join(', ')}`);
 
   return `${apiRequests.length} POSTs, todos con Bearer JWT y user_id = sub; 2 identidades distintas`;
@@ -2120,14 +2295,19 @@ await check('Sesión expirada (24 h): se cierra y se pide login', async () => {
     await writeLocal(`${expectedPrefix}login`, JSON.stringify(expiredLogin));
   };
 
-  // 1) Sesión vencida al recargar una ruta privada: la guarda redirige al login
+  // 1) Sesión vencida al recargar una ruta privada: la guarda redirige al login.
+  // El toast dura 2 s: se observa desde antes de disparar la recarga.
   await loginFromUi(testEmailB);
   await expireStoredLogin();
-  await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded' });
-  await page.waitForURL('**/login', { timeout: 15000 });
+  await Promise.all([
+    waitForExpiredToast(),
+    (async () => {
+      await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded' });
+      await page.waitForURL('**/login', { timeout: 15000 });
+    })()
+  ]);
   const loginAfter = await readLocal(loginKey);
   assert(!loginAfter || loginAfter === '' || loginAfter === '""', `la clave login debería quedar vacía tras expirar: ${loginAfter}`);
-  await waitForExpiredToast();
 
   // 2) Con la página ya abierta (sin navegar): un interruptor de Configuración consulta
   //    la sesión, la app la cierra y debe volver sola al login con el aviso.
@@ -2135,11 +2315,15 @@ await check('Sesión expirada (24 h): se cierra y se pide login', async () => {
   await openPage(`${baseUrl}/configuracion`, { waitUntil: 'domcontentloaded' });
   await page.locator('app-configuracion').getByRole('heading', { name: 'Opciones de accesibilidad' }).waitFor({ timeout: 15000 });
   await expireStoredLogin();
-  await page.locator('ion-toggle[aria-label="Activar modo oscuro"]').click();
-  await page.waitForURL('**/login', { timeout: 15000 });
+  await Promise.all([
+    waitForExpiredToast(),
+    (async () => {
+      await page.locator('ion-toggle[aria-label="Activar modo oscuro"]').click();
+      await page.waitForURL('**/login', { timeout: 15000 });
+    })()
+  ]);
   const loginAfterOpenPage = await readLocal(loginKey);
   assert(!loginAfterOpenPage || loginAfterOpenPage === '' || loginAfterOpenPage === '""', `la clave login debería quedar vacía tras expirar con la página abierta: ${loginAfterOpenPage}`);
-  await waitForExpiredToast();
 
   return 'sesión con expires vencido → login vacío y redirección a /login (también en página abierta) con aviso "Sesión expirada"';
 });

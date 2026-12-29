@@ -1,0 +1,57 @@
+<ion-content class="ion-padding">
+  <section class="page-card" aria-labelledby="recuperar-title">
+    <div class="recover-header">
+      <h2 id="recuperar-title">Restablecer contraseña</h2>
+      <p>Ingresa y confirma tu nueva contraseña.</p>
+    </div>
+
+    <form (ngSubmit)="restablecer()" aria-label="Formulario de recuperación de contraseña">
+      <div class="form-field">
+        <label for="password">Nueva contraseña</label>
+        <input
+          id="password"
+          [ngModel]="password()"
+          (ngModelChange)="password.set($event)"
+          name="password"
+          type="password"
+          autocomplete="new-password"
+          placeholder="Nueva contraseña"
+          required
+          aria-required="true" />
+      </div>
+
+      <div class="form-field">
+        <label for="confirmPassword">Confirmar contraseña</label>
+        <input
+          id="confirmPassword"
+          [ngModel]="confirmPassword()"
+          (ngModelChange)="confirmPassword.set($event)"
+          name="confirmPassword"
+          type="password"
+          autocomplete="new-password"
+          placeholder="Repite la nueva contraseña"
+          required
+          aria-required="true" />
+      </div>
+
+      <ion-button
+        expand="full"
+        type="submit"
+        class="button-submit"
+        [disabled]="procesando() || !sesionValida()"
+        aria-label="Restablecer contraseña">
+        Restablecer contraseña
+      </ion-button>
+    </form>
+
+    @if (mensaje()) {
+      <div class="status-note" role="status">
+        {{ mensaje() }}
+      </div>
+    }
+
+    <div class="page-help">
+      <button type="button" class="link-login" (click)="irALogin()">Volver a iniciar sesión</button>
+    </div>
+  </section>
+</ion-content>

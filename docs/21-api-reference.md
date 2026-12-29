@@ -966,7 +966,7 @@ AWS Lambda
 ✅ Sincronización de encuestas, simulaciones y certificados mediante Supabase
 REST (`POST /surveys`, `/simulations`, `/certificates`) firmadas con `Authorization: Bearer <JWT>` y `user_id = auth.uid()`.
 
-⚠️ Recuperación de contraseña (Fase 2) y lectura por usuario (SELECT) (Fase 2).
+✅ Recuperación de contraseña por email (`/recuperar`, A4) y SELECT de filas propias (T16) implementados en `feat/a1-fase2` (29/12/2026).
 
 
 

@@ -4,6 +4,26 @@
 
 # Historial de Cambios
 
+## Actualización 29 de diciembre de 2026 (21) — A1 Fase 2: recuperación de contraseña, SELECT propio, CAPTCHA y E2E ampliados
+
+Rama local `feat/a1-fase2` creada desde `origin/Integration` (`5c1fbce`, merge del PR #119) y sin publicar todavía. Incluye el commit de mejora `7781075` (cherry-pick de `1e9cc14`: robustez del E2E offline/APK y resultados de la validación post-despliegue).
+
+Commits de la rama:
+- `7781075` test(e2e): robustez del E2E offline y APK (SW, toast) y documenta validación post-despliegue (cherry-pick de `1e9cc14`)
+- `303a0d3` test(e2e): módulo compartido `e2e-auth-steps` para negativas RLS y resumen de escrituras (web y APK lo importan; `e2e-auth-steps.spec.mjs` con 12 pruebas)
+- `184c493` feat(auth): SELECT de filas propias con RLS (T16) y verificación E2E (`Users select own surveys|simulations|certificates` con `using (auth.uid() = user_id)`, `grant select` a `authenticated`; check `A1/T16` en web y APK con JWT propio)
+- `f3d0a49` feat(auth): recuperación de contraseña por email (A4): `AuthGateway.resetPasswordForEmail` / `SupabaseAuthGateway.resetPasswordForEmail` (`redirectTo <origin>/recuperar`), `AuthRemoteService.solicitarRecuperacionPassword/sesionRemota/cerrarSesionRemota`, página `/recuperar` (`RecuperarPage`), enlace «¿Olvidaste tu contraseña?» en el login y `StorageService.actualizarPasswordLocalTrasRecuperacion` (alinea el hash local si existe). 20+ pruebas nuevas (gateway, auth-remote, login, recuperar, storage)
+- `5da9ef7` feat(auth): soporte opcional de token CAPTCHA en signUp/signIn/reset (item 7): `src/app/utils/captcha.ts` lee `window.__OVA_CAPTCHA_TOKEN__`; el gateway lo envía en `options.captchaToken` si existe (hCaptcha/Turnstile en Supabase Attack Protection). Sin token, comportamiento idéntico
+- `7a47672` test(e2e): `scripts/e2e-auth-password.mjs` — W7–W12 y W18 (C2 tras F5) en web: registro local de la cuenta existente → RESTRINGIDO; login → VINCULADA; W8 timeout en `updateUser` (contexto sin SW para interceptar) → DESCONOCIDO; W10 `probe()` → reconciliación verificada → IDLE; W7 cambio P→P2 y login; W7b restauración P2→P; W9/W18 estados C2 tras F5 (EN_MEMORIA→PERDIDO, PERDIDO persiste, PERSISTIDO→IDLE, REQUIERE_PROMPT y DESCONOCIDO persisten); W11 RESTRINGIDO sin sesión remota
+- `f5bcbec` test(e2e): suite APK ampliada: estados C2 en dispositivo (SecureStorage), cambio de contraseña/probe en dispositivo con restauración, reboot completo opcional (`E2E_APK_REBOOT=1`), modo avión real (`adb cmd connectivity airplane-mode`), catálogo `e2e-auth-steps` actualizado con A-OF1/A-OF2/A-RL1
+
+Validación:
+- `npm test`: **131 pruebas de scripts + 375 de Angular = 506**, exit 0.
+- `npx ng lint`: limpio.
+- `scripts/e2e-auth-password.mjs` ejecutado contra Integration: **7/7 checks OK, `RESULTADO: OK`** (evidencias `%TEMP%\ova-nequi-e2e-password-2026-12-29T11-53-59-076Z`), contraseña E2E restaurada y login verificado.
+- Pendiente de ejecución: `e2e-web-smoke.mjs` (46 checks, añade T16), `e2e-auth-offline.mjs` (5), `e2e-apk-smoke.mjs` (52 checks incl. reboot opcional) — requieren aplicar antes la migración SELECT en Integration y reinstalar/actualizar la APK del commit desplegado.
+- HTTP 429 real: no se provoca a propósito (solo documentado; `over_email_send_rate_limit` observado en la 1.ª corrida de C1 y la lógica cubierta por unitarias/simulación).
+
 ## Actualización 28 de diciembre de 2026 (20) — A1: G2 aplicado en Integration, C1 real y E2E web/APK con JWT
 
 Rama `feat/supabase-auth` (local, sin commit todavía; HEAD `bf7ba87`). Continúa la

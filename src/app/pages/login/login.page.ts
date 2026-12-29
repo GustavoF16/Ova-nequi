@@ -23,6 +23,7 @@ export class LoginPage implements OnInit {
   readonly email = signal('');
   readonly password = signal('');
   readonly mensaje = signal('');
+  readonly recuperando = signal(false);
 
   /**
    * Última vinculación remota lanzada (5.1). La navegación a /home NO espera
@@ -106,6 +107,40 @@ export class LoginPage implements OnInit {
     this.ultimaVinculacion = this.vincularRemoto(email, password);
 
     await this.router.navigate(['/home']);
+  }
+
+  /**
+   * A4 — Recuperación de contraseña: solicita a Supabase Auth el correo con el
+   * enlace para restablecerla.
+   * La respuesta es neutra (no se revela si el correo está registrado).
+   */
+  async recuperarContrasena(): Promise<void> {
+    const email = this.email().trim().toLowerCase();
+
+    if (!email || !isValidEmail(email)) {
+      this.mensaje.set('⚠️ Ingresa tu correo electrónico para recuperar la contraseña');
+      return;
+    }
+
+    if (this.recuperando()) {
+      return;
+    }
+
+    this.recuperando.set(true);
+    try {
+      this.loggingService.trace('login', 'Solicitud de recuperación de contraseña', { email });
+      const enviado = await this.authRemote.solicitarRecuperacionPassword(email);
+      this.mensaje.set(enviado
+        ? '✅ Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.'
+        : '⚠️ No se pudo enviar el correo de recuperación. Intenta de nuevo más tarde.');
+    } catch (error) {
+      this.loggingService.trace('login', 'Solicitud de recuperación fallida', {
+        motivo: error instanceof Error ? error.message : String(error)
+      });
+      this.mensaje.set('⚠️ No se pudo enviar el correo de recuperación. Intenta de nuevo más tarde.');
+    } finally {
+      this.recuperando.set(false);
+    }
   }
 
   /**
