@@ -34,6 +34,34 @@
 - **Pruebas locales:** 119 de scripts + 344 de Angular = **463**; lint limpio;
   simulación C1 (7 escenarios × 10 casos) OK.
 
+## Resultados de la validación tras desplegar `5c1fbce` (29/12/2026)
+
+- Limpieza previa ejecutada por el usuario: `surveys` 11 · `simulations` 16 ·
+  `certificates` 8 → **0/0/0**; los 2 usuarios Auth siguen confirmados.
+- `scripts/e2e-auth-offline.mjs` (5 checks: W1/W2, W13, W3/W4, W18 parcial,
+  W13b): **RESULTADO: OK**. Evidencias:
+  `%TEMP%\ova-nequi-e2e-offline-2026-12-29T04-38-07-346Z`.
+  - Ajustes hechos durante la validación: esperar el precacheado completo del
+    Service Worker (`ngsw.json` → grupo `app`, 37 URLs) antes de pasar a offline;
+    definir `testCedula`; clasificar como esperadas las respuestas HTTP recibidas
+    durante la fase offline simulada (el proxy responde 504).
+- `scripts/e2e-web-smoke.mjs` (45 checks): **RESULTADO: OK**. Evidencias:
+  `%TEMP%\ova-nequi-e2e-2026-12-29T04-38-46-110Z`. Incluye `A1/W6` y
+  `SELECT autenticado HTTP 403` en las negativas RLS.
+- `scripts/e2e-apk-smoke.mjs` en **TECNO KN8** (47 checks): **46/47**. Único fallo:
+  `Sesión expirada (24 h): se cierra y se pide login :: Timeout esperando: toast
+  de sesión expirada` (el toast dura 2 s y el script empezaba a observarlo después
+  de la navegación). Se ajustó el script para observarlo en paralelo con la
+  recarga/navegación (`Promise.all`) sin quitar aserciones. El teléfono quedó
+  bloqueado (PIN) y falta re-ejecutar.
+- `scripts/e2e-apk-smoke.mjs` en **emulador Pixel_6**: no completado por recursos
+  del host (el selector nativo `documentsui` se quedó colgado en un intento;
+  timeouts lentos tras un reinicio del servidor en otro). El 28/12 la versión de
+  44 checks pasó 44/44 en el emulador.
+- Filas creadas en Integration durante estas corridas (sin borrar): **29**
+  (`surveys` 11 · `simulations` 13 · `certificates` 5). Los 2 usuarios Auth no
+  cambiaron.
+
 ## 1. Primero al desplegar en Integration
 
 > Docker Desktop estaba detenido al cerrar esta etapa. Encenderlo (un solo
