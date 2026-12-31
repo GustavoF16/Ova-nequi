@@ -14,8 +14,12 @@
 //     · NO repite el signUp inicial
 //     · verifica con signin-correcto que la cuenta tiene sesión (correo
 //       confirmado + contraseña válida); si no, se detiene con evidencia
+//     · si la cuenta quedó en la contraseña TEMPORAL de una corrida previa
+//       interrumpida, la restaura antes de medir (auto-recuperación)
 //     · ejecuta signin incorrecto/inexistente, updateUser con/sin sesión y
 //       rate-limit (2.º intento solo si el 1.º no indicó límite)
+//     · tras el cambio de updateUser-con-sesion RESTAURA la contraseña
+//       vigente al instante: una corrida C1 jamás deja la cuenta desviada
 //
 // El catálogo conserva los 10 escenarios originales del diseño v10.
 //
@@ -46,11 +50,17 @@ import {
   casoOmitido
 } from './auth-probe-evidence.mjs';
 
-/** Contraseñas sintéticas de los casos C1 (nunca son de una cuenta real). */
-export const CONTRASENAS_CAPTURA = Object.freeze({
-  actual: 'Clave1234',
-  incorrecta: 'ClaveIncorrecta9',
-  nueva: 'NuevaClave9'
+/**
+ * Contraseñas SINTÉTICAS para los dobles de prueba (fakes, spec y simulación
+ * local). No son credenciales reales ni abren ninguna cuenta: en una corrida
+ * real las contraseñas llegan obligatoriamente como el parámetro
+ * `contrasenas` de `ejecutarCapturaC1`, que `auth-probe-capture.mjs` resuelve
+ * desde `OVA_E2E_PASSWORD_<AMBIENTE>` (fuera del repo; ver lib/e2e-accounts.mjs).
+ */
+export const CONTRASENAS_SINTETICAS = Object.freeze({
+  actual: 'sintetica-actual-c1',
+  incorrecta: 'sintetica-incorrecta-c1',
+  nueva: 'sintetica-nueva-c1'
 });
 
 /** Descripción de las dos etapas. */
@@ -131,6 +141,10 @@ export function crearGuardadorRegistroLimpieza({ ruta, secretos = [] }) {
  * @param {() => object} [opciones.crearClienteAuth] fábrica de clientes auth para updateUser
  * @param {string} opciones.proyecto            nombre del proyecto (Integration)
  * @param {string} opciones.email               cuenta E2E del proyecto
+ * @param {{actual: string, incorrecta: string, nueva: string}} opciones.contrasenas
+ *        obligatorio: contraseña vigente (`actual`), temporal de la etapa B
+ *        (`nueva`) y errónea deliberada (`incorrecta`). Se resuelven en el
+ *        caller desde el entorno; NUNCA se toman de constantes del repo.
  * @param {Array}  opciones.secretos            secretos tipados a redactar/verificar (P1–P8)
  * @param {(email: string, resultado: {status: number|null, error_code: string|null}|null) => string} [opciones.guardarRegistroLimpieza]
  *        obligatorio en la etapa A
@@ -143,6 +157,7 @@ export async function ejecutarCapturaC1({
   crearClienteAuth = null,
   proyecto,
   email,
+  contrasenas,
   secretos = [],
   guardarRegistroLimpieza = null,
   onLog = () => {},
@@ -152,7 +167,25 @@ export async function ejecutarCapturaC1({
     throw new Error(`Etapa no válida: ${etapa}`);
   }
 
-  const { actual, incorrecta, nueva } = CONTRASENAS_CAPTURA;
+  if (
+    !contrasenas ||
+    typeof contrasenas.actual !== 'string' || contrasenas.actual.length === 0 ||
+    typeof contrasenas.nueva !== 'string' || contrasenas.nueva.length === 0 ||
+    typeof contrasenas.incorrecta !== 'string' || contrasenas.incorrecta.length === 0
+  ) {
+    throw new Error(
+      'Falta `contrasenas` = { actual, incorrecta, nueva }: se resuelven en el caller ' +
+      'desde el entorno (OVA_E2E_PASSWORD_<AMBIENTE> + derivación); nunca del repo'
+    );
+  }
+  if (contrasenas.nueva === contrasenas.actual || contrasenas.incorrecta === contrasenas.actual) {
+    throw new Error(
+      '`contrasenas`: `nueva` e `incorrecta` deben ser distintas de `actual` ' +
+      '(GoTrue rechaza same_password y signin-incorrecto dejaría de fallar)'
+    );
+  }
+
+  const { actual, incorrecta, nueva } = contrasenas;
   const fabricarClienteAuth = crearClienteAuth ?? (() => auth);
   const capturasPorCaso = new Map();
 
@@ -234,9 +267,27 @@ export async function ejecutarCapturaC1({
     let sessionActiva = null;
 
     capturasPorCaso.set('signin-correcto', await capturar('signin-correcto', async () => {
-      const { data, error } = await auth.signInWithPassword({ email, password: actual });
-      if (!error && data?.session) sessionActiva = data.session;
-      return extraerObservadoOperacion({ data, error });
+      let respuesta = await auth.signInWithPassword({ email, password: actual });
+
+      // Auto-recuperación: si `actual` no abre y la temporal `nueva` sí, la
+      // cuenta quedó desviada por una corrida anterior interrumpida (cambió la
+      // contraseña y no llegó a restaurarla). Se restaura `actual` y se vuelve
+      // a intentar; la evidencia registra el intento final con la real.
+      if (respuesta.error?.code === 'invalid_credentials') {
+        const temporal = await auth.signInWithPassword({ email, password: nueva });
+        if (!temporal.error && temporal.data?.session) {
+          const restauracion = await auth.updateUser({ password: actual });
+          if (!restauracion.error) {
+            onLog(`Contraseña temporal detectada: restaurada la vigente para ${email}`);
+            respuesta = await auth.signInWithPassword({ email, password: actual });
+          } else {
+            onLog(`Aviso: la auto-recuperación no pudo restaurar la contraseña (${restauracion.error.status ?? 'sin status'})`);
+          }
+        }
+      }
+
+      if (!respuesta.error && respuesta.data?.session) sessionActiva = respuesta.data.session;
+      return extraerObservadoOperacion({ data: respuesta.data, error: respuesta.error });
     }));
 
     if (sessionActiva) {
@@ -260,6 +311,23 @@ export async function ejecutarCapturaC1({
           refresh_token: sessionActiva.refresh_token
         });
         const { data, error } = await c2.updateUser({ password: nueva });
+
+        // Restaura la contraseña vigente DE INMEDIATO (la misma sesión sigue
+        // válida tras el cambio): la etapa B jamás deja la cuenta en la
+        // temporal. Sin esto, cada corrida desviaba la cuenta E2E (así quedó
+        // en NuevaClave9) y rompía los siguientes E2E.
+        if (!error && data) {
+          const restaurado = await c2.updateUser({ password: actual });
+          if (restaurado.error) {
+            onLog(
+              `Aviso: la restauración inmediata de la contraseña falló (${restaurado.error.status ?? 'sin status'}); ` +
+              'el signin-correcto de la próxima corrida la auto-recuperará'
+            );
+          } else {
+            onLog('Contraseña restaurada tras el cambio de updateUser-con-sesion');
+          }
+        }
+
         return extraerObservadoOperacion({ data, error });
       }));
 

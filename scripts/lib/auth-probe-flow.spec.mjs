@@ -6,7 +6,7 @@ import { CUENTAS_E2E } from './auth-probe-guards.mjs';
 import { TIPO_SECRETO, verificarEvidencias } from './auth-sanitize.mjs';
 import {
   CASOS_C1,
-  CONTRASENAS_CAPTURA,
+  CONTRASENAS_SINTETICAS,
   crearGuardadorRegistroLimpieza,
   ejecutarCapturaC1,
   ErrorP8
@@ -16,9 +16,9 @@ import { FakeSupabaseAuth, crearEstadoSimulado } from './auth-probe-fakes.mjs';
 const EMAIL = CUENTAS_E2E.Integration;
 const ANON = 'sb_publishable_SIMULADA_aaaaaaaaaaaaaaaaaaaaaaaa';
 const SECRETOS = [
-  { valor: CONTRASENAS_CAPTURA.actual, tipo: TIPO_SECRETO.PASSWORD },
-  { valor: CONTRASENAS_CAPTURA.incorrecta, tipo: TIPO_SECRETO.PASSWORD },
-  { valor: CONTRASENAS_CAPTURA.nueva, tipo: TIPO_SECRETO.PASSWORD },
+  { valor: CONTRASENAS_SINTETICAS.actual, tipo: TIPO_SECRETO.PASSWORD },
+  { valor: CONTRASENAS_SINTETICAS.incorrecta, tipo: TIPO_SECRETO.PASSWORD },
+  { valor: CONTRASENAS_SINTETICAS.nueva, tipo: TIPO_SECRETO.PASSWORD },
   { valor: ANON, tipo: TIPO_SECRETO.CLAVE_SUPABASE }
 ];
 const ORDEN = CASOS_C1.map((c) => c.id);
@@ -66,6 +66,7 @@ async function ejecutarEtapa(etapa, tipo) {
     crearClienteAuth: () => new FakeSupabaseAuth(estado, llamadas),
     proyecto: 'Integration',
     email: EMAIL,
+    contrasenas: CONTRASENAS_SINTETICAS,
     secretos: SECRETOS,
     guardarRegistroLimpieza,
     ahora: () => 1735300000000
@@ -78,7 +79,7 @@ async function ejecutarEtapa(etapa, tipo) {
     limpieza = null;
   }
 
-  return { ...resultado, llamadas, limpieza, limpiezaLlamadas, rutaLimpieza };
+  return { ...resultado, llamadas, estado, limpieza, limpiezaLlamadas, rutaLimpieza };
 }
 
 describe('Flujo C1 en dos etapas con Supabase Auth sintético (sin red)', () => {
@@ -176,7 +177,10 @@ describe('Flujo C1 en dos etapas con Supabase Auth sintético (sin red)', () => 
     expect(r.llamadas.filter((l) => l.metodo === 'signUp')).toHaveLength(0);
     expect(r.llamadas.filter((l) => l.metodo === 'signInWithPassword')).toHaveLength(5);
     expect(r.llamadas.filter((l) => l.metodo === 'setSession')).toHaveLength(1);
-    expect(r.llamadas.filter((l) => l.metodo === 'updateUser')).toHaveLength(2);
+    // 3 = cambio en updateUser-con-sesion + restauración inmediata + sin-sesión
+    expect(r.llamadas.filter((l) => l.metodo === 'updateUser')).toHaveLength(3);
+    // La cuenta TERMINA en la contraseña vigente (nunca en la temporal)
+    expect(r.estado.cuentas.get(EMAIL).password).toBe(CONTRASENAS_SINTETICAS.actual);
     expect(r.limpiezaLlamadas).toBe(0);
     expect(r.llamadas.some((l) => l.metodo === 'signUp')).toBe(false);
     expect(verificarEvidencias({ json: r.serializado, md: r.md }, SECRETOS))
@@ -197,15 +201,32 @@ describe('Flujo C1 en dos etapas con Supabase Auth sintético (sin red)', () => 
     expect(r.llamadas.filter((l) => l.metodo === 'signUp')).toHaveLength(0);
   });
 
-  it('Etapa B con contraseña cambiada por una corrida anterior: invalid_credentials y se detiene', async () => {
+  it('Etapa B con contraseña desviada por una corrida anterior: la auto-recupera y ejecuta todo', async () => {
+    // El estado inicial tiene la cuenta en la TEMPORAL (como dejaba una
+    // corrida vieja que no restauraba): el flujo debe restaurarla y seguir.
     const r = await ejecutarEtapa('B', 'existente-password-cambiada');
 
-    expect(caso(r.payload, 'signin-correcto').observado).toEqual(expect.objectContaining({
-      status: 400, error_code: 'invalid_credentials', category: 'error'
+    expect(caso(r.payload, 'signin-correcto').observado).toEqual({
+      status: 200, error_code: null, message: null, category: 'ok'
+    });
+    expect(caso(r.payload, 'updateUser-con-sesion').observado).toEqual({
+      status: 200, error_code: null, message: null, category: 'ok'
+    });
+    expect(caso(r.payload, 'updateUser-sin-sesion').observado).toEqual(expect.objectContaining({
+      status: 400, message: 'Auth session missing!', category: 'error'
     }));
-    expect(caso(r.payload, 'updateUser-con-sesion').observado.error_code).toBe('omitido');
-    expect(r.llamadas.filter((l) => l.metodo === 'signInWithPassword')).toHaveLength(1);
-    expect(r.llamadas.filter((l) => l.metodo === 'signUp')).toHaveLength(0);
+    expect(caso(r.payload, 'rate-limit-2').observado.error_code).toBe('invalid_credentials');
+
+    // 3 signins de signin-correcto (falla + temporal + final) + incorrecto +
+    // inexistente + 2 rate-limit
+    expect(r.llamadas.filter((l) => l.metodo === 'signInWithPassword')).toHaveLength(7);
+    expect(r.llamadas.filter((l) => l.metodo === 'setSession')).toHaveLength(1);
+    // restauración previa + cambio + restauración inmediata + sin-sesión
+    expect(r.llamadas.filter((l) => l.metodo === 'updateUser')).toHaveLength(4);
+    // Y la cuenta TERMINA en la contraseña vigente (dos veces restaurada)
+    expect(r.estado.cuentas.get(EMAIL).password).toBe(CONTRASENAS_SINTETICAS.actual);
+    expect(verificarEvidencias({ json: r.serializado, md: r.md }, SECRETOS))
+      .toEqual({ ok: true, hallazgos: [] });
   });
 
   it('Etapa B con HTTP 429 en rate-limit-1: conserva status 429 y omite rate-limit-2', async () => {
@@ -224,9 +245,31 @@ describe('Flujo C1 en dos etapas con Supabase Auth sintético (sin red)', () => 
       auth: {},
       proyecto: 'Integration',
       email: EMAIL,
+      contrasenas: CONTRASENAS_SINTETICAS,
       secretos: SECRETOS,
       guardarRegistroLimpieza: () => ''
     })).rejects.toThrow(/Etapa no válida/);
+  });
+
+  it('exige contrasenas resueltas por el caller (nunca constantes del repo)', async () => {
+    await expect(ejecutarCapturaC1({
+      etapa: 'B',
+      auth: {},
+      proyecto: 'Integration',
+      email: EMAIL,
+      secretos: SECRETOS
+    })).rejects.toThrow(/Falta `contrasenas`/);
+
+    // `nueva`/`incorrecta` iguales a `actual` serían inservibles (same_password
+    // / signin-incorrecto que entra): se rechazan antes de tocar la red.
+    await expect(ejecutarCapturaC1({
+      etapa: 'B',
+      auth: {},
+      proyecto: 'Integration',
+      email: EMAIL,
+      contrasenas: { actual: 'igual', incorrecta: 'igual', nueva: 'igual' },
+      secretos: SECRETOS
+    })).rejects.toThrow(/distintas de `actual`/);
   });
 
   it('P8: lanza ErrorP8 si un mensaje contiene access_token (no escribiría evidencia)', async () => {
@@ -247,6 +290,7 @@ describe('Flujo C1 en dos etapas con Supabase Auth sintético (sin red)', () => 
       auth: authFalso,
       proyecto: 'Integration',
       email: EMAIL,
+      contrasenas: CONTRASENAS_SINTETICAS,
       secretos: SECRETOS,
       guardarRegistroLimpieza
     })).rejects.toBeInstanceOf(ErrorP8);

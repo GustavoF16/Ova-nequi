@@ -5,6 +5,8 @@
 //   node scripts/auth-probe-capture.mjs --project Integration --etapa A          # plan Etapa A
 //   node scripts/auth-probe-capture.mjs --project Integration --etapa A --run    # REGISTRO
 //   node scripts/auth-probe-capture.mjs --project Integration --etapa B --run    # AUTENTICACION
+// Con --run exige OVA_E2E_PASSWORD_<PROYECTO> en el entorno (contraseña
+// vigente; solo se nombra la variable, nunca se imprime su valor).
 //
 // RESTRICCIÓN: ejecución EXCLUSIVAMENTE en Integration
 // (veuiarvqulhtufdedbay.supabase.co). `--project Integration` y `--etapa A|B`
@@ -22,9 +24,16 @@
 // ETAPA B — AUTENTICACIÓN (NO repite signUp):
 //   · signin-correcto comprueba la precondición (correo confirmado + contraseña
 //     válida = sesión disponible); si no hay sesión se detiene con evidencia.
+//     Si la cuenta quedó en la temporal de una corrida interrumpida, la
+//     restaura antes de medir (auto-recuperación).
 //   · si hay sesión: signin-incorrecto, signin-inexistente, updateUser con
-//     sesión, updateUser sin sesión y rate-limit (2.º intento solo si el 1.º no
-//     indicó límite).
+//     sesión (y restauración INMEDIATA de la contraseña vigente), updateUser
+//     sin sesión y rate-limit (2.º intento solo si el 1.º no indicó límite).
+//
+// CONTRASEÑAS: la vigente se lee SOLO de la variable de entorno
+// OVA_E2E_PASSWORD_<PROYECTO> (nunca del repo ni de constantes); la temporal
+// y la errónea se derivan de ella con PBKDF2 (lib/e2e-accounts.mjs). Ninguna
+// se imprime ni se escribe en evidencias.
 //
 // El catálogo conserva los 10 escenarios del diseño v10; en cada etapa la
 // evidencia incluye los 10 (los no ejecutados quedan como `omitido`).
@@ -45,10 +54,10 @@ import {
   resolverEmailCaptura,
   resolverEtapaCaptura
 } from './lib/auth-probe-guards.mjs';
+import { resolverPasswordE2E, derivarContrasenasCaptura } from './lib/e2e-accounts.mjs';
 import {
   CASOS_C1,
   ETAPAS_C1,
-  CONTRASENAS_CAPTURA,
   crearGuardadorRegistroLimpieza,
   ejecutarCapturaC1
 } from './lib/auth-probe-flow.mjs';
@@ -120,12 +129,23 @@ if (!run) {
   process.exit(0);
 }
 
+// Contraseñas de la corrida: la vigente SOLO desde el entorno (fuera del repo)
+// y las auxiliares derivadas de ella con PBKDF2. No se imprimen.
+let contrasenas;
+try {
+  const actual = resolverPasswordE2E(project);
+  contrasenas = { actual, ...derivarContrasenasCaptura(actual) };
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
+
 // TODOS los secretos del caso, con su TIPO explícito (no se clasifica por prefijo):
 // ambas contraseñas erróneas, la contraseña nueva y la clave anon (publishable o JWT).
 const secretos = [
-  { valor: CONTRASENAS_CAPTURA.actual, tipo: TIPO_SECRETO.PASSWORD },
-  { valor: CONTRASENAS_CAPTURA.incorrecta, tipo: TIPO_SECRETO.PASSWORD },
-  { valor: CONTRASENAS_CAPTURA.nueva, tipo: TIPO_SECRETO.PASSWORD },
+  { valor: contrasenas.actual, tipo: TIPO_SECRETO.PASSWORD },
+  { valor: contrasenas.incorrecta, tipo: TIPO_SECRETO.PASSWORD },
+  { valor: contrasenas.nueva, tipo: TIPO_SECRETO.PASSWORD },
   { valor: env.anonKey, tipo: TIPO_SECRETO.CLAVE_SUPABASE }
 ];
 
@@ -147,6 +167,7 @@ async function main() {
       createClient(env.url, env.anonKey, { auth: { persistSession: false, autoRefreshToken: false } }).auth,
     proyecto: project,
     email: testEmail,
+    contrasenas,
     secretos,
     guardarRegistroLimpieza: etapa === 'A' ? guardarRegistroLimpieza : null,
     onLog: (mensaje) => console.log(mensaje)
