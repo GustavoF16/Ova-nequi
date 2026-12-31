@@ -512,6 +512,40 @@ npm audit fix
 
 
 
+## Uso de disco
+
+Ver qué ocupa (no borra nada):
+
+```bash
+
+docker system df
+
+```
+
+
+
+## Limpieza segura
+
+Política de retención: se conservan las **3 últimas imágenes por rama** y todo lo
+de los **últimos 10 días**, y **nunca** la imagen en uso por un contenedor (la
+necesita el rollback del despliegue). Primero se simula y luego se aplica:
+
+```bash
+
+node scripts/limpiar-docker.mjs            # simulación (no borra)
+node scripts/limpiar-docker.mjs --aplicar  # borra lo decidido + caché de build > 7 días
+
+```
+
+Opciones: `--dias 5 --conservar 2`.
+
+Nunca ejecutar `docker system prune -a` ni `docker volume prune`: borran las
+imágenes para volver atrás y los contenedores detenidos de SonarQube (que se
+apagan a propósito al final de cada análisis), así que el pipeline dejaría de
+funcionar hasta recrearlos.
+
+
+
 ## Reconstrucción
 
 
@@ -548,9 +582,13 @@ docker compose up -d
 
 
 
+Solo la caché de build de más de 7 días (seguro; no toca imágenes ni volúmenes):
+
+
+
 ```bash
 
-docker system prune -a
+docker builder prune --filter until=168h
 
 ```
 
