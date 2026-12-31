@@ -31,13 +31,24 @@ function Get-ContainerPort {
     return $EnvironmentPorts[$containerBranches[$ContainerName]]
 }
 
+function Get-PortListeners {
+    param([int]$Port)
+
+    # Windows conserva Get-NetTCPConnection (así lo mockean los tests Pester);
+    # en Linux ese cmdlet no existe y se usa ss, que es su equivalente.
+    if (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue) {
+        return @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
+    }
+    return @(& ss -Hltn "sport = :$Port" 2>$null | Where-Object { $_ -match 'LISTEN' })
+}
+
 function Assert-PortAvailable {
     param([int]$Port, [string]$BranchName)
 
     # Windows puede tardar un momento en liberar el puerto tras parar el
     # contenedor anterior; se reintenta antes de rendirse.
     for ($attempt = 1; $attempt -le 5; $attempt++) {
-        $listeners = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
+        $listeners = @(Get-PortListeners -Port $Port)
         if ($listeners.Count -eq 0) {
             return
         }
@@ -49,7 +60,8 @@ function Assert-PortAvailable {
 function Invoke-DockerCommand {
     param([string[]]$Arguments)
 
-    $output = & docker.exe @Arguments 2>&1
+    # 'docker' y 'git' resuelven en Windows (PATHEXT) y en Linux sin sufijo.
+    $output = & docker @Arguments 2>&1
     if ($LASTEXITCODE -ne 0) {
         throw "Docker command failed ($($Arguments[0])): $($output -join ' ')"
     }
@@ -77,7 +89,7 @@ function Assert-CurrentCommit {
     $previousPrompt = $env:GIT_TERMINAL_PROMPT
     try {
         $env:GIT_TERMINAL_PROMPT = '0'
-        $result = & git.exe ls-remote --heads origin "refs/heads/$BranchName" 2>&1
+        $result = & git ls-remote --heads origin "refs/heads/$BranchName" 2>&1
         if ($LASTEXITCODE -ne 0) {
             throw "Could not check the current remote branch: $($result -join ' ')"
         }
