@@ -247,6 +247,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-e2e-apk.ps1 -Ser
 ## 7. Configuración externa pendiente en Supabase Dashboard (no está en el repo)
 
 ### SMTP gratuito para recuperación de contraseña (A4)
+
+> **Hecho el 31/12/2026 (Integration):** SMTP configurado en Supabase con
+> Brevo, Redirect URL `http://integration.localhost:8082/recuperar` y
+> template «Reset password» con `{{ .ConfirmationURL }}`. Recuperación
+> validada de punta a punta: correo recibido, el enlace abrió `/recuperar`
+> con la sesión de recuperación, contraseña restablecida y login con la
+> nueva contraseña verificado (HTTP 200). La contraseña E2E nueva quedó
+> solo en `~/.config/ova-e2e-credentials.env` (600; nunca en el repo).
+> Esto cubre el test C2 de Brevo en Integration.
+
 1. Supabase → proyecto → **Project Settings → Authentication → SMTP Settings** →
    activar **Custom SMTP** (p. ej. Resend: host `smtp.resend.com`, puerto `465`/
    `587`, usuario `resend`, contraseña = API key, remitente verificado).
