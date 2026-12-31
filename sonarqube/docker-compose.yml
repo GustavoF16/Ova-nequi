@@ -38,8 +38,9 @@ services:
       SONAR_JDBC_USERNAME: sonar
       SONAR_JDBC_PASSWORD: sonar
       # Memoria acotada para convivir con Docker, el emulador y el IDE.
+      # Elasticsearch exige Xms == Xmx (bootstrap check) y nofile >= 65535.
       SONAR_WEB_JAVAOPTS: -Xms512m -Xmx2048m
-      SONAR_SEARCH_JAVAOPTS: -Xms512m -Xmx1536m
+      SONAR_SEARCH_JAVAOPTS: -Xms1536m -Xmx1536m
     ports:
       - '9000:9000'
     volumes:
@@ -48,8 +49,8 @@ services:
       - sonarqube_logs:/opt/sonarqube/logs
     ulimits:
       nofile:
-        soft: 60000
-        hard: 60000
+        soft: 65536
+        hard: 65536
     restart: 'no'
 
 volumes:
