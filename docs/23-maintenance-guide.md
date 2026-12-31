@@ -1159,6 +1159,32 @@ docker compose build --no-cache
 
 
 
+# Respaldos
+
+
+
+## Historial de CI antiguo (Jenkins/SonarQube)
+
+El historial de la era Jenkins se respaldó comprimido el 31/12/2026:
+
+| Dato | Valor |
+| --- | --- |
+| Archivo | `~/Backups/OVA-Nequi/Jenkins-y-SonarQube-2026-12-31.tar.gz` |
+| Tamaño | 1.1 GB (permisos 600) |
+| Contenido | `~/Documents/Jenkins` (113 builds) y `~/Documents/SonarQube` (scanner, compose) |
+| SHA-256 | `4f8c017a9f9111cbe1d0e6226c9a591a6e151edd73aebcf2a8c15c94bb34e294` |
+
+Verificar con `sha256sum -c` antes de restaurar. **No se commitea al
+repositorio**: puede contener credenciales, claves y datos del historial;
+guardarlo fuera del repo y copiarlo a otro medio para tener un respaldo
+real.
+
+
+
+---
+
+
+
 # Conclusión
 
 
