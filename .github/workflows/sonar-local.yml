@@ -84,6 +84,22 @@ jobs:
         shell: bash
         run: npm test
 
+      - name: Proyecto SonarQube por rama
+        id: sonar
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Community 9.9 no soporta análisis por rama: el historial separado
+          # se logra con una project key por rama (como en Jenkins).
+          case "$GITHUB_REF_NAME" in
+            Integration) project=OVA-Nequi-Integration ;;
+            Laboratory)  project=OVA-Nequi-Laboratory ;;
+            main)        project=OVA-Nequi ;;
+            *) echo "::error::Rama no soportada: $GITHUB_REF_NAME"; exit 1 ;;
+          esac
+          echo "project=$project" >> "$GITHUB_OUTPUT"
+          echo "Proyecto SonarQube: $project"
+
       - name: Análisis con sonar-scanner
         shell: bash
         env:
@@ -110,6 +126,8 @@ jobs:
             --env HOME=/tmp \
             --env SONAR_USER_HOME=/tmp/.sonar \
             sonarsource/sonar-scanner-cli \
+            -Dsonar.projectKey="${{ steps.sonar.outputs.project }}" \
+            -Dsonar.projectName="${{ steps.sonar.outputs.project }}" \
             -Dsonar.projectVersion="$GITHUB_SHA" \
             -Dsonar.host.url="$SONAR_URL" \
             -Dsonar.login="$SONAR_TOKEN"
@@ -168,7 +186,7 @@ jobs:
           reportsRoot="$home/Documents/Politecnico Gran Colombiano Gustavo Forero/OVA NEQUI/SonarQube-Reportes"
           pwsh -NoProfile -File scripts/export-sonarqube-report.ps1 \
             -ServerUrl "$SONAR_URL" \
-            -ProjectKey OVA-Nequi \
+            -ProjectKey "${{ steps.sonar.outputs.project }}" \
             -Branch "$GITHUB_REF_NAME" \
             -CommitSha "$GITHUB_SHA" \
             -OutputRoot "$reportsRoot" \
