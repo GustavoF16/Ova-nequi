@@ -1039,12 +1039,27 @@ Parcial.
 
 
 
-## Jenkins
+## CI/CD (GitHub Actions)
 
 CI/CD configurado en GitHub Actions con lint, pruebas, cobertura, análisis
 SonarQube (local y Cloud), build Angular, APK, smoke Docker y despliegue local
 por ambiente en el runner `ubuntu-katana`. La publicación de la imagen en un
 registry sigue pendiente.
+
+## SonarQube local
+
+- Servidor: `http://localhost:9000` (compose en `sonarqube/docker-compose.yml`;
+  el volumen `sonar_postgres_data` conserva el historial y no se borra).
+- Credenciales del administrador: `~/.config/sonarqube-local-credentials.txt`
+  (permisos 600, fuera del repositorio: nunca se commitean).
+- Token de análisis que usa GitHub Actions: secret `SONAR_LOCAL_TOKEN` del
+  repositorio (independiente de la contraseña del administrador).
+- El servidor se apaga al final de cada análisis (`sonar-local.yml`). Para
+  administrarlo a mano: `docker start sonarqube-db sonarqube` y, al terminar,
+  `docker stop sonarqube sonarqube-db`.
+- La contraseña del administrador se rotó el 31/12/2026 tras una exposición
+  accidental en una conversación; el valor vigente solo está en el archivo
+  local.
 
 
 
