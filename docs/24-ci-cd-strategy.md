@@ -1,5 +1,22 @@
 # 24 - Estrategia de Integración Continua y Despliegue Continuo
 
+> **Actualización del 31 de diciembre de 2026:** Jenkins fue **retirado del
+> pipeline** y reemplazado por GitHub Actions, siguiendo la decisión de
+> ejecutar CI/CD gratis con la cuenta estudiante (repo público → Actions
+> ilimitado). El CI en la nube sigue en `ci.yml` + `android-apk.yml`; el
+> despliegue local (`deploy.yml`) y el análisis SonarQube local
+> (`sonar-local.yml`) corren ahora en el runner self-hosted `ubuntu-katana`
+> sobre Ubuntu 26.04, con el mismo comportamiento que el pipeline anterior:
+> espera del CI para el mismo SHA, imagen `ova-nequi:<rama>-<SHA>`,
+> `deploy-local-environment.ps1` (un solo ambiente + rollback), SonarQube
+> encendido → analizado → exportado → **apagado al final**, y Quality Gate
+> informativo. El `Jenkinsfile` quedó archivado en `legacy/` como histórico
+> (113 builds conservados en `~/Documents/Jenkins`). La convivencia local
+> (3 ramas, volumen `sonar_postgres_data`) + Cloud (solo `main`) se mantiene.
+> El secret `SONAR_LOCAL_TOKEN` da token de análisis al workflow; el token
+> de SonarQube Cloud sigue en `SONAR_TOKEN`. Esta sección prevalece sobre
+> las anteriores.
+
 > **Actualización del 19 de diciembre de 2026:** cadena completa
 > Integration → Laboratory → main promovida con PRs manuales (#72–#76, #78,
 > #79); builds `OVA-Nequi-Integration` #37, `OVA-Nequi-Laboratory` #5 y
@@ -38,11 +55,11 @@ Establecer una estrategia reproducible de integración continua para OVA Nequi. 
 
 | Componente | Estado | Evidencia y límite |
 |---|---|---|
-| Jenkins | Trabajos deshabilitados; servicio aún activo | La ejecución #1 de Integration se canceló en Docker Build. El despliegue real y la promoción siguen pendientes; Quality Gate local es informativo. |
-| SonarQube Community local | Análisis de Integration procesado; Docker detenido | El análisis fue ejecutado desde Jenkins. Tras reiniciar Docker, Sonar comenzó a iniciar, pero no se confirmó su disponibilidad antes de que Docker quedara detenido. |
-| GitHub Actions | Configurado y validado | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) ejecuta lint, pruebas con cobertura, build de producción, validación Compose, build Docker y smoke test HTTP. Runs exitosos: [47579271233](https://github.com/GustavoF16/Ova-nequi/actions/runs/47579271233), [47580627707](https://github.com/GustavoF16/Ova-nequi/actions/runs/47580627707) y [47581742602](https://github.com/GustavoF16/Ova-nequi/actions/runs/47581742602). |
-| SonarQube Cloud Free | Workflow configurado en esta rama; primera ejecución pendiente | `.github/workflows/ci.yml` analiza solo los pushes a `main`, después de generar cobertura. Faltan importar el proyecto y agregar `SONAR_TOKEN`, `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY`; el plan Free no entrega un Quality Gate de Sonar antes del merge del PR. |
-| Docker | Desktop detenido; despliegue pendiente | La imagen local del nuevo SHA no terminó de construirse. Las pruebas del script de cambio y recuperación fueron simuladas, no un despliegue real. |
+| Jenkins | **Retirado del pipeline** (31/12/2026); archivo histórico | `Jenkinsfile` archivado en `legacy/`; los 113 builds se conservan en `~/Documents/Jenkins` y ya no se ejecutan. |
+| GitHub Actions (CI nube) | **Vigente** | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) ejecuta lint, pruebas con cobertura, build de producción, validación Compose, build Docker y smoke test HTTP en `ubuntu-latest`; `android-apk.yml` construye la APK. |
+| GitHub Actions (runner local) | **Vigente** | Runner self-hosted `ubuntu-katana` (servicio systemd en esta laptop) ejecuta [`deploy.yml`](../.github/workflows/deploy.yml) y [`sonar-local.yml`](../.github/workflows/sonar-local.yml). |
+| SonarQube Community local | **Vigente (3 ramas)** | Compose en [`sonarqube/docker-compose.yml`](../sonarqube/docker-compose.yml); volumen `sonar_postgres_data` conserva el historial; `sonar-local.yml` enciende, analiza, exporta a `SonarQube-Reportes/` y apaga al final. |
+| SonarQube Cloud Free | Workflow configurado; analiza pushes a `main` | `.github/workflows/ci.yml` analiza solo los pushes a `main`, después de generar cobertura, con el secreto `SONAR_TOKEN`. |
 | Travis CI | No integrado | Servicio activo. La página oficial publica planes mensuales de USD 15 por uso y USD 78+ ilimitado; los créditos OSS requieren solicitud. La página de facturación indica que el trial gratuito no está disponible. |
 | CodeShip | No integrado; fuera de ciclo de vida activo | CloudBees anunció su fin de vida. GitHub Actions cubre la función de CI alojada que se necesitaba. |
 

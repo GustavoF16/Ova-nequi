@@ -518,9 +518,9 @@ En Windows también se puede abrir el proyecto con `npx cap open android`. Detal
 
 ✅ PWA habilitada en build de producción
 
-✅ Pipeline Jenkins de tres ambientes (Integration → Laboratory → main) validada de extremo a extremo.
+✅ Pipeline de tres ambientes (Integration → Laboratory → main) validada de extremo a extremo; migrada de Jenkins a GitHub Actions (runner self-hosted `ubuntu-katana`).
 
-✅ SonarQube analizado en cada build con Quality Gate informativo; el servidor se apaga al final de la pipeline.
+✅ SonarQube analizado en cada build con Quality Gate informativo; el servidor se apaga al final de la pipeline (local en las 3 ramas + Cloud en `main`).
 
 ✅ Pruebas E2E
 - E2E web y APK (A1) ejecutados en Integration el 28/12/2026: **44/44 checks OK** en web, teléfono Android y emulador (ver [docs/33-e2e-web-smoke.md](docs/33-e2e-web-smoke.md) y [docs/35-e2e-apk-smoke.md](docs/35-e2e-apk-smoke.md))
@@ -535,15 +535,22 @@ En Windows también se puede abrir el proyecto con `npx cap open android`. Detal
 
 ## CI/CD vigente
 
-Jenkins ejecuta en cada rama (`Integration`, `Laboratory` y `main`) lint,
-pruebas con generación LCOV, análisis SonarQube (encendido y apagado
-automáticos con bloqueo compartido), build Angular y build Docker. Antes de
-desplegar espera que GitHub Actions (CI y APK) termine exitosamente para el
-mismo commit, actualiza Docker Compose y verifica la aplicación en el puerto
-8080 (main), 8082 (Integration) o 8083 (Laboratory) según el ambiente. Solo un ambiente web permanece activo a la vez y la promoción entre
-ramas es manual por Pull Request. El ciclo se validó de extremo a extremo en
-los tres ambientes. No se publica una imagen en un registry y el Quality Gate
-de SonarQube es informativo.
+GitHub Actions reemplaza a Jenkins. El CI en la nube (`ci.yml`) ejecuta en
+cada PR y push lint, pruebas con generación LCOV, build Angular de producción,
+validación Compose, build Docker y smoke test HTTP; `android-apk.yml` construye
+la APK. El despliegue (`deploy.yml`) y el análisis SonarQube local
+(`sonar-local.yml`) corren en el runner self-hosted `ubuntu-katana` de esta
+laptop: el despliegue espera el CI en la nube para el mismo commit, construye
+la imagen `ova-nequi:<rama>-<SHA>`, invoca `deploy-local-environment.ps1`
+(regla de un solo ambiente, verificación de la punta remota y rollback) y
+verifica `/login` en el puerto 8080 (main), 8082 (Integration) o 8083
+(Laboratory); el análisis SonarQube local enciende los contenedores
+existentes, analiza las tres ramas, exporta los reportes a
+`SonarQube-Reportes/` y los apaga al final (nunca crea ni elimina
+contenedores, imágenes o volúmenes). La promoción entre ramas es manual por
+Pull Request. No se publica una imagen en un registry y el Quality Gate de
+SonarQube es informativo. El histórico de builds de Jenkins (113 ejecuciones)
+se conserva en `~/Documents/Jenkins` y el `Jenkinsfile` en `legacy/`.
 
 # Autor
 
