@@ -94,6 +94,12 @@ jobs:
             echo "::error::Falta el secret SONAR_LOCAL_TOKEN (token de análisis de SonarQube local)."
             exit 1
           fi
+          # El servidor local es SonarQube 9.9: valida el token antes de analizar
+          # para distinguir un secret revocado de un fallo del análisis.
+          if [ "$(curl -fsS -u "$SONAR_TOKEN:" "$SONAR_URL/api/authentication/validate" | jq -r '.valid')" != "true" ]; then
+            echo "::error::SONAR_LOCAL_TOKEN no es válido (revocado o expirado). Genera uno nuevo en SonarQube → My Account → Security y actualiza el secret."
+            exit 1
+          fi
           # Limpia restos de análisis anteriores y corre el scanner como el
           # usuario del runner para que .scannerwork no quede con dueño root.
           rm -rf .scannerwork
@@ -106,7 +112,7 @@ jobs:
             sonarsource/sonar-scanner-cli \
             -Dsonar.projectVersion="$GITHUB_SHA" \
             -Dsonar.host.url="$SONAR_URL" \
-            -Dsonar.token="$SONAR_TOKEN"
+            -Dsonar.login="$SONAR_TOKEN"
 
       - name: Esperar tarea y Quality Gate (informativo)
         shell: bash
