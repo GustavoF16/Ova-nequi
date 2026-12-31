@@ -118,6 +118,8 @@ jobs:
           fi
           # Limpia restos de análisis anteriores y corre el scanner como el
           # usuario del runner para que .scannerwork no quede con dueño root.
+          # SONAR_USER_HOME=/tmp deja el metadata fuera del proyecto montado si
+          # no se fija metadataFilePath: el paso siguiente lee report-task.txt.
           rm -rf .scannerwork
           docker run --rm --network host \
             --user "$(id -u):$(id -g)" \
@@ -130,7 +132,8 @@ jobs:
             -Dsonar.projectName="${{ steps.sonar.outputs.project }}" \
             -Dsonar.projectVersion="$GITHUB_SHA" \
             -Dsonar.host.url="$SONAR_URL" \
-            -Dsonar.login="$SONAR_TOKEN"
+            -Dsonar.login="$SONAR_TOKEN" \
+            -Dsonar.scanner.metadataFilePath=/usr/src/.scannerwork/report-task.txt
 
       - name: Esperar tarea y Quality Gate (informativo)
         shell: bash
