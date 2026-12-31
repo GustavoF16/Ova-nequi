@@ -4,8 +4,10 @@
 > Diseño de referencia: `diseno-a1-supabase-auth-v10.md`.
 > Integration está desplegado con `5c1fbce` (merge del PR #119, 29/12/2026 02:59 UTC;
 > Jenkins #63 `SUCCESS`).
-> Rama temporal de trabajo actual: **`feat/a1-fase2`** (creada desde
-> `origin/Integration` = `5c1fbce`) con los commits de Fase 2, sin push/PR aún.
+> **31/12/2026:** la Fase 2 ya está promovida a `Integration` y desplegada
+> (PRs #121, #122 y #124; pipeline completo verde en GitHub Actions: CI,
+> APK, Deploy y SonarQube Local). Las notas de esta sección sobre
+> `feat/a1-fase2` describen su desarrollo y se conservan como registro.
 
 ## Fase 2 implementada en `feat/a1-fase2` (29/12/2026)
 
@@ -31,7 +33,7 @@ migración SELECT en Integration y actualizar la APK al commit con los cambios.
   `5c1fbce` (merge del PR #119; Jenkins #63 `SUCCESS`).
   Incluye C1 en dos etapas, E2E web/APK A1, `schema.sql` con el SQL 6.1 ampliado y
   la corrección del gateway.
-  La rama `feat/a1-fase2` (Fase 2) aún no está desplegada.
+  La Fase 2 ya está desplegada en Integration (31/12/2026, pipeline en GitHub Actions).
 - **Base de datos Integration:** SQL 6.1 **ampliado** aplicado y verificado
   (G2, 28/12/2026):
   - 3 políticas `Users insert own surveys|simulations|certificates` con
@@ -245,6 +247,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-e2e-apk.ps1 -Ser
 ## 7. Configuración externa pendiente en Supabase Dashboard (no está en el repo)
 
 ### SMTP gratuito para recuperación de contraseña (A4)
+
+> **Hecho el 31/12/2026 (Integration):** SMTP configurado en Supabase con
+> Brevo, Redirect URL `http://integration.localhost:8082/recuperar` y
+> template «Reset password» con `{{ .ConfirmationURL }}`. Recuperación
+> validada de punta a punta: correo recibido, el enlace abrió `/recuperar`
+> con la sesión de recuperación, contraseña restablecida y login con la
+> nueva contraseña verificado (HTTP 200). La contraseña E2E nueva quedó
+> solo en `~/.config/ova-e2e-credentials.env` (600; nunca en el repo).
+> Esto cubre el test C2 de Brevo en Integration.
+
 1. Supabase → proyecto → **Project Settings → Authentication → SMTP Settings** →
    activar **Custom SMTP** (p. ej. Resend: host `smtp.resend.com`, puerto `465`/
    `587`, usuario `resend`, contraseña = API key, remitente verificado).
