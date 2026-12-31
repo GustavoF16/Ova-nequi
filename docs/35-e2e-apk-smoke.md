@@ -78,7 +78,7 @@ del sistema que guarda el PDF).
 
 ## Requisitos previos
 
-### En el equipo que ejecuta la prueba (Windows)
+### En el equipo que ejecuta la prueba (Ubuntu 26.04)
 
 - **Node.js >= 24** (`engines` de `package.json`, la versión de CI) y dependencias
   instaladas (`npm ci`); Playwright ya está en `devDependencies` (`^1.66.1`). No
@@ -86,9 +86,9 @@ del sistema que guarda el PDF).
   que ya tiene el teléfono.
 - **adb** del Android SDK. El script lo busca en:
   1. `ADB_PATH` (si está definido y existe);
-  2. `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`;
+  2. `$ANDROID_HOME/platform-tools/adb` (o `$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe` en Windows);
   3. `adb` en el `PATH`.
-- Driver USB del fabricante (para el TECNO KN8 se usa el `adb` del SDK estándar).
+- Regla udev/cable USB adecuado para el dispositivo Android.
 
 ### En el teléfono o emulador
 
@@ -118,8 +118,8 @@ del sistema que guarda el PDF).
 
 Instalación manual de la APK (opcional, también se puede con `E2E_APK_PATH`):
 
-```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -s <serial> install -r C:\ruta\app-integration-debug.apk
+```bash
+"$ANDROID_HOME/platform-tools/adb" -s <serial> install -r /ruta/app-integration-debug.apk
 ```
 
 ## Cómo detecta dispositivo y ambiente
@@ -306,10 +306,9 @@ Códigos de salida del lanzador:
 | `3` | Pantalla apagada o bloqueada (no se lanzó nada). |
 | `124` | Corrida suspendida por uno de los guardianes; no se hace ningún reintento. |
 
-Limitaciones del lanzador: está pensado para **Windows con PowerShell** (usa
-`cmd.exe` para la redirección de salida y `taskkill` para matar el árbol de
-procesos). En Linux/macOS, o en CI Linux, ejecutar directamente `node
-scripts/e2e-apk-smoke.mjs` (o portar el guardián a Node; ver Hallazgos).
+Limitaciones del lanzador: es PowerShell (`pwsh`) y ya es **portable a Linux**
+(usa procesos nativos en lugar de `cmd.exe`/`taskkill`). En Linux/macOS también
+se puede ejecutar directamente `node scripts/e2e-apk-smoke.mjs`.
 
 ## Cómo funciona por dentro
 
@@ -601,7 +600,7 @@ APK local `1.0.993-local-integration` (versionCode 993) compilada con
   archivos de prueba de las corridas borrados en teléfono y emulador.
 - La corrida del E2E web contra `Integration` `ef47164` (antes de este fix) falló
   2/2 en el paso 27 por el hallazgo Q; queda pendiente repetirla cuando este PR se
-  fusione y Jenkins despliegue.
+  fusione y `deploy.yml` despliegue.
 
 ### Corrida final de la rama `fix/e2e-apk-findings` (25/12/2026)
 
@@ -825,12 +824,13 @@ $s = '<serial>'
 & $adb -s $s forward --remove tcp:9222
 ```
 
-En Windows PowerShell, escribir la orden remota como `adb shell rm -f
-'/sdcard/Download/certificado-nequi (19).pdf'` **no funciona**: PowerShell
-consume las comillas simples antes de pasar los argumentos a `adb` y el shell del
-teléfono recibe el nombre sin comillas y responde
-`/system/bin/sh: syntax error: unexpected '('`. La forma validada es la de
-arriba (comillas dobles exteriores, simples interiores).
+En el equipo Windows anterior (histórico), escribir la orden remota como
+`adb shell rm -f '/sdcard/Download/certificado-nequi (19).pdf'` **no
+funcionaba**: PowerShell consume las comillas simples antes de pasar los
+argumentos a `adb` y el shell del teléfono recibe el nombre sin comillas y
+responde `/system/bin/sh: syntax error: unexpected '('`. La forma validada era
+la de arriba (comillas dobles exteriores, simples interiores). En Ubuntu bash
+no aplica.
 
 No uses `rm -f /sdcard/Download/certificado-nequi*` a ciegas en un teléfono de
 desarrollo/personal: ahí pueden estar PDF generados manualmente en otras fechas.
@@ -921,11 +921,11 @@ G-J y K-P resueltos; F queda para limpieza manual del usuario.
    `%LOCALAPPDATA%\Temp\ova-nequi-e2e-2026-12-25T18-22-42-265Z` y log
    `%LOCALAPPDATA%\Temp\e2e-apk-20261225-132238.log`. La misma APK se validó en el
    TECNO KN8 (40/40, 200 s, 0 errores de consola).
-7. **Lanzador multiplataforma y CI — sin cambios (opcional).**
-   `scripts/run-e2e-apk.ps1` sigue siendo específico de Windows (`cmd.exe`,
-   `taskkill`) y el E2E no se ejecuta en Jenkins ni en GitHub Actions. No es un fallo
-   (el Jenkins de este proyecto corre en Windows). Si se quisiera ejecutar el E2E en
-   CI: llevar los guardianes al `.mjs` en Node y decidir qué dispositivo/emulador
+7. **Lanzador multiplataforma y CI — resuelto (A4, 31/12/2026).**
+   `scripts/run-e2e-apk.ps1` ya es portable a Linux (pwsh, procesos nativos en
+   vez de `cmd.exe`/`taskkill`). El E2E de la APK sigue sin ejecutarse en el
+   pipeline automático (requiere un dispositivo o emulador conectado): se corre
+   a mano. Si se quisiera automatizar en CI: decidir qué dispositivo/emulador
    usaría el pipeline.
 8. **Cierre del `adb forward` al acabar — resuelto (`30d4535`, `f0c53a5`).** El
    `.mjs` registra el cierre al salir cuando crea el reenvío y ejecuta
@@ -953,7 +953,7 @@ G-J y K-P resueltos; F queda para limpieza manual del usuario.
 | C | El serial real del teléfono aparecía en 14 lugares de docs y ejemplo del lanzador | **Resuelto (`85c5c34`)**: reemplazado por `<serial>` |
 | D | Ejemplos de `adb logcat` sin `-s <serial>` (fallan si hay teléfono y emulador conectados) | **Resuelto (`5c1c6c7`)**: ejemplos con `adb -s <serial> logcat` en `docs/33` y `docs/35` |
 | E | SonarQube no analiza `scripts/` (`sonar.sources=src`) | **Decisión documentada (`6b5a9de`)**: los scripts de E2E no forman parte del bundle; se validan con `node --check` y ejecuciones reales. Quality Gate de `95a887a`: OK, 37 incidencias exportadas y 37 `CLOSED/FIXED`, 0 abiertas |
-| F | Filas ficticias en Supabase (`e2e.*@example.com`): según los `resumen.json` locales, Integration 276 filas / 46 corridas (`surveys=97`, `simulations=115`, `certificates=64`), Laboratory 24 / 4 y main 18 / 3 (318 en total; no incluye la corrida fallida del 25/12 que no llegó a guardar `resumen.json`) | **Pendiente del usuario**: limpieza manual en el dashboard de Supabase de cada ambiente filtrando `user_email` tipo `e2e.*@example.com`. La app no puede borrarlas con la clave pública (RLS) |
+| F | Filas ficticias en Supabase (`e2e.*@example.com`): según los `resumen.json` locales, Integration 276 filas / 46 corridas (`surveys=97`, `simulations=115`, `certificates=64`), Laboratory 24 / 4 y main 18 / 3 (318 en total; no incluye la corrida fallida del 25/12 que no llegó a guardar `resumen.json`) | **Integration LIMPIO (31/12/2026)**: el conteo en el SQL Editor dio **0** filas `e2e.*@example.com` (las cifras anteriores venían de los `resumen.json` locales, no de la base) y **36** filas E2E con correo Gmail (13 surveys + 16 simulations + 7 certificates; sin correos reales) → borradas con `supabase/limpieza-filas-e2e.sql` (bloque 3b), conteo final **0/0/0**; las 2 cuentas Auth E2E se **conservan** en Integration (infraestructura de desarrollo, decisión del usuario). **Laboratory y main: pendientes**, paso a paso cuando Integration esté estable (revisar siempre el bloque 2 por si hay correos reales) |
 | G | Estado de dispositivos tras las pruebas | **Limpiado**: teléfono TECNO KN8 con APK local `1.0.992-local-integration` (versionCode 992) y emulador `emulator-5554` con la misma APK; sin archivos de prueba nuestros en ninguno (se conservan los PDF previos del teléfono y el `certificado-nequi.pdf` de 9 bytes del emulador). Sin `adb forward` abiertos |
 | H | El E2E no comprobaba el aviso de sesión expirada ni la redirección con la página ya abierta | **Resuelto (`dec55b2`)**: el paso 40 de `e2e-web-smoke.mjs` y `e2e-apk-smoke.mjs` verifica el toast "Sesión expirada" y repite el caso con Configuración abierta (interruptor de modo oscuro, sin navegar) → `/login`. Validado 40/40 en web local y emulador |
 | I | El E2E de APK eximía los avisos `android-webview-video-poster:` | **Resuelto (`8ee7593`)**: la exención se retiró; si los avisos reaparecen, cuentan como fallo |

@@ -80,10 +80,10 @@ migración SELECT en Integration y actualizar la APK al commit con los cambios.
 
 ## 1. Primero al desplegar en Integration
 
-> Docker Desktop estaba detenido al cerrar esta etapa. Encenderlo (un solo
+> Docker estaba detenido al cerrar esta etapa. Encenderlo (un solo
 > ambiente a la vez) y confirmar que Integration está arriba en 8082.
 
-- [ ] Confirmar que Jenkins desplegó el merge del PR en 8082
+- [ ] Confirmar que `deploy.yml` desplegó el merge del PR en 8082
       (`docker ps` → `ova-nequi-integration`, `http://integration.localhost:8082/login`).
 - [ ] Paso 0 (K1–K5) sobre Integration:
       `node scripts/e2e-check-projects.mjs --project Integration`
@@ -129,28 +129,31 @@ migración SELECT en Integration y actualizar la APK al commit con los cambios.
   - **2 usuarios Auth** (los dos E2E de arriba), en Authentication → Users.
 - **No borrar** los usuarios Auth si se quiere volver a ejecutar el E2E (ambos
   deben existir y estar confirmados).
-- Limpieza cuando se decida (Guion B filtrado, diseño §15.3.2):
-  ```sql
-  -- Antes: conteo
-  select 'surveys' t, count(*) from public.surveys
-  union all select 'simulations', count(*) from public.simulations
-  union all select 'certificates', count(*) from public.certificates;
-  -- Limpieza SOLO de las filas de las cuentas E2E de Integration
-  delete from public.surveys      where user_email in ('ovanequi.integration.e2e@gmail.com','ovanequi.integration.e2e+usuario2@gmail.com');
-  delete from public.simulations  where user_email in ('ovanequi.integration.e2e@gmail.com','ovanequi.integration.e2e+usuario2@gmail.com');
-  delete from public.certificates where user_email in ('ovanequi.integration.e2e@gmail.com','ovanequi.integration.e2e+usuario2@gmail.com');
-  ```
-  Las cuentas Auth se eliminan aparte: Supabase → Authentication → Users → buscar
-  el correo → eliminar (tablas ≠ cuentas).
+- **Limpieza de filas E2E HECHA (31/12/2026)** con
+  `supabase/limpieza-filas-e2e.sql` (SQL Editor del Dashboard): el conteo
+  previo dio **0** filas `e2e.*@example.com` (las cifras del hallazgo F
+  venían de los `resumen.json` locales, no de la base) y **36** filas con
+  correo Gmail E2E (13 surveys + 16 simulations + 7 certificates, ninguna
+  con correo real) → borradas con el bloque 3b; conteo final **0/0/0** en
+  las tres tablas. **Las cuentas Auth E2E se conservan en Integration**
+  (infraestructura activa de los E2E en desarrollo; decisión del usuario:
+  se eliminarán en producción). Los suites vuelven a insertar filas en cada
+  corrida: la limpieza es un mantenimiento periódico, no única.
 - Registro local: `evidencias/e2e-auth-users-pending-cleanup.json` (contiene la
   cuenta principal y la histórica; el alias está en
   `evidencias/e2e-web-preparacion-usuario2-2026-12-28.md`).
 - Archivos en dispositivos (opcional): `/sdcard/Download/certificado-nequi*.pdf`
   y `/sdcard/Documents/OVA-Nequi/*` en teléfono y emulador.
-- Filas históricas con correos `e2e.*@example.com` de corridas anteriores:
-  documentadas en `docs/35` (hallazgo F).
 
 ## 3. Laboratory y main (promoción G5 — no iniciado)
+
+**Estrategia acordada (31/12/2026): estrictamente paso a paso.** Primero dejar
+Integration **estable y 100 % funcional**; solo entonces se replica TODO lo
+aprobado en Integration en Laboratory; con Laboratory estable se avanza a main.
+Y una brecha clave: **las políticas/roles del esquema aplicados en la base de
+datos de Integration todavía NO están en Laboratory ni main** — el SQL 6.1
+ampliado de `supabase/schema.sql` (paso 2 de abajo) debe ejecutarse en cada
+proyecto ANTES de promover código allí.
 
 Por cada ambiente, con su propio pre-check y aprobación G2:
 1. Pre-check C3 (diseño §6.0) y revisión de roles/permisos.
@@ -193,12 +196,14 @@ Ver el catálogo con `cobertura` por escenario en `scripts/e2e-auth-steps.mjs`.
 - **Confirm email ON en Integration** (el diseño v10 D4 asumía OFF): no se
   desactiva; C1 va en dos etapas (`--etapa A` registro, `--etapa B`
   autenticación).
-- **Contraseña E2E:** decisión del usuario (28/12/2026) de **no cambiarla**
-  mientras la app esté en desarrollo. Se suministra por
-  `OVA_E2E_PASSWORD_<AMBIENTE>`, nunca en Git/logs/evidencias. Nota: el valor
-  actual coincide con `CONTRASENAS_CAPTURA.nueva` de
-  `scripts/lib/auth-probe-flow.mjs`; **rotarla antes de abrir el repositorio o
-  pasar a producción**.
+- **Contraseña E2E:** se suministra por `OVA_E2E_PASSWORD_<AMBIENTE>`, nunca en
+  Git/logs/evidencias. **Rotada el 31/12/2026 (B1):** ya no existe ninguna
+  contraseña en el código — la captura C1 la resuelve del entorno y deriva la
+  temporal/errónea con PBKDF2 (`derivarContrasenasCaptura`), y la Etapa B la
+  restaura tras cada cambio (más auto-recuperación si una corrida quedó
+  interrumpida). Valor vigente solo en `~/.config/ova-e2e-credentials.env`
+  (permisos 600) de cada máquina; Laboratory y main tienen contraseñas
+  distintas (no expuestas).
 - **Login no espera a Supabase (D6):** los scripts usan
   `esperarVinculacionRemota`; si la contraseña no es la vigente, el login local
   funciona pero no se sincroniza nada (la cola espera).

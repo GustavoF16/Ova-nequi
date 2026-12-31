@@ -79,3 +79,6 @@ Thumbs.db
 src/environments/build-info.ts
 # Configuracion de Supabase generada por scripts/generate-supabase-env.mjs
 src/environments/supabase-env.ts
+
+# Estado interno de las sesiones de opencode (nunca se versiona ni se toca)
+.tsupgrader/

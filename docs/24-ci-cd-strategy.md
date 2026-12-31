@@ -1,5 +1,22 @@
 # 24 - Estrategia de Integración Continua y Despliegue Continuo
 
+> **Actualización del 31 de diciembre de 2026:** Jenkins fue **retirado del
+> pipeline** y reemplazado por GitHub Actions, siguiendo la decisión de
+> ejecutar CI/CD gratis con la cuenta estudiante (repo público → Actions
+> ilimitado). El CI en la nube sigue en `ci.yml` + `android-apk.yml`; el
+> despliegue local (`deploy.yml`) y el análisis SonarQube local
+> (`sonar-local.yml`) corren ahora en el runner self-hosted `ubuntu-katana`
+> sobre Ubuntu 26.04, con el mismo comportamiento que el pipeline anterior:
+> espera del CI para el mismo SHA, imagen `ova-nequi:<rama>-<SHA>`,
+> `deploy-local-environment.ps1` (un solo ambiente + rollback), SonarQube
+> encendido → analizado → exportado → **apagado al final**, y Quality Gate
+> informativo. El `Jenkinsfile` quedó archivado en `legacy/` como histórico
+> (113 builds conservados en `~/Documents/Jenkins`). La convivencia local
+> (3 ramas, volumen `sonar_postgres_data`) + Cloud (solo `main`) se mantiene.
+> El secret `SONAR_LOCAL_TOKEN` da token de análisis al workflow; el token
+> de SonarQube Cloud sigue en `SONAR_TOKEN`. Esta sección prevalece sobre
+> las anteriores.
+
 > **Actualización del 19 de diciembre de 2026:** cadena completa
 > Integration → Laboratory → main promovida con PRs manuales (#72–#76, #78,
 > #79); builds `OVA-Nequi-Integration` #37, `OVA-Nequi-Laboratory` #5 y
@@ -38,11 +55,11 @@ Establecer una estrategia reproducible de integración continua para OVA Nequi. 
 
 | Componente | Estado | Evidencia y límite |
 |---|---|---|
-| Jenkins | Trabajos deshabilitados; servicio aún activo | La ejecución #1 de Integration se canceló en Docker Build. El despliegue real y la promoción siguen pendientes; Quality Gate local es informativo. |
-| SonarQube Community local | Análisis de Integration procesado; Docker detenido | El análisis fue ejecutado desde Jenkins. Tras reiniciar Docker, Sonar comenzó a iniciar, pero no se confirmó su disponibilidad antes de que Docker quedara detenido. |
-| GitHub Actions | Configurado y validado | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) ejecuta lint, pruebas con cobertura, build de producción, validación Compose, build Docker y smoke test HTTP. Runs exitosos: [47579271233](https://github.com/GustavoF16/Ova-nequi/actions/runs/47579271233), [47580627707](https://github.com/GustavoF16/Ova-nequi/actions/runs/47580627707) y [47581742602](https://github.com/GustavoF16/Ova-nequi/actions/runs/47581742602). |
-| SonarQube Cloud Free | Workflow configurado en esta rama; primera ejecución pendiente | `.github/workflows/ci.yml` analiza solo los pushes a `main`, después de generar cobertura. Faltan importar el proyecto y agregar `SONAR_TOKEN`, `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY`; el plan Free no entrega un Quality Gate de Sonar antes del merge del PR. |
-| Docker | Desktop detenido; despliegue pendiente | La imagen local del nuevo SHA no terminó de construirse. Las pruebas del script de cambio y recuperación fueron simuladas, no un despliegue real. |
+| Jenkins | **Retirado del pipeline** (31/12/2026); archivo histórico | `Jenkinsfile` archivado en `legacy/`; los 113 builds se conservan en `~/Documents/Jenkins` y ya no se ejecutan. |
+| GitHub Actions (CI nube) | **Vigente** | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) ejecuta lint, pruebas con cobertura, build de producción, validación Compose, build Docker y smoke test HTTP en `ubuntu-latest`; `android-apk.yml` construye la APK. |
+| GitHub Actions (runner local) | **Vigente** | Runner self-hosted `ubuntu-katana` (servicio systemd en esta laptop) ejecuta [`deploy.yml`](../.github/workflows/deploy.yml) y [`sonar-local.yml`](../.github/workflows/sonar-local.yml). |
+| SonarQube Community local | **Vigente (3 ramas)** | Compose en [`sonarqube/docker-compose.yml`](../sonarqube/docker-compose.yml); volumen `sonar_postgres_data` conserva el historial; `sonar-local.yml` enciende, analiza, exporta a `SonarQube-Reportes/` y apaga al final. |
+| SonarQube Cloud Free | Workflow configurado; analiza pushes a `main` | `.github/workflows/ci.yml` analiza solo los pushes a `main`, después de generar cobertura, con el secreto `SONAR_TOKEN`. |
 | Travis CI | No integrado | Servicio activo. La página oficial publica planes mensuales de USD 15 por uso y USD 78+ ilimitado; los créditos OSS requieren solicitud. La página de facturación indica que el trial gratuito no está disponible. |
 | CodeShip | No integrado; fuera de ciclo de vida activo | CloudBees anunció su fin de vida. GitHub Actions cubre la función de CI alojada que se necesitaba. |
 
@@ -63,12 +80,17 @@ El workflow de GitHub Actions se dispara en `push`, `pull_request` y `workflow_d
 
 En PR, el workflow conserva sus verificaciones habituales de lint, pruebas y compilación. El plan Free no ejecuta un análisis Sonar con Quality Gate antes de fusionar; el análisis Cloud ocurre en el push a `main` generado por el merge.
 
-El `Jenkinsfile` fusionado en `Integration` sondea cambios cada cinco minutos (`pollSCM`), espera a que SonarQube informe `UP` y, si un análisis falla mientras el servidor responde, realiza hasta cuatro reintentos. Si todos fallan, bloquea el despliegue; si SonarQube deja de responder, espera su recuperación. El script de espera de GitHub Actions exige que `ci.yml` y `android-apk.yml` terminen exitosamente para el mismo SHA, rama y evento `push`. Espera hasta 60 minutos y bloquea el despliegue ante un fallo o vencimiento del plazo. Las rutas locales de Node y Docker son específicas del agente Windows.
+## Historia del pipeline Jenkins (secciones conservadas como registro)
 
-Con Vitest, la etapa de pruebas de Jenkins usa `npm test` y genera
-`coverage/app/lcov.info`, la ruta configurada para SonarQube. El scanner de
-Jenkins informó que analizó ese archivo; la ejecución completa del pipeline
-y el despliegue todavía no se han validado.
+> Las secciones siguientes describen el pipeline de Jenkins que operó hasta el
+> **31/12/2026**. Se conservan como registro histórico detallado; el pipeline
+> vigente es el de GitHub Actions descrito en la actualización inicial, el
+> README y [`15 - Docker deployment`](./15-docker-deployment.md).
+
+El `Jenkinsfile` fusionado en `Integration` sondeaba cambios cada cinco minutos (`pollSCM`), esperaba a que SonarQube informara `UP` y, si un análisis fallaba mientras el servidor respondía, realizaba hasta cuatro reintentos. Si todos fallaban, bloqueaba el despliegue; si SonarQube dejaba de responder, esperaba su recuperación. El script de espera de GitHub Actions exige que `ci.yml` y `android-apk.yml` terminen exitosamente para el mismo SHA, rama y evento `push`. Espera hasta 60 minutos y bloquea el despliegue ante un fallo o vencimiento del plazo.
+
+Con Vitest, la etapa de pruebas usa `npm test` y genera
+`coverage/app/lcov.info`, la ruta configurada para SonarQube.
 
 ### Flujo del despliegue local en esta rama
 
@@ -79,21 +101,22 @@ y el despliegue todavía no se han validado.
 5. Se detiene el ambiente de aplicación anterior y se inicia el destino en el puerto de su ambiente (8080 main, 8082 Integration, 8083 Laboratory). Si falla el inicio o `/login`, se intenta restaurar el contenedor anterior y se informa cualquier fallo de recuperación.
 6. La implementación y sus pruebas simuladas no equivalen a una ejecución real de Jenkins ni prueban las funcionalidades de la aplicación. Mantener el trabajo anterior desactivado hasta validar el flujo completo.
 
-La consulta requiere conectividad saliente del agente Jenkins a `api.github.com`. El despliegue es local, de un solo ambiente y puede interrumpir brevemente la instancia durante la recreación del contenedor.
+La consulta requiere conectividad saliente del runner a `api.github.com`. El despliegue es local, de un solo ambiente y puede interrumpir brevemente la instancia durante la recreación del contenedor.
 
-Los puertos locales son 8080 (`main`), 8082 (`Integration`) y 8083 (`Laboratory`), definidos en `scripts/environment-ports.ps1`, con URL amigable por ambiente: `http://main.localhost:8080`, `http://integration.localhost:8082` y `http://laboratory.localhost:8083` (Chrome resuelve `*.localhost` a 127.0.0.1; PowerShell/.NET en Windows no, por eso los scripts comprueban `127.0.0.1:<puerto>`). Se mantiene un único ambiente encendido a la vez. `docker-compose.yml` declara los tres servicios con `profiles` (`main`, `integration`, `laboratory`), cada uno con su puerto y su `OVA_ENVIRONMENT` de compilación. En GitHub Actions, `ci.yml` resuelve ambiente y puerto por rama para el build y el smoke test, de modo que cada rama valida su propia configuración. La etapa de validación de Compose ejecuta `config` sobre el archivo base y `config --quiet` con cada profile (`main`, `integration`, `laboratory`), para validar también los tres servicios de la aplicación.
+Los puertos locales son 8080 (`main`), 8082 (`Integration`) y 8083 (`Laboratory`), definidos en `scripts/environment-ports.ps1` (ejecutado con `pwsh` en Ubuntu), con URL amigable por ambiente: `http://main.localhost:8080`, `http://integration.localhost:8082` y `http://laboratory.localhost:8083`; los scripts comprueban `127.0.0.1:<puerto>`. Se mantiene un único ambiente encendido a la vez. `docker-compose.yml` declara los tres servicios con `profiles` (`main`, `integration`, `laboratory`), cada uno con su puerto y su `OVA_ENVIRONMENT` de compilación. En GitHub Actions, `ci.yml` resuelve ambiente y puerto por rama para el build y el smoke test, de modo que cada rama valida su propia configuración. La etapa de validación de Compose ejecuta `config` sobre el archivo base y `config --quiet` con cada profile (`main`, `integration`, `laboratory`), para validar también los tres servicios de la aplicación.
 
 ## Ciclo automático de SonarQube y despliegue de los tres ambientes
 
-Lo descrito en esta sección está implementado en la rama
-`chore/jenkins-three-environments`. Está probado con pruebas unitarias y
-con los contenedores reales de SonarQube, pero todavía no con una
-ejecución completa del pipeline en Jenkins.
+Lo descrito en esta sección nació en la rama
+`chore/jenkins-three-environments` del pipeline Jenkins. Desde el 31/12/2026 el
+mismo ciclo lo ejecuta `sonar-local.yml` en el runner `ubuntu-katana` de GitHub
+Actions, probado con pruebas unitarias y con los contenedores reales de
+SonarQube.
 
 ### Ciclo automático de SonarQube
 
-Jenkins controla el ciclo de vida de SonarQube local. El orden de las
-etapas del `Jenkinsfile` es:
+El workflow `sonar-local.yml` controla el ciclo de vida de SonarQube local. El orden de las
+etapas es:
 
 1. `Start SonarQube`: comprueba `sonarqube-db` y `sonarqube`, enciende los
    que estén detenidos (primero la base de datos) y espera, como máximo
@@ -170,14 +193,13 @@ dentro de una carpeta nueva denominada `<fecha>_<rama>_<commit>`, con
 `hallazgos.json`, `hallazgos.csv` cuando hay hallazgos, `metricas.json` y
 `manifiesto.json`. El manifiesto identifica la rama, el commit, la fecha y
 el resultado del análisis. Las carpetas anteriores no se sobrescriben.
-El token se obtiene de la credencial `sonarqube-token` de Jenkins mediante
-`withSonarQubeEnv`; no se guarda en el repositorio ni en los reportes.
+El token se obtiene del secreto `SONAR_LOCAL_TOKEN` de GitHub Actions; no se guarda en el repositorio ni en los reportes.
 
 ### Promoción manual y despliegue exclusivo
 
 La promoción sigue siendo `Integration → Laboratory → main` mediante Pull
-Requests aprobados manualmente. Ni el `Jenkinsfile` ni los workflows de
-GitHub Actions fusionan ramas ni promocionan cambios de forma automática.
+Requests aprobados manualmente. Ni los workflows de GitHub Actions fusionan
+ramas ni promocionan cambios de forma automática.
 
 Solo un ambiente web de OVA Nequi permanece activo. El script de
 despliegue rechaza la operación si ya hay dos ambientes corriendo y, al
@@ -191,7 +213,7 @@ imágenes; solo elimina su propio contenedor de respaldo temporal.
 Cada ambiente (`Integration`, `Laboratory`, `main`) usa su propio proyecto
 Supabase. La configuración se genera en el build desde
 [`supabase/environments.json`](../supabase/environments.json), por lo que
-Jenkins inyecta la del ambiente en la imagen Docker y GitHub Actions en el APK
+el despliegue inyecta la del ambiente en la imagen Docker y GitHub Actions en el APK
 de cada rama. Detalles y procedimiento en
 [31 - Base de datos Supabase por ambiente](./31-per-environment-supabase.md).
 La decisión anterior de compartir una sola base quedó registrada en
@@ -287,7 +309,7 @@ Se promovió la cadena completa con PRs manuales, sin cambios automáticos:
 
 La convivencia es técnicamente viable porque los dos análisis se ejecutan en servicios y contextos distintos:
 
-- Jenkins continúa usando [ `sonar-project.properties`](../sonar-project.properties), que conserva `sonar.host.url=http://localhost:9000`.
+- El análisis local continúa usando [ `sonar-project.properties`](../sonar-project.properties), que conserva `sonar.host.url=http://localhost:9000`.
 - El paso SonarQube Cloud de GitHub Actions establece `sonar.host.url=https://sonarcloud.io` y los parámetros de proyecto mediante argumentos del scanner; no modifica el archivo local.
 - No sustituir la URL local ni copiar tokens a `sonar-project.properties`, YAML, capturas o commits.
 - El workflow usa el secreto `SONAR_TOKEN` y las variables `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY`, que se obtienen al importar el proyecto a SonarQube Cloud.
@@ -304,7 +326,7 @@ La página de precios de Travis CI muestra, además de los importes mensuales, e
 3. En **Settings → Secrets and variables → Actions**, crear el secreto `SONAR_TOKEN` y las variables `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY`.
 4. Fusionar el workflow a `main`; después de una ejecución CI exitosa, el paso SonarQube Cloud analiza `main` con `coverage/app/lcov.info`.
 5. Revisar el resultado y Quality Gate en SonarQube Cloud. Los PR tienen CI antes del merge, pero no un análisis Sonar pre-merge en Free.
-6. Mantener el análisis local en Jenkins y validar de forma independiente que continúa usando `http://localhost:9000`.
+6. Mantener el análisis local en `sonar-local.yml` y validar de forma independiente que continúa usando `http://localhost:9000`.
 
 ## Promoción de la rama de entrega a `main`
 
@@ -318,9 +340,9 @@ La rama `entrega-integracion-continua` está 62 commits por delante y 0 por detr
 | P0 | Conservar el workflow de Actions actual | Runs de lint, tests, build, Compose y Docker en verde |
 | P1 | Crear proyecto Cloud Free y configurar secreto/variables del workflow | Proyecto enlazado y configuración de Actions completa |
 | P1 | Ejecutar el análisis Cloud en `main` | Run exitoso y Quality Gate visible; PR pre-merge continúa validado por CI |
-| P1 | Confirmar desde Jenkins la ejecución del scanner local | Log de scanner y análisis correspondiente visibles en `localhost:9000` |
-| P1 | Validar desde el agente Jenkins la espera por SHA y el despliegue local de `main` | GitHub Actions exitoso para el mismo SHA, contenedor activo y `/login` HTTP 2xx |
-| P2 | Hacer portables Jenkins y su construcción Docker | Agente limpio sin rutas absolutas de una cuenta local |
+| P1 | Confirmar desde `sonar-local.yml` la ejecución del scanner local | Log de scanner y análisis correspondiente visibles en `localhost:9000` |
+| P1 | Validar desde el runner `ubuntu-katana` la espera por SHA y el despliegue local por ambiente | GitHub Actions exitoso para el mismo SHA, contenedor activo y `/login` HTTP 2xx |
+| P2 | Portabilidad del despliegue en Linux | Runner Ubuntu sin rutas absolutas de una cuenta local (resuelto: `deploy.yml` + `run-e2e-apk.ps1` portable) |
 | P2 | Revisar el Quality Gate informativo | Decidir bloqueo solo después de acordar una línea base alcanzable |
 | P3 | Evaluar publicación a registry y despliegues adicionales | Destino, credenciales protegidas y aprobación de alcance documentados |
 

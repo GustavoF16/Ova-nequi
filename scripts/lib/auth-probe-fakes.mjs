@@ -13,7 +13,7 @@
 //
 // NUNCA hace red: no importa supabase-js ni llama a fetch.
 
-import { CONTRASENAS_CAPTURA } from './auth-probe-flow.mjs';
+import { CONTRASENAS_SINTETICAS } from './auth-probe-flow.mjs';
 
 /** UUID sintético del usuario de prueba. */
 export const UUID_SIMULADO = '00000000-0000-4000-8000-000000000001';
@@ -41,26 +41,26 @@ export function crearEstadoSimulado({ email, tipo }) {
   } else if (tipo === 'existente-confirmada') {
     estado.cuentas.set(email, {
       id: UUID_SIMULADO,
-      password: CONTRASENAS_CAPTURA.actual,
+      password: CONTRASENAS_SINTETICAS.actual,
       confirmado: true
     });
   } else if (tipo === 'existente-pendiente') {
     estado.cuentas.set(email, {
       id: UUID_SIMULADO,
-      password: CONTRASENAS_CAPTURA.actual,
+      password: CONTRASENAS_SINTETICAS.actual,
       confirmado: false
     });
     estado.confirmacionRequerida = true;
   } else if (tipo === 'existente-password-cambiada') {
     estado.cuentas.set(email, {
       id: UUID_SIMULADO,
-      password: CONTRASENAS_CAPTURA.nueva,
+      password: CONTRASENAS_SINTETICAS.nueva,
       confirmado: true
     });
   } else if (tipo === 'existente-pendiente-429') {
     estado.cuentas.set(email, {
       id: UUID_SIMULADO,
-      password: CONTRASENAS_CAPTURA.actual,
+      password: CONTRASENAS_SINTETICAS.actual,
       confirmado: false
     });
     estado.confirmacionRequerida = true;
@@ -68,7 +68,7 @@ export function crearEstadoSimulado({ email, tipo }) {
   } else if (tipo === 'existente-confirmada-429') {
     estado.cuentas.set(email, {
       id: UUID_SIMULADO,
-      password: CONTRASENAS_CAPTURA.actual,
+      password: CONTRASENAS_SINTETICAS.actual,
       confirmado: true
     });
     estado.rateLimitDesdeSignIn = 4; // 4.º signIn (rate-limit-1) → 429
@@ -170,8 +170,13 @@ export class FakeSupabaseAuth {
       };
     }
 
+    const sesion = this._crearSesion(email, cuenta);
+    // Como supabase-js real: el signIn deja la sesión guardada en el cliente,
+    // por eso `auth.updateUser` funciona después de un signin (lo necesita la
+    // auto-recuperación de la contraseña temporal en la etapa B).
+    this.token = sesion.access_token;
     return {
-      data: { user: { id: cuenta.id, email }, session: this._crearSesion(email, cuenta) },
+      data: { user: { id: cuenta.id, email }, session: sesion },
       error: null
     };
   }

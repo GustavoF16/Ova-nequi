@@ -829,7 +829,7 @@ docs/24-ci-cd-strategy.md
 
 
 
-Estado de CI con Jenkins/SonarQube y pendientes de webhook, registry y despliegue.
+Estado de CI con GitHub Actions/SonarQube y pendientes de webhook, registry y despliegue.
 
 ---
 
@@ -889,7 +889,7 @@ docs/31-per-environment-supabase.md
 ```
 
 Mapeo de cada ambiente a su proyecto Supabase y cómo se inyecta la
-configuración en el build (Docker/Jenkins y APK/GitHub Actions) a partir de
+configuración en el build (Docker/GitHub Actions y APK/GitHub Actions) a partir de
 `supabase/environments.json`.
 
 ### 32 - Almacenamiento local y puertos por ambiente

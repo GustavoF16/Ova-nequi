@@ -921,7 +921,7 @@ docker compose up -d
 Actualmente:
 
 ```text
-Jenkinsfile con CI y análisis SonarQube configurados
+GitHub Actions con CI (ci.yml, android-apk.yml) y análisis SonarQube (local y Cloud) configurados
 
 ```
 
@@ -941,18 +941,19 @@ La aplicación está:
 
 ```text
 
-Desplegable en Docker; Jenkins CD local configurado para `main`
+Desplegable en Docker; despliegue local por ambiente en `deploy.yml` (runner `ubuntu-katana`)
 
 ```
 
 
 
-La pipeline ejecuta lint, pruebas, cobertura, análisis SonarQube, build
-Angular y build Docker. Jenkins sondea el repositorio y, para `main`, espera
-el resultado exitoso de GitHub Actions para el mismo commit. El despliegue usa
-el proyecto Compose `ova-nequi` para recrear el contenedor administrado por la
-instancia local y verifica `/login` en el puerto de la rama desplegada (8080 main, 8082 Integration, 8083 Laboratory). La recreación corregida
-debe confirmarse en el agente Jenkins. No se publica la imagen en un registry.
+La pipeline (GitHub Actions) ejecuta lint, pruebas, cobertura, análisis SonarQube, build
+Angular y build Docker. El workflow `deploy.yml` corre en el runner self-hosted
+`ubuntu-katana`, espera el CI en la nube para el mismo commit y despliega el
+ambiente seleccionado. El despliegue usa el proyecto Compose `ova-nequi` para
+recrear el contenedor administrado por la instancia local y verifica `/login` en
+el puerto de la rama desplegada (8080 main, 8082 Integration, 8083 Laboratory).
+No se publica la imagen en un registry.
 
 
 
@@ -972,7 +973,7 @@ Git
 
 &#x20;▼
 
-Jenkins
+GitHub Actions
 
 &#x20;│
 
@@ -1133,17 +1134,17 @@ autenticación y autorización remotas siguen pendientes.
 
 
 
-## Jenkins
+## Jenkins (histórico)
 
 
 
-Mantener y verificar:
+Retirado el 31/12/2026; su lógica quedó reemplazada por GitHub Actions:
 
 
 
 ```text
 
-Jenkinsfile
+legacy/Jenkinsfile  (archivado; historial en ~/Documents/Jenkins)
 
 ```
 
@@ -1157,8 +1158,8 @@ Jenkinsfile
 
 
 
-El análisis está configurado en la pipeline. Confirmar su ejecución y el
-resultado del Quality Gate en Jenkins/SonarQube.
+El análisis está configurado en la pipeline (Sonar local en las 3 ramas y
+Cloud en `main`), con Quality Gate informativo.
 
 
 
@@ -1254,12 +1255,12 @@ Traefik
 
 
 
-⚠️ Verificación del polling SCM y de la ejecución Jenkins.
+⚠️ Verificación de webhooks y de la ejecución de despliegue en el runner `ubuntu-katana`.
 
 
 
-⚠️ Confirmar la ejecución del scanner SonarQube y configurar el webhook del
-Quality Gate si Jenkins debe recibir el resultado.
+⚠️ Confirmar la ejecución del scanner SonarQube (local y Cloud); el Quality
+Gate es informativo y no bloquea el merge.
 
 
 
@@ -1271,7 +1272,7 @@ Quality Gate si Jenkins debe recibir el resultado.
 
 
 
-⚠️ Confirmar la ejecución end-to-end del despliegue Jenkins condicionado a GitHub Actions.
+⚠️ Confirmar la ejecución end-to-end del despliegue (`deploy.yml`) condicionado al CI de GitHub Actions.
 
 ⚠️ Publicación de imagen en un registry; no es necesaria para el despliegue local actual.
 
@@ -1290,8 +1291,7 @@ La estrategia de despliegue de OVA Nequi está basada en una arquitectura modern
 
 
 La solución puede ejecutarse de forma consistente en diferentes entornos.
-Jenkins queda configurado en esta rama para desplegar localmente solo `main`
-después de validar el mismo commit en GitHub Actions. El despliegue debe
-confirmarse en el agente Windows antes de considerarlo operativo; la publicación
-en un registry sigue pendiente.
+El despliegue local (`deploy.yml`) queda configurado para los tres ambientes
+después de validar el mismo commit en GitHub Actions. Corre en el runner
+self-hosted `ubuntu-katana`; la publicación en un registry sigue pendiente.
 

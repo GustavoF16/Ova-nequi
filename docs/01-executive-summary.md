@@ -275,7 +275,7 @@ Supabase REST (Free, configurado y validado)
 
 ✅ Sincronización con un proyecto Supabase real.
 
-✅ Jenkins CI configurado; polling SCM pendiente de verificación.
+✅ GitHub Actions CI configurado (ci.yml, android-apk.yml, deploy.yml y sonar-local.yml; runner self-hosted `ubuntu-katana`).
 
 ⚠️ Testing avanzado.
 
@@ -290,7 +290,7 @@ Supabase REST (Free, configurado y validado)
 - Seguridad basada en PBKDF2 y SHA-256.
 - Generación local de certificados PDF.
 - Arquitectura preparada para backend futuro.
-- Pipeline Jenkins configurada para CI; publicación y despliegue automatizados siguen pendientes.
+- Pipeline de GitHub Actions configurada para CI, APK, SonarQube local y despliegue local; la publicación de imagen en un registry sigue pendiente.
 
 ---
 
@@ -308,9 +308,9 @@ Supabase REST (Free, configurado y validado)
 | Backend Supabase real | ✅ Configurado y validado |
 | Secure Storage | ✅ Operativo |
 | PWA | ✅ Habilitada |
-| CI | ⚠️ Jenkins configurado; polling SCM pendiente de verificación |
-| SonarQube | ⚠️ Análisis configurado; primera ejecución pendiente |
-| CD | ⚠️ Sin publicación de imagen ni despliegue |
+| CI | ✅ GitHub Actions (ci, APK, Sonar local y despliegue local en el runner `ubuntu-katana`) |
+| SonarQube | ✅ Local en 3 ramas + Cloud en `main`; Quality Gate informativo |
+| CD | ✅ Despliegue local por ambiente (`deploy.yml`); sin publicación en registry |
 
 ---
 

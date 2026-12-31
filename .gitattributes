@@ -1,0 +1,41 @@
+# Normaliza texto a LF dentro del repo y usa el fin de línea nativo al hacer
+# checkout. Sin esto, la carpeta copiada desde Windows mostró 195 archivos
+# "modificados" que en realidad solo diferían en CRLF vs LF.
+* text=auto
+
+# Shell y Dockerfile siempre LF, incluso en Windows: los interpretes y el
+# build de Docker fallan con finales de línea CRLF.
+*.sh text eol=lf
+*.bash text eol=lf
+Dockerfile text eol=lf
+*.dockerfile text eol=lf
+
+# PowerShell y batch en CRLF: lo exige el intérprete de Windows.
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binarios: jamás se normalizan ni se difuminan en diffs.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.apk binary
+*.keystore binary
+*.jks binary
+*.mp4 binary
+*.webm binary
+*.ogg binary
+*.mp3 binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.zip binary
+*.gz binary
+*.tar binary
+*.pdf binary
+*.db binary
+*.sqlite binary

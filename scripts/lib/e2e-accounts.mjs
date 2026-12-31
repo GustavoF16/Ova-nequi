@@ -7,6 +7,10 @@
 // - El segundo usuario de las pruebas usa un alias `+etiqueta` de la misma
 //   cuenta (Gmail entrega todo en el mismo buzón; Supabase lo trata como otro
 //   correo/usuario).
+// - Las contraseñas AUXILIARES de la captura C1 (temporal y errónea) se
+//   derivan de la vigente con PBKDF2: nada de material de contraseña en Git.
+
+import { pbkdf2Sync } from 'node:crypto';
 
 export const CUENTAS_E2E = Object.freeze({
   Integration: 'ovanequi.integration.e2e@gmail.com',
@@ -36,6 +40,37 @@ export function resolverPasswordE2E(ambiente, env = process.env) {
   }
 
   return valor.trim();
+}
+
+/**
+ * Deriva las contraseñas AUXILIARES de la captura C1 a partir de la vigente:
+ *   · `nueva`      → temporal que usa updateUser-con-sesion (etapa B)
+ *   · `incorrecta` → errónea deliberada (signin-incorrecto y rate-limit)
+ *
+ * PBKDF2-SHA256 (100k iteraciones, sal = etiqueta fija): determinísticas —
+ * la misma vigente produce siempre las mismas auxiliares, así una corrida
+ * posterior puede auto-recuperar una interrumpida —, distintas de la vigente
+ * por construcción e irreversibles (no la revelan). No queda ningún material
+ * de contraseña en el repositorio.
+ *
+ * @param {string} actual contraseña E2E vigente (solo memoria/env)
+ * @returns {{nueva: string, incorrecta: string}}
+ */
+export function derivarContrasenasCaptura(actual) {
+  if (typeof actual !== 'string' || actual.length === 0) {
+    throw new Error('Se requiere la contraseña E2E vigente para derivar las auxiliares de la captura C1');
+  }
+
+  const derivar = (etiqueta) =>
+    pbkdf2Sync(actual, `ova-nequi-c1:${etiqueta}`, 100000, 32, 'sha256').toString('base64');
+
+  const nueva = derivar('nueva');
+  const incorrecta = derivar('incorrecta');
+  if (nueva === actual || incorrecta === actual) {
+    throw new Error('La derivación produjo la contraseña vigente (imposible); abortando');
+  }
+
+  return { nueva, incorrecta };
 }
 
 /** Construye un alias Gmail `local+etiqueta@dominio` a partir de la cuenta E2E. */

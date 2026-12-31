@@ -46,7 +46,7 @@ En cada build (y en `start`, `test` y `lint`), el hook de npm ejecuta
 
 Quién define `OVA_ENVIRONMENT`:
 
-- **Jenkins**: `Deployment Preflight` lo iguala a la rama
+- **GitHub Actions (despliegue)**: `deploy.yml` resuelve el ambiente por rama
   (`Integration`, `Laboratory` o `main`) y `Dockerfile` lo recibe como
   build-arg, de modo que la imagen desplegada y el APK de esa rama apuntan a la
   base de su ambiente.

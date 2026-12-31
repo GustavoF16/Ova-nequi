@@ -1779,7 +1779,7 @@ await check('A1/APK: modo avión REAL (adb) → encola y sincroniza al desactiva
     const encuestas = page.locator('app-encuestas');
     await encuestas.getByRole('heading', { name: 'Encuesta de uso de Nequi' }).waitFor();
     await encuestas.getByText('No hay conexión').waitFor({ timeout: 60000 });
-    await pickRadio(encuestas, 'pregunta1', 'no');
+    await pickRadio(encuestas, 'pregunta1', 'si');
     await pickRadio(encuestas, 'pregunta2', 'no');
     await encuestas.getByRole('button', { name: 'Enviar encuesta' }).click();
     await encuestas.getByText('guardada localmente').waitFor({ timeout: 20000 });

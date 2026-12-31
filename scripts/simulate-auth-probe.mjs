@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { CUENTAS_E2E } from './lib/auth-probe-guards.mjs';
 import { TIPO_SECRETO, verificarEvidencias, sanitizarObjeto } from './lib/auth-sanitize.mjs';
 import {
-  CONTRASENAS_CAPTURA,
+  CONTRASENAS_SINTETICAS,
   crearGuardadorRegistroLimpieza,
   ejecutarCapturaC1
 } from './lib/auth-probe-flow.mjs';
@@ -33,9 +33,9 @@ const EMAIL = CUENTAS_E2E.Integration;
 const ANON_KEY_SINTETICA = 'sb_publishable_SIMULADA_aaaaaaaaaaaaaaaaaaaaaaaa';
 
 const SECRETOS = [
-  { valor: CONTRASENAS_CAPTURA.actual, tipo: TIPO_SECRETO.PASSWORD },
-  { valor: CONTRASENAS_CAPTURA.incorrecta, tipo: TIPO_SECRETO.PASSWORD },
-  { valor: CONTRASENAS_CAPTURA.nueva, tipo: TIPO_SECRETO.PASSWORD },
+  { valor: CONTRASENAS_SINTETICAS.actual, tipo: TIPO_SECRETO.PASSWORD },
+  { valor: CONTRASENAS_SINTETICAS.incorrecta, tipo: TIPO_SECRETO.PASSWORD },
+  { valor: CONTRASENAS_SINTETICAS.nueva, tipo: TIPO_SECRETO.PASSWORD },
   { valor: ANON_KEY_SINTETICA, tipo: TIPO_SECRETO.CLAVE_SUPABASE }
 ];
 
@@ -148,7 +148,7 @@ const ESCENARIOS = [
       'rate-limit-1': ok(400, 'invalid_credentials'),
       'rate-limit-2': ok(400, 'invalid_credentials')
     },
-    llamadas: { signUp: 0, signInWithPassword: 5, setSession: 1, updateUser: 2 },
+    llamadas: { signUp: 0, signInWithPassword: 5, setSession: 1, updateUser: 3 },
     limpiezaEstado: null
   },
   {
@@ -173,24 +173,26 @@ const ESCENARIOS = [
     limpiezaEstado: null
   },
   {
-    id: 'EB3-etapa-B-contrasena-cambiada',
+    id: 'EB3-etapa-B-contrasena-desviada',
     etapa: 'B',
-    titulo: 'Etapa B — cuenta existente con contraseña cambiada: signin-correcto invalid_credentials y se detiene',
+    titulo: 'Etapa B — cuenta con contraseña desviada por una corrida anterior: auto-recuperación y corrida completa',
     tipo: 'existente-password-cambiada',
     registroInicial: null,
     casos: {
       'signup-nuevo': omitido,
       'signup-existente': omitido,
-      'signin-correcto': ok(400, 'invalid_credentials'),
-      'signin-incorrecto': omitido,
-      'signin-inexistente': omitido,
-      'updateUser-con-sesion': omitido,
-      'updateUser-sin-sesion': omitido,
+      'signin-correcto': ok(200, null),
+      'signin-incorrecto': ok(400, 'invalid_credentials'),
+      'signin-inexistente': ok(400, 'invalid_credentials'),
+      'updateUser-con-sesion': ok(200, null),
+      'updateUser-sin-sesion': ok(400, null),
       'idempotencia-signup': omitido,
-      'rate-limit-1': omitido,
-      'rate-limit-2': omitido
+      'rate-limit-1': ok(400, 'invalid_credentials'),
+      'rate-limit-2': ok(400, 'invalid_credentials')
     },
-    llamadas: { signUp: 0, signInWithPassword: 1, setSession: 0, updateUser: 0 },
+    // 3 signins de signin-correcto (falla + temporal + final) + 4 restantes;
+    // updateUser: restauración previa + cambio + restauración inmediata + sin-sesión
+    llamadas: { signUp: 0, signInWithPassword: 7, setSession: 1, updateUser: 4 },
     limpiezaEstado: null
   },
   {
@@ -211,7 +213,7 @@ const ESCENARIOS = [
       'rate-limit-1': ok(429, 'over_request_rate_limit'),
       'rate-limit-2': omitido
     },
-    llamadas: { signUp: 0, signInWithPassword: 4, setSession: 1, updateUser: 2 },
+    llamadas: { signUp: 0, signInWithPassword: 4, setSession: 1, updateUser: 3 },
     limpiezaEstado: null
   }
 ];
@@ -395,6 +397,7 @@ async function ejecutarEscenario(escenario, dirBase) {
     crearClienteAuth: () => new FakeSupabaseAuth(estado, llamadas),
     proyecto: 'Integration',
     email: EMAIL,
+    contrasenas: CONTRASENAS_SINTETICAS,
     secretos: SECRETOS,
     guardarRegistroLimpieza,
     onLog: () => {},

@@ -1041,11 +1041,10 @@ Parcial.
 
 ## Jenkins
 
-
-
-CI configurada en Jenkins con lint, pruebas, cobertura, análisis SonarQube,
-build Angular y build Docker. Verificar polling y ejecución del scanner;
-publicación y despliegue automatizados siguen pendientes.
+CI/CD configurado en GitHub Actions con lint, pruebas, cobertura, análisis
+SonarQube (local y Cloud), build Angular, APK, smoke Docker y despliegue local
+por ambiente en el runner `ubuntu-katana`. La publicación de la imagen en un
+registry sigue pendiente.
 
 
 
