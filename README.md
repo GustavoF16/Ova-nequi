@@ -178,7 +178,7 @@ duplicados por doble clic, reconexiones simultáneas o eventos repetidos de red.
 - Vitest
 - Playwright (Chrome)
 - Angular TestBed
-- **506 pruebas** (131 de scripts + 375 de Angular); cobertura de líneas superior al 93 %
+- **507 pruebas** (132 de scripts + 375 de Angular); cobertura de líneas superior al 93 %
 - E2E del curso: `npm run test:e2e` (Chrome visible; requiere la app desplegada en Integration y la variable `OVA_E2E_PASSWORD_INTEGRATION` con la contraseña vigente de la cuenta E2E; ver [docs/33-e2e-web-smoke.md](docs/33-e2e-web-smoke.md))
 - E2E de la APK Android: `npm run test:e2e:apk` (APK debug instalada en teléfono o emulador conectado por `adb`; WebView por CDP, SQLite/Secure Storage y selector nativo del PDF; requiere `OVA_E2E_PASSWORD_<AMBIENTE>` y `E2E_APK_SERIAL` si hay varios dispositivos; ver [docs/35-e2e-apk-smoke.md](docs/35-e2e-apk-smoke.md))
 - Lanzador supervisado del E2E de la APK: `npm run test:e2e:apk:guard -- -Serial <serial>` (`scripts/run-e2e-apk.ps1`, con guardián de suspensión si no hay salida en el primer minuto)
@@ -459,13 +459,13 @@ Para compilar la APK de un ambiente (cada flavor es una app distinta en el dispo
 ng build --configuration production
 npx cap sync android
 cd android
-./gradlew.bat assembleProductionDebug     # main   -> ova-nequi:...ovanequi
-./gradlew.bat assembleIntegrationDebug    # Integration -> ...ovanequi.integration
-./gradlew.bat assembleLaboratoryDebug     # Laboratory  -> ...ovanequi.laboratory
+./gradlew assembleProductionDebug     # main   -> ova-nequi:...ovanequi
+./gradlew assembleIntegrationDebug    # Integration -> ...ovanequi.integration
+./gradlew assembleLaboratoryDebug     # Laboratory  -> ...ovanequi.laboratory
 ```
 
 La APK queda en `android/app/build/outputs/apk/<flavor>/debug/app-<flavor>-debug.apk`.
-En Windows también se puede abrir el proyecto con `npx cap open android`. Detalle en
+También se puede abrir el proyecto con `npx cap open android` (requiere Android Studio). Detalle en
 [`docs/34-android-application-id.md`](docs/34-android-application-id.md).
 
 ---
