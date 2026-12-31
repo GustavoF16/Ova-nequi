@@ -1,5 +1,32 @@
 # 26 - Línea Base Técnica Actual
 
+## Actualización de CI/CD — 31 de diciembre de 2026
+
+Esta sección prevalece sobre todas las fotografías anteriores de CI/CD de
+este documento (las de la era Jenkins/Windows se conservan como registro).
+
+- **El desarrollo y el pipeline corren en Ubuntu 26.04** (laptop MSI Katana):
+  Node 24, JDK 21, Docker, `pwsh`, Android SDK y emulador. Ya no hay agente
+  Windows.
+- **Jenkins fue retirado** el 31/12/2026: `Jenkinsfile` archivado en
+  `legacy/` y 113 builds históricos en `~/Documents/Jenkins` (fuera del repo).
+- **GitHub Actions es el pipeline único**: `ci.yml` (lint, pruebas con
+  cobertura, build, Compose, Docker y smoke HTTP), `android-apk.yml` (APK),
+  `deploy.yml` (despliegue local por ambiente en el runner self-hosted
+  `ubuntu-katana`, un solo ambiente a la vez: 8080/8082/8083) y
+  `sonar-local.yml` (SonarQube local en 3 ramas, apagado al final). SonarQube
+  Cloud analiza `main`.
+- **Métricas actuales**: 507 pruebas (375 de la app en 29 archivos + 132 de
+  scripts en 9 archivos); cobertura de la app: líneas 93.95 %, sentencias
+  92.26 %, ramas 86.36 %, funciones 82.55 %; lint limpio.
+- **PR #121** (`chore/migracion-ubuntu` → `Integration`) con 15 commits y
+  checks verdes.
+- **Promoción paso a paso acordada**: Integration estable → replicar en
+  Laboratory → estable → `main`. Las políticas/roles del esquema aplicados en
+  la base de Integration todavía no están en Laboratory ni `main`.
+- Limpieza E2E: `supabase/limpieza-filas-e2e.sql`; Integration quedó limpio el
+  31/12/2026 (cuentas Auth conservadas por decisión del usuario).
+
 ## Actualización de CI/CD — 19 de diciembre de 2026
 
 Esta sección prevalece sobre todas las fotografías anteriores de CI/CD de
@@ -279,7 +306,10 @@ documento. La fecha corresponde a la hora local del equipo en Colombia.
   Es un resultado de esa ejecución, no una evaluación de explotabilidad.
   No se ejecutó `npm audit fix` ni `npm audit fix --force`.
 
-### Suspender el servicio Jenkins por completo
+### Suspender el servicio Jenkins por completo (histórico)
+
+> Referido al equipo Windows anterior: Jenkins fue retirado el 31/12/2026 y el
+> desarrollo migró a Ubuntu. Se conserva como registro; no ejecutar en Linux.
 
 Si se desea que Jenkins tampoco consuma recursos ni arranque al reiniciar
 Windows, abrir **PowerShell como administrador** y ejecutar:
