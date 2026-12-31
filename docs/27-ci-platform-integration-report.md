@@ -9,6 +9,15 @@
 **Estado documental:** revisión del 7 de diciembre de 2026; actualización
 del 19 de diciembre de 2026 (ciclo Capacitor 9 / Ionic 9)
 
+> **Actualización 31 de diciembre de 2026:** este informe documenta la etapa
+> en la que Jenkins convivía con GitHub Actions. **Jenkins fue retirado** ese
+> día (`Jenkinsfile` en `legacy/`, 113 builds en `~/Documents/Jenkins`) y el
+> pipeline vigente es solo GitHub Actions (`ci.yml`, `android-apk.yml`,
+> `deploy.yml` y `sonar-local.yml` en el runner `ubuntu-katana`), con
+> SonarQube local (3 ramas) y Cloud (`main`). Las secciones sobre Jenkins de
+> este informe son registro histórico. La versión `.docx` se actualizará
+> aparte.
+
 > **Actualización 19 de diciembre de 2026 — cadena completa desplegada:**
 > la corrección `83692c7` descrita en este informe quedó promovida y
 > validada en ejecuciones reales. Hoy la pipeline de tres ambientes

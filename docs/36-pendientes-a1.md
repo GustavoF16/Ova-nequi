@@ -80,10 +80,10 @@ migración SELECT en Integration y actualizar la APK al commit con los cambios.
 
 ## 1. Primero al desplegar en Integration
 
-> Docker Desktop estaba detenido al cerrar esta etapa. Encenderlo (un solo
+> Docker estaba detenido al cerrar esta etapa. Encenderlo (un solo
 > ambiente a la vez) y confirmar que Integration está arriba en 8082.
 
-- [ ] Confirmar que Jenkins desplegó el merge del PR en 8082
+- [ ] Confirmar que `deploy.yml` desplegó el merge del PR en 8082
       (`docker ps` → `ova-nequi-integration`, `http://integration.localhost:8082/login`).
 - [ ] Paso 0 (K1–K5) sobre Integration:
       `node scripts/e2e-check-projects.mjs --project Integration`

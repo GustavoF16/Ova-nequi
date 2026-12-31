@@ -247,7 +247,7 @@ está cómo borrar de forma selectiva solo los de una corrida concreta.
 
 ## Validación contra un build local
 
-Para probar un cambio antes de que Jenkins lo despliegue se puede servir el
+Para probar un cambio antes de que `deploy.yml` lo despliegue se puede servir el
 build de producción del ambiente en un puerto local y apuntar el E2E allí
 (mismo Supabase y mismo prefijo local del ambiente):
 
@@ -335,7 +335,7 @@ Desktop/WSL2 o reutilización de keep-alive), no en la aplicación.
 - Los cortes de red transitorios (`ERR_CONNECTION_RESET`) se reportan como
   incidencias de entorno y no como fallo, siempre que ningún paso de la prueba
   falle: si un módulo no cargara, su paso correspondiente fallaría igualmente.
-- El script está pensado para ejecutarse manualmente o desde Jenkins con
+- El script está pensado para ejecutarse manualmente o desde GitHub Actions con
   `E2E_HEADLESS=1`; no se ejecuta en cada build para no escribir filas de
   prueba en cada corrida.
 - Para la **APK** (`npm run test:e2e:apk`) se aplican las mismas exclusiones del
