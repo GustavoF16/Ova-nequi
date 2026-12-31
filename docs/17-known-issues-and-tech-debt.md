@@ -89,9 +89,10 @@
 > Consultar [`26-current-state-baseline.md`](./26-current-state-baseline.md)
 > y [`24-ci-cd-strategy.md`](./24-ci-cd-strategy.md).
 
-> Estado CI vigente (5 de diciembre de 2026): Jenkins y el análisis SonarQube
-> están configurados; polling SCM y scanner deben validarse en la siguiente
-> ejecución. El webhook de GitHub, registry, CD y despliegue siguen pendientes.
+> Estado CI vigente (31 de diciembre de 2026): GitHub Actions es el pipeline
+> único (`ci.yml`, `android-apk.yml`, `deploy.yml` y `sonar-local.yml` en el
+> runner self-hosted `ubuntu-katana`); SonarQube local analiza las 3 ramas y
+> Cloud `main`. Jenkins fue retirado el 31/12/2026 (`Jenkinsfile` en `legacy/`).
 > Las incidencias 02, 03, 04 y 08 y el resumen final conservan hallazgos
 > históricos, no describen el estado actual. Consultar
 > [`26-current-state-baseline.md`](./26-current-state-baseline.md).
@@ -1092,8 +1093,8 @@ está detallado en [35 - Prueba E2E de la APK Android](./35-e2e-apk-smoke.md).
 - **Validación en emulador y CI.** La corrida completa está validada en TECNO KN8
   físico (1.0.293, 1.0.296 y APK local 1.0.993) **y en el emulador**
   (`emulator-5554`, Android 17, APK local `1.0.993-local-integration`: 40/40 OK).
-  El lanzador sigue siendo de Windows PowerShell (`cmd.exe`/`taskkill`); llevar los
-  guardianes al `.mjs` en Node queda como opción si se quisiera usar en CI Linux.
+  El lanzador es PowerShell (`scripts/run-e2e-apk.ps1`, ejecutado con `pwsh`), ya
+  portable a Linux: usa procesos nativos en lugar de `cmd.exe`/`taskkill`.
 
 
 
@@ -1147,7 +1148,9 @@ Resuelto (diciembre de 2026): pipeline de tres ambientes en Jenkins
 (`Jenkinsfile` por ambiente: calidad, pruebas, SonarQube encendido y
 apagado automáticamente, Docker y despliegue a 8082/8083/8080) más GitHub
 Actions (`ci.yml` y `android-apk.yml`). Las promociones entre ambientes
-son solo por PR manuales.
+son solo por PR manuales. El 31/12/2026 Jenkins fue retirado: todo el
+pipeline vive en GitHub Actions (`ci.yml`, `android-apk.yml`, `deploy.yml`
+y `sonar-local.yml`) y el `Jenkinsfile` quedó archivado en `legacy/`.
 
 
 
@@ -1591,7 +1594,7 @@ Resuelto: `login` y perfiles `user:*` se guardan en Secure Storage (`internalGet
 
 
 
-Resuelto: Jenkins para Integration, Laboratory y main (despliegue local exclusivo y apagado de SonarQube al final) más GitHub Actions (`ci.yml` y `android-apk.yml`). Las promociones son por PR manuales.
+Resuelto: GitHub Actions para Integration, Laboratory y main (`ci.yml`, `android-apk.yml`, `deploy.yml` con despliegue local exclusivo por ambiente y apagado de SonarQube al final en `sonar-local.yml`). Las promociones son por PR manuales.
 
 
 
@@ -1603,7 +1606,7 @@ Resuelto: Jenkins para Integration, Laboratory y main (despliegue local exclusiv
 
 
 
-Configurado en Jenkins (análisis, exportación del reporte y apagado automático). El Quality Gate es informativo; el último análisis de `main` (`9f6d404`) quedó OK con 0 incidencias abiertas.
+Configurado en GitHub Actions: SonarQube local (análisis de las 3 ramas, exportación del reporte y apagado automático en `sonar-local.yml`) y SonarQube Cloud en `main`. El Quality Gate es informativo.
 
 
 

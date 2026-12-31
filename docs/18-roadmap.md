@@ -9,10 +9,13 @@
 > [`26-current-state-baseline.md`](./26-current-state-baseline.md). Las fases
 > completadas incluyen estabilización, aislamiento por usuario, cola offline,
 > PWA, seguridad nativa, validación Android y configuración inicial de CI.
-> Jenkins/SonarQube están configurados para CI; deben confirmarse en una
-> ejecución posterior. Publicación de imagen y despliegue permanecen como CD
-> pendiente. Las menciones antiguas de `serviceWorker=false` describen una
-> auditoría histórica y han sido superadas por la configuración actual.
+> GitHub Actions/SonarQube son el CI vigente (runner self-hosted
+> `ubuntu-katana`): `ci.yml`, `android-apk.yml`, `deploy.yml` y
+> `sonar-local.yml`, con Sonar local en 3 ramas y Cloud en `main`. Jenkins fue
+> retirado el 31/12/2026 (`Jenkinsfile` archivado en `legacy/`). La publicación
+> de imagen sigue como CD pendiente. Las menciones antiguas de
+> `serviceWorker=false` describen una auditoría histórica y han sido superadas
+> por la configuración actual.
 
 > **Revisión 14 de diciembre de 2026:** el despliegue local de Integration ya
 > se validó de extremo a extremo en el build #4 (SUCCESS), con SonarQube
@@ -1002,17 +1005,13 @@ Automatizar calidad y despliegue.
 
 
 
-## Jenkins
+## Jenkins (histórico)
 
-
-
-Implementar:
-
-
+Retirado el 31/12/2026; su lógica quedó reemplazada por GitHub Actions:
 
 ```text
 
-Jenkinsfile
+legacy/Jenkinsfile  (historial de 113 builds en ~/Documents/Jenkins)
 
 ```
 
@@ -1034,7 +1033,7 @@ Git
 
 &#x20;▼
 
-Jenkins
+GitHub Actions
 
 &#x20;│
 

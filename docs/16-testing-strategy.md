@@ -1,14 +1,15 @@
 # 16 - Testing Strategy
 
-> **Estado (25 de diciembre de 2026):** la suite activa tiene **249
-> pruebas** que se ejecutan en Chrome real mediante Playwright, con
-> cobertura de líneas **95.97 %** y de sentencias **95.11 %** (mínimo
-> exigido: 90 %; meta actual: 95 %) y lint limpio.
+> **Estado (31 de diciembre de 2026):** la suite activa tiene **507
+> pruebas** (375 de la app Angular en 29 archivos + 132 de scripts en 9
+> archivos) ejecutadas con Vitest, con cobertura de la app: líneas
+> **93.95 %**, sentencias **92.26 %**, ramas **86.36 %** y funciones
+> **82.55 %** (mínimo exigido: 90 % de líneas y sentencias) y lint limpio.
+> Se ejecuta en Ubuntu 26.04 (Node 24) desde GitHub Actions (`ci.yml`:
+> lint, pruebas, build y smoke Docker) y en local con `npm test`.
 > Desde la rama `chore/signals-zoneless` la aplicación corre sin zone.js
 > (zoneless), con refresco de vista basado en signals.
-> Se ejecuta en cada build de Jenkins (Integration, Laboratory y main) y
-> en GitHub Actions. El pipeline también ejecuta 82 pruebas Pester de los
-> scripts de PowerShell. E2E web y E2E de la APK implementados (ver docs/33 y docs/35); las cifras
+> E2E web y E2E de la APK implementados (ver docs/33 y docs/35); las cifras
 > históricas de este documento conservan su fecha.
 
 # Estrategia de Pruebas
@@ -1146,10 +1147,12 @@ No implementado.
 
 
 
-CI configurada en Jenkins para lint, pruebas, cobertura, análisis SonarQube,
-build Angular y build Docker, validada de extremo a extremo en los tres
-ambientes (Integration, Laboratory y main) con despliegue local y Quality
-Gate informativo. E2E web y de la APK implementados (ver docs/33 y docs/35).
+CI configurada en GitHub Actions para lint, pruebas, cobertura, análisis SonarQube
+(local en las 3 ramas + Cloud en `main`), build Angular y smoke Docker; el
+despliegue local portátil corre en el runner self-hosted `ubuntu-katana`,
+validado de extremo a extremo en los tres ambientes (Integration, Laboratory y
+main) con Quality Gate informativo. E2E web y de la APK implementados (ver
+docs/33 y docs/35).
 
 
 
@@ -1189,7 +1192,8 @@ Alternativa E2E.
 
 
 
-Análisis de calidad configurado en Jenkins; pendiente confirmar una ejecución.
+Análisis de calidad configurado en GitHub Actions: SonarQube local (3 ramas) y
+Cloud (`main`), con Quality Gate informativo.
 
 
 
@@ -1197,11 +1201,11 @@ Análisis de calidad configurado en Jenkins; pendiente confirmar una ejecución.
 
 
 
-## Jenkins
+## Jenkins (histórico)
 
-
-
-Pipeline CI configurada; webhook GitHub, registry y despliegue (CD) pendientes.
+Retirado el 31/12/2026; su lógica quedó reemplazada por GitHub Actions. El
+`Jenkinsfile` está archivado en `legacy/` y el historial de 113 builds se
+conserva en `~/Documents/Jenkins` (fuera del repo).
 
 
 
