@@ -84,6 +84,22 @@ jobs:
         shell: bash
         run: npm test
 
+      - name: Proyecto SonarQube por rama
+        id: sonar
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Community 9.9 no soporta análisis por rama: el historial separado
+          # se logra con una project key por rama (como en Jenkins).
+          case "$GITHUB_REF_NAME" in
+            Integration) project=OVA-Nequi-Integration ;;
+            Laboratory)  project=OVA-Nequi-Laboratory ;;
+            main)        project=OVA-Nequi ;;
+            *) echo "::error::Rama no soportada: $GITHUB_REF_NAME"; exit 1 ;;
+          esac
+          echo "project=$project" >> "$GITHUB_OUTPUT"
+          echo "Proyecto SonarQube: $project"
+
       - name: Análisis con sonar-scanner
         shell: bash
         env:
@@ -92,6 +108,12 @@ jobs:
           set -euo pipefail
           if [ -z "${SONAR_TOKEN:-}" ]; then
             echo "::error::Falta el secret SONAR_LOCAL_TOKEN (token de análisis de SonarQube local)."
+            exit 1
+          fi
+          # El servidor local es SonarQube 9.9: valida el token antes de analizar
+          # para distinguir un secret revocado de un fallo del análisis.
+          if [ "$(curl -fsS -u "$SONAR_TOKEN:" "$SONAR_URL/api/authentication/validate" | jq -r '.valid')" != "true" ]; then
+            echo "::error::SONAR_LOCAL_TOKEN no es válido (revocado o expirado). Genera uno nuevo en SonarQube → My Account → Security y actualiza el secret."
             exit 1
           fi
           # Limpia restos de análisis anteriores y corre el scanner como el
@@ -104,9 +126,11 @@ jobs:
             --env HOME=/tmp \
             --env SONAR_USER_HOME=/tmp/.sonar \
             sonarsource/sonar-scanner-cli \
+            -Dsonar.projectKey="${{ steps.sonar.outputs.project }}" \
+            -Dsonar.projectName="${{ steps.sonar.outputs.project }}" \
             -Dsonar.projectVersion="$GITHUB_SHA" \
             -Dsonar.host.url="$SONAR_URL" \
-            -Dsonar.token="$SONAR_TOKEN"
+            -Dsonar.login="$SONAR_TOKEN"
 
       - name: Esperar tarea y Quality Gate (informativo)
         shell: bash
@@ -162,7 +186,7 @@ jobs:
           reportsRoot="$home/Documents/Politecnico Gran Colombiano Gustavo Forero/OVA NEQUI/SonarQube-Reportes"
           pwsh -NoProfile -File scripts/export-sonarqube-report.ps1 \
             -ServerUrl "$SONAR_URL" \
-            -ProjectKey OVA-Nequi \
+            -ProjectKey "${{ steps.sonar.outputs.project }}" \
             -Branch "$GITHUB_REF_NAME" \
             -CommitSha "$GITHUB_SHA" \
             -OutputRoot "$reportsRoot" \
