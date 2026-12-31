@@ -18,12 +18,16 @@
 --  filas de otros correos. (El borrado de cuentas Auth es manual en
 --  Authentication → Users: ver bloque 5 y el hallazgo F.)
 --
---  CONTEOS CONOCIDOS EL 25/12/2026 (puede haber más corridas desde
---  entonces; el bloque 1 da los valores actuales):
---    Integration : surveys 97 + simulations 115 + certificates 64 = 276
---    Laboratory  : 24      |  main : 18
---    Filas con correo Gmail E2E en Integration (31/12): 33 principal
---    + 3 de +usuario2 = 36 → bloque 3b (opcional, comentado).
+--  ESTADO (31/12/2026): INTEGRATION LIMPIO — el bloque 1 dio 0 filas
+--  e2e.*@example.com (las cifras 276/24/18 de docs/35 venían de los
+--  resumen.json locales, no de la base) y 36 filas E2E con correo Gmail
+--  (13 surveys + 16 simulations + 7 certificates) → borradas con el
+--  bloque 3b → conteo final 0/0/0. Cuentas Auth E2E conservadas en
+--  Integration (infraestructura de desarrollo; se eliminan en producción).
+--  Laboratory y main: PENDIENTES (paso a paso, tras Integration estable):
+--  empezar por el bloque 1 y revisar el bloque 2 — si aparece algún correo
+--  real, NO ejecutar el borrado. El bloque 3 (example.com) aplica si la
+--  base sí tiene esas filas; en Integration no las tenía.
 -- ═════════════════════════════════════════════════════════════════════════
 
 -- ── BLOQUE 1 · CONTEO ANTES ────────────────────────────────────────────────
