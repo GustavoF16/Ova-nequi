@@ -77,14 +77,15 @@ nombre del flavor en el artefacto.
 
 ## Uso local
 
-```powershell
+```bash
 cd android
-.\gradlew.bat assembleProductionDebug assembleIntegrationDebug assembleLaboratoryDebug
+./gradlew assembleProductionDebug assembleIntegrationDebug assembleLaboratoryDebug
 ```
 
 ## Validación ejecutada (23 de diciembre de 2026)
 
-- `.\gradlew.bat :app:tasks --all`: existen las tres variantes (`BUILD SUCCESSFUL`).
+- `./gradlew :app:tasks --all` (en el equipo Windows de esa fecha,
+  `.\gradlew.bat`): existen las tres variantes (`BUILD SUCCESSFUL`).
 - Compilación de las tres APK debug: `BUILD SUCCESSFUL in 1m 15s` (261 tareas).
 - `aapt dump badging` de cada APK:
   - `io.github.gustavof16.ovanequi` (label `OVA Nequi`)

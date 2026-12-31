@@ -18,19 +18,18 @@ persistencia, seguridad local y sincronización remota opcional.
 
 Desde la raíz:
 
-```powershell
+```bash
 npm ci
 npm test
 npm run lint
 npm run build
 npx cap sync android
-Set-Location android
-.\gradlew.bat assembleDebug --no-daemon
+cd android
+./gradlew assembleDebug --no-daemon
 ```
 
-Vitest usa Chrome real mediante Playwright; instala Chrome para ejecutar las
-pruebas localmente. Revisa el resultado actual del runner para confirmar el
-conteo de pruebas.
+Vitest usa Chromium mediante Playwright. La suite actual tiene 507 pruebas
+(375 de la app + 132 de scripts) y se ejecuta en Ubuntu 26.04 con Node 24.
 El build puede mostrar
 advertencias CommonJS de dependencias de generación PDF; no son fallos.
 
@@ -60,7 +59,7 @@ Prueba en este orden:
 
 ## Prueba Web local
 
-```powershell
+```bash
 npm start
 ```
 
@@ -75,7 +74,7 @@ En el navegador:
 
 ## Prueba PWA
 
-```powershell
+```bash
 npm run build
 npx http-server www -p 8080
 ```
