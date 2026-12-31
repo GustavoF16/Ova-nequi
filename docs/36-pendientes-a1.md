@@ -193,12 +193,14 @@ Ver el catálogo con `cobertura` por escenario en `scripts/e2e-auth-steps.mjs`.
 - **Confirm email ON en Integration** (el diseño v10 D4 asumía OFF): no se
   desactiva; C1 va en dos etapas (`--etapa A` registro, `--etapa B`
   autenticación).
-- **Contraseña E2E:** decisión del usuario (28/12/2026) de **no cambiarla**
-  mientras la app esté en desarrollo. Se suministra por
-  `OVA_E2E_PASSWORD_<AMBIENTE>`, nunca en Git/logs/evidencias. Nota: el valor
-  actual coincide con `CONTRASENAS_CAPTURA.nueva` de
-  `scripts/lib/auth-probe-flow.mjs`; **rotarla antes de abrir el repositorio o
-  pasar a producción**.
+- **Contraseña E2E:** se suministra por `OVA_E2E_PASSWORD_<AMBIENTE>`, nunca en
+  Git/logs/evidencias. **Rotada el 31/12/2026 (B1):** ya no existe ninguna
+  contraseña en el código — la captura C1 la resuelve del entorno y deriva la
+  temporal/errónea con PBKDF2 (`derivarContrasenasCaptura`), y la Etapa B la
+  restaura tras cada cambio (más auto-recuperación si una corrida quedó
+  interrumpida). Valor vigente solo en `~/.config/ova-e2e-credentials.env`
+  (permisos 600) de cada máquina; Laboratory y main tienen contraseñas
+  distintas (no expuestas).
 - **Login no espera a Supabase (D6):** los scripts usan
   `esperarVinculacionRemota`; si la contraseña no es la vigente, el login local
   funciona pero no se sincroniza nada (la cola espera).

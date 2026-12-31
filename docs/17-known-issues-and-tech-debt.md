@@ -1890,12 +1890,13 @@ Actualmente no existen defectos críticos que impidan el funcionamiento general 
   Authentication → Users; registro en `evidencias/e2e-auth-users-pending-cleanup.json`.
 - **Confirm email ON** (diferencia con D4 del diseño v10): se mantiene activado;
   C1 se ejecuta en dos etapas (registro → confirmación manual → autenticación).
-- **Contraseña E2E**: por decisión del usuario (28/12/2026), **no se cambia** mientras
-  la aplicación esté en desarrollo. Se usa la contraseña vigente de Supabase Auth por
-  `OVA_E2E_PASSWORD_<AMBIENTE>` (no en Git/logs/evidencias). Nota: el valor actual
-  coincide con la constante sintética `CONTRASENAS_CAPTURA.nueva` de
-  `scripts/lib/auth-probe-flow.mjs`; antes de abrir el repositorio o pasar a producción
-  habrá que rotarla.
+- **Contraseña E2E**: **rotada el 31/12/2026 (B1)** — ya no hay ninguna contraseña en
+  el código. La vigente se lee de `OVA_E2E_PASSWORD_<AMBIENTE>` (no en Git/logs/evidencias);
+  la temporal y la errónea de la captura C1 se derivan con PBKDF2
+  (`derivarContrasenasCaptura` en `lib/e2e-accounts.mjs`) y la Etapa B restaura la
+  vigente tras cada cambio de contraseña, con auto-recuperación si una corrida quedó
+  interrumpida. Valor vigente solo en `~/.config/ova-e2e-credentials.env` (600) de
+  cada máquina; Laboratory y main usan contraseñas distintas (no expuestas).
 - **Aplicar la migración SELECT en Integration**: el SQL actualizado de
   `supabase/schema.sql` (`Users select own …` + `grant select`) debe ejecutarse en
   Integration antes de correr las suites que verifican T16.
