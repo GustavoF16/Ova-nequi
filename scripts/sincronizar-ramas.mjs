@@ -9,7 +9,7 @@
 // Reglas por rama:
 //   - ya idéntica al remoto            → no hace nada
 //   - no existe localmente            → la crea desde origin/<rama>
-//   - solo atrasada y no es la actual → mueve la referencia (git branch -f)
+//   - solo atrasada y no es la actual → mueve la referencia (update-ref)
 //   - solo atrasada y es la actual    → git merge --ff-only (exige árbol limpio)
 //   - tiene commits locales únicos    → avisa y NO la toca (nunca reset --hard)
 //
@@ -24,7 +24,7 @@ const GUARD_HOOK = 'OVA_SINCRONIZANDO';
 // Función pura: decide la acción por rama.
 // ramas: [{ nombre, local (sha|null), remota (sha|null), esActual,
 //           esAncestro, arbolLimpio, enOtroWorktree }]
-export function planificarSincronizacion({ ramas }) {
+export function planificarSincronizacion({ ramas, automatico = false }) {
   return ramas.map((rama) => {
     const base = { nombre: rama.nombre, local: rama.local, remota: rama.remota };
     if (!rama.remota) {
@@ -40,6 +40,9 @@ export function planificarSincronizacion({ ramas }) {
       return { ...base, accion: 'advertir', motivo: 'tiene commits locales que el remoto no tiene; no se toca' };
     }
     if (rama.esActual) {
+      if (automatico) {
+        return { ...base, accion: 'advertir', motivo: 'es la rama actual; no se modifica en modo automático' };
+      }
       return rama.arbolLimpio
         ? { ...base, accion: 'fast-forward', motivo: 'es la rama actual y está atrasada; merge --ff-only' }
         : { ...base, accion: 'advertir', motivo: 'es la rama actual con cambios sin commitear' };
@@ -119,14 +122,14 @@ function ejecutar(decisions) {
   }
 }
 
-function main() {
+export function sincronizar({ automatico = false } = {}) {
   const simular = process.argv.includes('--simular');
   if (simular) {
     console.log('SIMULACIÓN: se usan las referencias remotas ya disponibles localmente (sin fetch).');
   } else {
     git(['fetch', 'origin', '--prune']);
   }
-  const decisiones = planificarSincronizacion({ ramas: recolectar() });
+  const decisiones = planificarSincronizacion({ ramas: recolectar(), automatico });
   for (const d of decisiones) {
     console.log(`${d.accion.toUpperCase().padEnd(22)} ${d.nombre}: ${d.motivo}`);
   }
@@ -135,6 +138,6 @@ function main() {
   if (decisiones.some((d) => d.accion === 'advertir')) process.exitCode = 2;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) sincronizar();
 
 export { GUARD_HOOK };

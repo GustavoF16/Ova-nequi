@@ -38,6 +38,11 @@ describe('planificarSincronizacion', () => {
     expect(accion({ local: 'aaa111', remota: 'bbb222', esActual: true })).toBe('fast-forward');
   });
 
+  it('no modifica la rama actual en modo automático aunque esté limpia', () => {
+    const actual = rama({ local: 'aaa111', remota: 'bbb222', esActual: true });
+    expect(planificarSincronizacion({ ramas: [actual], automatico: true })[0].accion).toBe('advertir');
+  });
+
   it('no toca la rama actual si hay cambios sin commitear', () => {
     expect(accion({ local: 'aaa111', remota: 'bbb222', esActual: true, arbolLimpio: false })).toBe('advertir');
   });
