@@ -82,3 +82,5 @@ src/environments/supabase-env.ts
 
 # Estado interno de las sesiones de opencode (nunca se versiona ni se toca)
 .tsupgrader/
+.vitest-attachments/
+__screenshots__/
