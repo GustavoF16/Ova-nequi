@@ -15,7 +15,7 @@
 // sincronización (con y sin conexión, en cola y tras recargar) y revisión de
 // logs internos. Cada paso se ejecuta lento y se registra; guarda capturas y
 // un resumen JSON en la carpeta de evidencias.
-import { chromium } from 'playwright';
+import { chromium, firefox } from 'playwright';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -208,7 +208,17 @@ const check = async (name, fn, pauseMs = 900) => {
   await page.waitForTimeout(pauseMs);
 };
 
-const browser = await chromium.launch({ channel: 'chrome', headless, slowMo });
+// Navegador del E2E: chrome (por defecto), edge o firefox.
+// Firefox es el de Playwright (npx playwright install firefox); Edge usa el del sistema.
+const navegadorElegido = (process.env.E2E_BROWSER ?? 'chrome').toLowerCase();
+const motoresNavegador = { chrome: chromium, edge: chromium, firefox };
+if (!motoresNavegador[navegadorElegido]) {
+  throw new Error(`E2E_BROWSER no soportado: ${navegadorElegido} (usa chrome, edge o firefox)`);
+}
+const opcionesNavegador = navegadorElegido === 'chrome' ? { channel: 'chrome' }
+  : navegadorElegido === 'edge' ? { channel: 'msedge' }
+  : {};
+const browser = await motoresNavegador[navegadorElegido].launch({ ...opcionesNavegador, headless, slowMo });
 const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
 const page = await context.newPage();
 page.setDefaultTimeout(20000);
@@ -385,7 +395,7 @@ const loginFromUi = async email => {
 };
 
 console.log(`Ambiente en prueba: ${environmentName} (${baseUrl})`);
-console.log(`Modo: ${headless ? 'headless' : 'navegador visible'} (slowMo ${slowMo} ms)`);
+console.log(`Modo: ${headless ? 'headless' : 'navegador visible'} en ${navegadorElegido} (slowMo ${slowMo} ms)`);
 console.log(`Usuario de prueba: ${testEmail}`);
 
 await check('Carga inicial y redirección al login', async () => {
