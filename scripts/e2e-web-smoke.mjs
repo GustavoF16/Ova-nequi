@@ -212,6 +212,8 @@ const check = async (name, fn, pauseMs = 900) => {
 const { browser, navegador: navegadorElegido } = await lanzarNavegador({ headless, slowMo });
 const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true, reducedMotion: 'reduce' });
 const page = await context.newPage();
+// Firefox es más lento en este equipo: más margen para acciones y esperas.
+if (navegadorElegido === 'firefox') page.setDefaultTimeout(45000);
 page.setDefaultTimeout(20000);
 
 // Reintenta una navegación si el contenedor reinició o la red tuvo un corte.
