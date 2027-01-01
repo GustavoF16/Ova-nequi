@@ -185,6 +185,31 @@ node scripts/sincronizar-ramas.mjs    # o a mano, cuando se quiera
 - Con el hook activo, cada `git merge` local dispara la sincronización
   (opción C). `--simular` muestra qué haría sin cambiar nada: no ejecuta
   `fetch` y usa las referencias remotas ya disponibles localmente.
+- Un merge realizado en GitHub no dispara el hook local. Para consultar el
+  remoto automáticamente en Linux con systemd de usuario, instalar una vez
+  desde el clon que se desea mantener sincronizado:
+
+  ```bash
+  node scripts/instalar-sincronizacion-automatica.mjs
+  systemctl --user status ova-nequi-sincronizar-ramas.timer
+  journalctl --user -u ova-nequi-sincronizar-ramas.service -n 50 --no-pager
+  ```
+
+  El temporizador consulta un minuto después de activarse y vuelve a consultar
+  un minuto después de cada ejecución, mientras el gestor systemd de usuario
+  esté activo. Si el equipo está apagado, la siguiente consulta ocurre cuando
+  vuelva a estar activo. El modo automático
+  no modifica la rama actual ni ramas activas en otros worktrees; registra una
+  advertencia si no puede sincronizarlas o si contienen commits propios.
+  Los errores de red o autenticación aparecen en el journal y se reintenta en
+  el siguiente intervalo sin solicitar credenciales interactivamente. El
+  servicio usa la ruta de Node y el PATH del momento de instalación: si cambian,
+  hay que volver a configurar las unidades. Si la instalación falla después de
+  crear archivos, estos permanecen para poder inspeccionarlos. Para reinstalar,
+  detener el temporizador, revisar y retirar ambas unidades creadas, ejecutar
+  `systemctl --user daemon-reload` y volver a instalar. Se puede detener con
+  `systemctl --user disable --now ova-nequi-sincronizar-ramas.timer`.
+  La instalación no sobrescribe unidades existentes.
 
 
 
