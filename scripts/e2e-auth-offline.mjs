@@ -16,7 +16,7 @@
 // Requiere la app desplegada en el ambiente (p. ej. http://integration.localhost:8082)
 // y la cuenta Gmail E2E confirmada del ambiente (scripts/lib/e2e-accounts.mjs).
 // Usa un contexto de navegador limpio y escribe evidencias en %TEMP%.
-import { chromium } from 'playwright';
+import { lanzarNavegador } from './lib/e2e-browser.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -88,7 +88,7 @@ const assert = (condition, message) => {
   if (!condition) throw new Error(message);
 };
 
-const browser = await chromium.launch({ channel: 'chrome', headless, slowMo });
+const { browser } = await lanzarNavegador({ headless, slowMo });
 const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const page = await context.newPage();
 page.setDefaultTimeout(20000);

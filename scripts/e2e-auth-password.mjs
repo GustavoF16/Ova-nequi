@@ -19,7 +19,7 @@
 // La contraseña temporal se deriva de la vigente (no está en Git) y se restaura
 // al final. Requiere que el perfil local exista en este contexto nuevo (se crea
 // registrando la cuenta E2E, cuya cuenta remota ya existe).
-import { chromium } from 'playwright';
+import { lanzarNavegador } from './lib/e2e-browser.mjs';
 import { pbkdf2Sync, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -99,7 +99,7 @@ const assert = (condition, message) => {
   if (!condition) throw new Error(message);
 };
 
-const browser = await chromium.launch({ channel: 'chrome', headless, slowMo });
+const { browser } = await lanzarNavegador({ headless, slowMo });
 // serviceWorkers: 'block' permite interceptar la petición updateUser de W8 con
 // page.route (con el SW de Angular activo, Playwright no la intercepta). Este
 // script no prueba offline, por lo que no necesita el Service Worker.
