@@ -16,7 +16,7 @@
 // Requiere la app desplegada en el ambiente (p. ej. http://integration.localhost:8082)
 // y la cuenta Gmail E2E confirmada del ambiente (scripts/lib/e2e-accounts.mjs).
 // Usa un contexto de navegador limpio y escribe evidencias en %TEMP%.
-import { chromium } from 'playwright';
+import { lanzarNavegador } from './lib/e2e-browser.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -66,7 +66,8 @@ const secretosE2E = [
 ];
 
 const headless = process.env.E2E_HEADLESS === '1';
-const slowMo = Number(process.env.E2E_SLOWMO ?? (headless ? 0 : 250));
+const slowMo = Number(process.env.E2E_SLOWMO ?? (headless ? 0
+  : (String(process.env.E2E_BROWSER).toLowerCase() === 'firefox' ? 800 : 250)));
 const iso = () => new Date().toISOString();
 const evidenceDir = join(tmpdir(), `ova-nequi-e2e-offline-${new Date().toISOString().replace(/[:.]/g, '-')}`);
 mkdirSync(evidenceDir, { recursive: true });
@@ -88,8 +89,8 @@ const assert = (condition, message) => {
   if (!condition) throw new Error(message);
 };
 
-const browser = await chromium.launch({ channel: 'chrome', headless, slowMo });
-const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+const { browser } = await lanzarNavegador({ headless, slowMo });
+const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
 const page = await context.newPage();
 page.setDefaultTimeout(20000);
 
@@ -468,7 +469,7 @@ const expectedHttp = entry => entry.includes(MARCA_OFFLINE) ||
 const unexpectedHttp = httpErrors.filter(entry => !expectedHttp(entry));
 const transientNet = /net::ERR_CONNECTION_RESET|net::ERR_CONNECTION_REFUSED|net::ERR_EMPTY_RESPONSE|net::ERR_INTERNET_DISCONNECTED|net::ERR_SOCKET_NOT_CONNECTED/;
 const transientConsole = consoleErrors.filter(entry => transientNet.test(entry));
-const unexpectedFailed = failedRequests.filter(entry => !entry.includes('net::ERR_ABORTED') && !transientNet.test(entry));
+const unexpectedFailed = failedRequests.filter(entry => !/ERR_ABORTED|NS_BINDING_ABORTED/.test(entry) && !transientNet.test(entry));
 const unexpectedConsole = consoleErrors.filter(entry =>
   !/Failed to load resource: the server responded with a status of (401|504)/.test(entry) &&
   !transientNet.test(entry)

@@ -19,7 +19,7 @@
 // La contraseña temporal se deriva de la vigente (no está en Git) y se restaura
 // al final. Requiere que el perfil local exista en este contexto nuevo (se crea
 // registrando la cuenta E2E, cuya cuenta remota ya existe).
-import { chromium } from 'playwright';
+import { lanzarNavegador } from './lib/e2e-browser.mjs';
 import { pbkdf2Sync, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -76,7 +76,8 @@ const secretosE2E = [
 ];
 
 const headless = process.env.E2E_HEADLESS === '1';
-const slowMo = Number(process.env.E2E_SLOWMO ?? (headless ? 0 : 250));
+const slowMo = Number(process.env.E2E_SLOWMO ?? (headless ? 0
+  : (String(process.env.E2E_BROWSER).toLowerCase() === 'firefox' ? 800 : 250)));
 const iso = () => new Date().toISOString();
 const evidenceDir = join(tmpdir(), `ova-nequi-e2e-password-${new Date().toISOString().replace(/[:.]/g, '-')}`);
 mkdirSync(evidenceDir, { recursive: true });
@@ -99,11 +100,11 @@ const assert = (condition, message) => {
   if (!condition) throw new Error(message);
 };
 
-const browser = await chromium.launch({ channel: 'chrome', headless, slowMo });
+const { browser } = await lanzarNavegador({ headless, slowMo });
 // serviceWorkers: 'block' permite interceptar la petición updateUser de W8 con
 // page.route (con el SW de Angular activo, Playwright no la intercepta). Este
 // script no prueba offline, por lo que no necesita el Service Worker.
-const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
+const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
 const page = await context.newPage();
 page.setDefaultTimeout(20000);
 
@@ -429,7 +430,7 @@ await check('W9/W18: estados C2 tras F5 (EN_MEMORIA→PERDIDO, PERDIDO persiste,
 // W11: RESTRINGIDO sin sobrescribir ni obtener sesión remota
 // ---------------------------------------------------------------------------
 await check('W11: RESTRINGIDO sin sesión remota al intentar entrar con contraseña incorrecta (no sobrescribe)', async () => {
-  const context2 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const context2 = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
   const page2 = await context2.newPage();
   page2.setDefaultTimeout(20000);
 
@@ -528,7 +529,7 @@ const expectedHttp = entry => /^\d{3} .*\/(?:rest\/v1\/|storage\/v1\/version)\?p
 const unexpectedHttp = httpErrors.filter(entry => !expectedHttp(entry));
 const transientNet = /net::ERR_CONNECTION_RESET|net::ERR_CONNECTION_REFUSED|net::ERR_EMPTY_RESPONSE|net::ERR_INTERNET_DISCONNECTED|net::ERR_SOCKET_NOT_CONNECTED/;
 const transientConsole = consoleErrors.filter(entry => transientNet.test(entry));
-const unexpectedFailed = failedRequests.filter(entry => !entry.includes('net::ERR_ABORTED') && !transientNet.test(entry));
+const unexpectedFailed = failedRequests.filter(entry => !/ERR_ABORTED|NS_BINDING_ABORTED/.test(entry) && !transientNet.test(entry));
 const unexpectedConsole = consoleErrors.filter(entry =>
   !/Failed to load resource: the server responded with a status of (401|504)/.test(entry) &&
   !transientNet.test(entry)

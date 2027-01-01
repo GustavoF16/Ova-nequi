@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { Router, RouterModule } from '@angular/router';
+import { Router, RouterModule, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { IONIC_COMPONENTS } from '../../ionic.imports';
 import { AuthRemoteService } from '../../services/auth-remote.service';
@@ -25,6 +25,7 @@ import { isStrongPassword, PASSWORD_REQUIREMENTS } from '../../utils/password';
 })
 export class RecuperarPage implements OnInit {
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private authRemote = inject(AuthRemoteService);
   private storageService = inject(StorageService);
   private loggingService = inject(LoggingService);
@@ -40,18 +41,55 @@ export class RecuperarPage implements OnInit {
       const sesion = await this.authRemote.sesionRemota();
       if (sesion?.userId) {
         this.sesionValida.set(true);
-        // El enlace de recuperación trae los tokens en el hash: se limpia la URL.
         this.limpiarUrl();
-        return;
+      } else {
+        this.sesionValida.set(false);
+        this.mensaje.set(
+          '⚠️ El enlace de recuperación no es válido o expiró. Solicita uno nuevo desde «¿Olvidaste tu contraseña?».'
+        );
       }
     } catch {
-      // Sin sesión válida: se trata abajo.
+      this.sesionValida.set(false);
+      this.mensaje.set(
+        '⚠️ El enlace de recuperación no es válido o expiró. Solicita uno nuevo desde «¿Olvidaste tu contraseña?».'
+      );
     }
 
-    this.sesionValida.set(false);
-    this.mensaje.set(
-      '⚠️ El enlace de recuperación no es válido o expiró. Solicita uno nuevo desde «¿Olvidaste tu contraseña?».'
-    );
+    // Deep link (APK): si llega otro enlace mientras la página ya está abierta,
+    // se revalida la sesión y se limpia el estado anterior.
+    this.route.queryParams.subscribe(() => {
+      void this.revalidarSesionPorDeepLink();
+    });
+  }
+
+  private async revalidarSesionPorDeepLink(): Promise<void> {
+    const errorParam = this.route.snapshot.queryParamMap.get('error');
+    if (errorParam === 'expired' || errorParam === 'invalid') {
+      this.sesionValida.set(false);
+      this.password.set('');
+      this.confirmPassword.set('');
+      this.mensaje.set(
+        '⚠️ El enlace de recuperación no es válido o expiró. Solicita uno nuevo desde «¿Olvidaste tu contraseña?».'
+      );
+      return;
+    }
+    if (this.route.snapshot.queryParamMap.get('revalidar') === '1') {
+      // Llegó un enlace nuevo: se revalida la sesión y se limpia el estado anterior.
+      this.password.set('');
+      this.confirmPassword.set('');
+      try {
+        const sesion = await this.authRemote.sesionRemota();
+        this.sesionValida.set(!!sesion?.userId);
+        if (!sesion?.userId) {
+          this.mensaje.set('⚠️ El enlace de recuperación no es válido o expiró. Solicita uno nuevo desde «¿Olvidaste tu contraseña?».');
+        } else {
+          this.mensaje.set('');
+        }
+      } catch {
+        this.sesionValida.set(false);
+        this.mensaje.set('⚠️ El enlace de recuperación no es válido o expiró. Solicita uno nuevo desde «¿Olvidaste tu contraseña?».');
+      }
+    }
   }
 
   private limpiarUrl(): void {
