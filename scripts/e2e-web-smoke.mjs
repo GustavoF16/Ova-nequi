@@ -15,7 +15,7 @@
 // sincronización (con y sin conexión, en cola y tras recargar) y revisión de
 // logs internos. Cada paso se ejecuta lento y se registra; guarda capturas y
 // un resumen JSON en la carpeta de evidencias.
-import { chromium } from 'playwright';
+import { lanzarNavegador } from './lib/e2e-browser.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -101,7 +101,8 @@ if (process.env.E2E_RESOLVE_ONLY === '1') {
   process.exit(0);
 }
 const headless = process.env.E2E_HEADLESS === '1';
-const slowMo = Number(process.env.E2E_SLOWMO ?? (headless ? 0 : 350));
+const slowMo = Number(process.env.E2E_SLOWMO ?? (headless ? 0
+  : (String(process.env.E2E_BROWSER).toLowerCase() === 'firefox' ? 800 : 350)));
 // Cuántas entradas finales del log de la app se imprimen; 0 = todas.
 const logTail = Number(process.env.E2E_LOG_TAIL ?? 100);
 
@@ -208,9 +209,12 @@ const check = async (name, fn, pauseMs = 900) => {
   await page.waitForTimeout(pauseMs);
 };
 
-const browser = await chromium.launch({ channel: 'chrome', headless, slowMo });
-const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
+// Navegador del E2E: chrome (por defecto), edge o firefox (E2E_BROWSER).
+const { browser, navegador: navegadorElegido } = await lanzarNavegador({ headless, slowMo });
+const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true, reducedMotion: 'reduce' });
 const page = await context.newPage();
+// Firefox es más lento en este equipo: más margen para acciones y esperas.
+if (navegadorElegido === 'firefox') page.setDefaultTimeout(45000);
 page.setDefaultTimeout(20000);
 
 // Reintenta una navegación si el contenedor reinició o la red tuvo un corte.
@@ -385,7 +389,7 @@ const loginFromUi = async email => {
 };
 
 console.log(`Ambiente en prueba: ${environmentName} (${baseUrl})`);
-console.log(`Modo: ${headless ? 'headless' : 'navegador visible'} (slowMo ${slowMo} ms)`);
+console.log(`Modo: ${headless ? 'headless' : 'navegador visible'} en ${navegadorElegido} (slowMo ${slowMo} ms)`);
 console.log(`Usuario de prueba: ${testEmail}`);
 
 await check('Carga inicial y redirección al login', async () => {
@@ -1746,7 +1750,7 @@ const unexpectedHttp = httpErrors.filter(entry => !expectedHttp(entry));
 const transientNet = /net::ERR_CONNECTION_RESET|net::ERR_CONNECTION_REFUSED|net::ERR_EMPTY_RESPONSE|net::ERR_INTERNET_DISCONNECTED|net::ERR_SOCKET_NOT_CONNECTED/;
 const environmentNetIssues = failedRequests.filter(entry => transientNet.test(entry));
 const transientConsole = consoleErrors.filter(entry => transientNet.test(entry));
-const unexpectedFailed = failedRequests.filter(entry => !entry.includes('net::ERR_ABORTED') && !transientNet.test(entry));
+const unexpectedFailed = failedRequests.filter(entry => !/ERR_ABORTED|NS_BINDING_ABORTED/.test(entry) && !transientNet.test(entry));
 // El sondeo de conectividad usa la raíz de Supabase, que responde 401/504 según el gateway.
 const probeConsole = consoleErrors.filter(entry => /Failed to load resource: the server responded with a status of (401|504)/.test(entry));
 const unexpectedConsole = consoleErrors.filter(entry =>
