@@ -66,6 +66,20 @@ E2E_APK_SERIAL='<serial>' npm run test:e2e:apk
 
 Requisitos del E2E web: la aplicación del ambiente desplegada y el navegador
 instalado (Chrome, Edge o Firefox; para Firefox, `npx playwright install firefox`).
+
+### Compatibilidad de navegadores (31/12/2026)
+
+- **Chrome y Edge:** las 3 suites web pasan completas.
+- **Firefox:** la app carga y funciona; el suite web smoke pasa 46/46 (con
+  `slowMo` de 800 ms por defecto en Firefox visible) y el de cambio de
+  contraseña pasa sus 7 checks. El suite **auth offline** no es
+  representativo en Firefox: Playwright no cambia `navigator.onLine` al
+  emular "offline", así que la app no detecta el modo sin red (limitación
+  del entorno, no de la aplicación).
+- **APK:** el E2E corre en el emulador/dispositivo (WebView), independiente
+  del navegador. La ventana del emulador se trae al frente automáticamente
+  si existen `wmctrl`/`xdotool`.
+
 Para el E2E de la APK no hace falta ambiente desplegado (usa el servidor local de
 Capacitor `https://localhost`), solo `adb`, una APK **debug** instalada y el
 teléfono con la depuración USB autorizada y la pantalla desbloqueada.
