@@ -66,10 +66,29 @@ export class RecuperarPage implements OnInit {
     const errorParam = this.route.snapshot.queryParamMap.get('error');
     if (errorParam === 'expired' || errorParam === 'invalid') {
       this.sesionValida.set(false);
+      this.password.set('');
+      this.confirmPassword.set('');
       this.mensaje.set(
         '⚠️ El enlace de recuperación no es válido o expiró. Solicita uno nuevo desde «¿Olvidaste tu contraseña?».'
       );
       return;
+    }
+    if (this.route.snapshot.queryParamMap.get('revalidar') === '1') {
+      // Llegó un enlace nuevo: se revalida la sesión y se limpia el estado anterior.
+      this.password.set('');
+      this.confirmPassword.set('');
+      try {
+        const sesion = await this.authRemote.sesionRemota();
+        this.sesionValida.set(!!sesion?.userId);
+        if (!sesion?.userId) {
+          this.mensaje.set('⚠️ El enlace de recuperación no es válido o expiró. Solicita uno nuevo desde «¿Olvidaste tu contraseña?».');
+        } else {
+          this.mensaje.set('');
+        }
+      } catch {
+        this.sesionValida.set(false);
+        this.mensaje.set('⚠️ El enlace de recuperación no es válido o expiró. Solicita uno nuevo desde «¿Olvidaste tu contraseña?».');
+      }
     }
   }
 

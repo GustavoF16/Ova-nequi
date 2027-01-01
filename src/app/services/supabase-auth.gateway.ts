@@ -134,11 +134,14 @@ export class SupabaseAuthGateway implements AuthGateway {
   // y la convierte en sesión de recuperación antes de navegar a /recuperar.
   async consumirUrlDeRecuperacion(url: string): Promise<boolean> {
     const parsed = SupabaseAuthGateway.parsearUrlDeRecuperacion(url);
-    if (!parsed || parsed.type !== 'recovery') return false;
+    if (!parsed) return false;                 // URL ajena: no es un enlace de recuperación
+    if (parsed.type !== 'recovery') return false; // enlace de otro tipo (signup, magic link...)
     const { error } = await this.client.auth.setSession({
       access_token: parsed.accessToken,
       refresh_token: parsed.refreshToken
     });
+    // Si los tokens expiraron o son inválidos, el enlace se considera fallido:
+    // el llamador muestra el aviso de enlace inválido y la opción de solicitar otro.
     return !error;
   }
 

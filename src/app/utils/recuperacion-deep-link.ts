@@ -10,9 +10,15 @@ export function registrarRecuperacionDeepLink(router: Router): void {
   const gateway = new SupabaseAuthGateway();
   const consumir = async (url: string) => {
     const ok = await gateway.consumirUrlDeRecuperacion(url);
-    if (ok) await router.navigateByUrl('/recuperar');
+    if (ok) {
+      // Revalida incluso si ya está en /recuperar (onSameUrlNavigation='reload').
+      await router.navigateByUrl('/recuperar?revalidar=1', { onSameUrlNavigation: 'reload' });
+    } else {
+      // Enlace caducado o tokens inválidos: no se descarta en silencio; la
+      // página muestra el aviso y la opción de solicitar otro enlace.
+      await router.navigateByUrl('/recuperar?error=expired', { onSameUrlNavigation: 'reload' });
+    }
   };
-  // Registrar ANTES de procesar el launch URL, por si el intent llega antes.
   App.addListener('appUrlOpen', (event) => {
     if (event.url) void consumir(event.url);
   });
