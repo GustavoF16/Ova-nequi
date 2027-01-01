@@ -23,6 +23,7 @@
 // validar la idempotencia (con y sin conexión), se prueban el PDF y la
 // exportación de logs nativos y se guardan capturas y un resumen JSON.
 import { chromium } from 'playwright';
+import { traerEmuladorAlFrente } from './lib/e2e-browser.mjs';
 import { execFileSync } from 'node:child_process';
 import { pbkdf2Sync, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -102,6 +103,8 @@ if (process.env.E2E_APK_SERIAL) {
 
 const serial = selectedDevice.serial;
 const isEmulator = /^emulator-/.test(serial);
+// Si es el emulador, trae su ventana al frente para que la corrida se vea.
+if (isEmulator) traerEmuladorAlFrente();
 const adb = (args, options = {}) => adbRun(['-s', serial, ...args], options);
 const adbShell = (command, options = {}) => adb(['shell', command], options);
 
