@@ -89,7 +89,7 @@ const assert = (condition, message) => {
 };
 
 const { browser } = await lanzarNavegador({ headless, slowMo });
-const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
 const page = await context.newPage();
 page.setDefaultTimeout(20000);
 

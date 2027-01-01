@@ -210,7 +210,7 @@ const check = async (name, fn, pauseMs = 900) => {
 
 // Navegador del E2E: chrome (por defecto), edge o firefox (E2E_BROWSER).
 const { browser, navegador: navegadorElegido } = await lanzarNavegador({ headless, slowMo });
-const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
+const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true, reducedMotion: 'reduce' });
 const page = await context.newPage();
 page.setDefaultTimeout(20000);
 

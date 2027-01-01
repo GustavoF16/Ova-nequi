@@ -103,7 +103,7 @@ const { browser } = await lanzarNavegador({ headless, slowMo });
 // serviceWorkers: 'block' permite interceptar la petición updateUser de W8 con
 // page.route (con el SW de Angular activo, Playwright no la intercepta). Este
 // script no prueba offline, por lo que no necesita el Service Worker.
-const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
+const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
 const page = await context.newPage();
 page.setDefaultTimeout(20000);
 
@@ -429,7 +429,7 @@ await check('W9/W18: estados C2 tras F5 (EN_MEMORIA→PERDIDO, PERDIDO persiste,
 // W11: RESTRINGIDO sin sobrescribir ni obtener sesión remota
 // ---------------------------------------------------------------------------
 await check('W11: RESTRINGIDO sin sesión remota al intentar entrar con contraseña incorrecta (no sobrescribe)', async () => {
-  const context2 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const context2 = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
   const page2 = await context2.newPage();
   page2.setDefaultTimeout(20000);
 
