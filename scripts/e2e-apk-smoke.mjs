@@ -26,7 +26,7 @@ import { chromium } from 'playwright';
 import { traerEmuladorAlFrente } from './lib/e2e-browser.mjs';
 import { execFileSync } from 'node:child_process';
 import { pbkdf2Sync, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { freemem, totalmem } from 'node:os';
@@ -114,9 +114,37 @@ const packageCandidates = [
   'io.github.gustavof16.ovanequi.laboratory',
   'io.github.gustavof16.ovanequi'
 ];
+const PAQUETES_POR_AMBIENTE = {
+  Integration: 'io.github.gustavof16.ovanequi.integration',
+  Laboratory: 'io.github.gustavof16.ovanequi.laboratory',
+  main: 'io.github.gustavof16.ovanequi'
+};
+
+// applicationId del .apk indicado (aapt de build-tools), para no instalar y
+// probar por error una APK de otro ambiente.
+function paqueteDelApk(ruta) {
+  const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
+  const buildTools = sdk ? join(sdk, 'build-tools') : '';
+  const aapt = existsSync(buildTools)
+    ? readdirSync(buildTools).sort().reverse().map(v => join(buildTools, v, 'aapt')).find(existsSync)
+    : undefined;
+  if (!aapt) return undefined;
+  const badging = execFileSync(aapt, ['dump', 'badging', ruta], { encoding: 'utf8' });
+  return /package: name='([^']+)'/.exec(badging)?.[1];
+}
 
 if (process.env.E2E_APK_PATH) {
-  console.log(`Instalando APK: ${process.env.E2E_APK_PATH}`);
+  const ambienteDelArchivo = process.env.E2E_ENVIRONMENT
+    ? Object.keys(PAQUETES_POR_AMBIENTE).find(n => n.toLowerCase() === process.env.E2E_ENVIRONMENT.toLowerCase())
+    : undefined;
+  const esperado = ambienteDelArchivo ? PAQUETES_POR_AMBIENTE[ambienteDelArchivo] : undefined;
+  const delArchivo = paqueteDelApk(process.env.E2E_APK_PATH);
+  if (esperado && delArchivo && delArchivo !== esperado) {
+    throw new Error(
+      `E2E_APK_PATH es de ${delArchivo}, pero el ambiente ${ambienteDelArchivo} usa ${esperado}.`
+    );
+  }
+  console.log(`Instalando APK: ${process.env.E2E_APK_PATH}${delArchivo ? ` (${delArchivo})` : ''}`);
   console.log(adb(['install', '-r', process.env.E2E_APK_PATH], { timeout: 300000 }).trim());
 }
 
@@ -127,13 +155,30 @@ const installedPackages = adbShell('pm list packages io.github.gustavof16.ovaneq
 
 const installedCandidates = packageCandidates.filter(candidate => installedPackages.includes(candidate));
 const requestedPackage = process.env.E2E_APK_PACKAGE;
-if (!requestedPackage && installedCandidates.length > 1) {
+const ambienteSolicitado = process.env.E2E_ENVIRONMENT
+  ? Object.keys(PAQUETES_POR_AMBIENTE).find(nombre => nombre.toLowerCase() === process.env.E2E_ENVIRONMENT.toLowerCase())
+  : undefined;
+if (process.env.E2E_ENVIRONMENT && !ambienteSolicitado) {
+  throw new Error(`E2E_ENVIRONMENT no soportado: ${process.env.E2E_ENVIRONMENT} (usa Integration, Laboratory o main).`);
+}
+const pkgDelAmbiente = ambienteSolicitado ? PAQUETES_POR_AMBIENTE[ambienteSolicitado] : undefined;
+if (requestedPackage && pkgDelAmbiente && requestedPackage !== pkgDelAmbiente) {
   throw new Error(
-    `Hay varias APK de OVA Nequi instaladas (${installedCandidates.join(', ')}). Define E2E_APK_PACKAGE con la que quieras probar.`
+    `E2E_APK_PACKAGE (${requestedPackage}) no corresponde al ambiente ${ambienteSolicitado} (${pkgDelAmbiente}).`
+  );
+}
+if (pkgDelAmbiente && !installedPackages.includes(pkgDelAmbiente)) {
+  throw new Error(
+    `La APK del ambiente ${ambienteSolicitado} (${pkgDelAmbiente}) no está instalada (instaladas: ${installedPackages.join(', ') || 'ninguna'}).`
+  );
+}
+if (!requestedPackage && !pkgDelAmbiente && installedCandidates.length > 1) {
+  throw new Error(
+    `Hay varias APK de OVA Nequi instaladas (${installedCandidates.join(', ')}). Define E2E_APK_PACKAGE o E2E_ENVIRONMENT.`
   );
 }
 
-const pkg = requestedPackage || installedCandidates[0];
+const pkg = requestedPackage || pkgDelAmbiente || installedCandidates[0];
 if (!pkg || !installedPackages.includes(pkg)) {
   throw new Error(
     requestedPackage
