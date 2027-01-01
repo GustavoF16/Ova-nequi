@@ -7,17 +7,15 @@ import { Router } from '@angular/router';
 
 export function registrarRecuperacionDeepLink(router: Router): void {
   if (!Capacitor.isNativePlatform()) return;
+  const gateway = new SupabaseAuthGateway();
   const consumir = async (url: string) => {
-    const ok = await SupabaseAuthGateway.prototype.consumirUrlDeRecuperacion.call(
-      new SupabaseAuthGateway(),
-      url
-    );
+    const ok = await gateway.consumirUrlDeRecuperacion(url);
     if (ok) await router.navigateByUrl('/recuperar');
   };
+  // Registrar ANTES de procesar el launch URL, por si el intent llega antes.
   App.addListener('appUrlOpen', (event) => {
     if (event.url) void consumir(event.url);
   });
-  // La app puede haberse lanzado por el deep link: procesarlo al arrancar.
   void App.getLaunchUrl().then((res) => {
     if (res?.url) void consumir(res.url);
   });
