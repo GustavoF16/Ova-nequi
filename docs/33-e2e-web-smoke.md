@@ -56,6 +56,10 @@ E2E_BROWSER=firefox npm run test:e2e
 # compatibilidad en los 3 navegadores (solo carga /login, no escribe datos)
 node scripts/e2e-navegadores.mjs
 
+# batería COMPLETA: todas las suites web × 3 navegadores + APK en el emulador,
+# guardando el log de cada corrida y un resumen.json (siempre, haya o no fallos)
+E2E_ENVIRONMENT=Integration node scripts/e2e-todos.mjs
+
 # para la APK instalada en un teléfono o emulador (ver sección siguiente):
 E2E_APK_SERIAL='<serial>' npm run test:e2e:apk
 ```
