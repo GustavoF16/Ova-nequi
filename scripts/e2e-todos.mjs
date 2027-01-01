@@ -19,7 +19,7 @@
 // Por defecto los navegadores se ven en pantalla; E2E_HEADLESS=1 los oculta.
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { NAVEGADORES_E2E, traerEmuladorAlFrente } from './lib/e2e-browser.mjs';
@@ -49,16 +49,22 @@ const correr = (etiqueta, script, extraEnv = {}) => {
   const archivo = join(carpeta, `${etiqueta}.log`);
   const inicio = Date.now();
   console.log(`\n▶ ${etiqueta}  (log: ${archivo})`);
-  const resultado = spawnSync(process.execPath, [script], {
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, ...extraEnv },
-    timeout: 60 * 60 * 1000
-  });
-  const salida = `${resultado.stdout ?? ''}${resultado.stderr ?? ''}`;
-  writeFileSync(archivo, salida);
+  // La salida va directo al archivo (los logs de la APK superan 1 MB y el
+  // buffer en memoria de spawnSync mataría el proceso).
+  const fd = openSync(archivo, 'w');
+  let resultado;
+  try {
+    resultado = spawnSync(process.execPath, [script], {
+      stdio: ['ignore', fd, fd],
+      env: { ...process.env, ...extraEnv },
+      timeout: 60 * 60 * 1000
+    });
+  } finally {
+    closeSync(fd);
+  }
   const ok = resultado.status === 0;
-  const resumen = /RESULTADO: .*/g;
-  const ultima = (salida.match(resumen) ?? []).at(-1) ?? `(sin RESULTADO, exit ${resultado.status})`;
+  const salida = readFileSync(archivo, 'utf8');
+  const ultima = (salida.match(/RESULTADO: .*/g) ?? []).at(-1) ?? `(sin RESULTADO, exit ${resultado.status})`;
   corridas.push({ etiqueta, ok, exit: resultado.status, ms: Date.now() - inicio, log: archivo, resultado: ultima });
   console.log(`${ok ? 'OK   ' : 'FALLO'} ${etiqueta} → ${ultima}  (${Math.round((Date.now() - inicio) / 1000)} s)`);
 };
