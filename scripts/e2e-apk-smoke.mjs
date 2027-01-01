@@ -2444,7 +2444,7 @@ const environmentNetIssues = failedRequests.filter(entry => transientNet.test(en
 // reaparecen cuentan como fallo (error de consola y petición fallida no exentos).
 const transientConsole = consoleErrors.filter(entry => transientNet.test(entry));
 const unexpectedFailed = failedRequests.filter(entry =>
-  !entry.includes('net::ERR_ABORTED') && !transientNet.test(entry)
+  !/ERR_ABORTED|NS_BINDING_ABORTED/.test(entry) && !transientNet.test(entry)
 );
 // El sondeo de conectividad actual usa /storage/v1/version (200); las APK anteriores
 // usaban /rest/v1/ (401/504 según el gateway) y esos códigos siguen clasificados.

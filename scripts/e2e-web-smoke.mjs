@@ -101,7 +101,8 @@ if (process.env.E2E_RESOLVE_ONLY === '1') {
   process.exit(0);
 }
 const headless = process.env.E2E_HEADLESS === '1';
-const slowMo = Number(process.env.E2E_SLOWMO ?? (headless ? 0 : 350));
+const slowMo = Number(process.env.E2E_SLOWMO ?? (headless ? 0
+  : (String(process.env.E2E_BROWSER).toLowerCase() === 'firefox' ? 800 : 350)));
 // Cuántas entradas finales del log de la app se imprimen; 0 = todas.
 const logTail = Number(process.env.E2E_LOG_TAIL ?? 100);
 
@@ -1749,7 +1750,7 @@ const unexpectedHttp = httpErrors.filter(entry => !expectedHttp(entry));
 const transientNet = /net::ERR_CONNECTION_RESET|net::ERR_CONNECTION_REFUSED|net::ERR_EMPTY_RESPONSE|net::ERR_INTERNET_DISCONNECTED|net::ERR_SOCKET_NOT_CONNECTED/;
 const environmentNetIssues = failedRequests.filter(entry => transientNet.test(entry));
 const transientConsole = consoleErrors.filter(entry => transientNet.test(entry));
-const unexpectedFailed = failedRequests.filter(entry => !entry.includes('net::ERR_ABORTED') && !transientNet.test(entry));
+const unexpectedFailed = failedRequests.filter(entry => !/ERR_ABORTED|NS_BINDING_ABORTED/.test(entry) && !transientNet.test(entry));
 // El sondeo de conectividad usa la raíz de Supabase, que responde 401/504 según el gateway.
 const probeConsole = consoleErrors.filter(entry => /Failed to load resource: the server responded with a status of (401|504)/.test(entry));
 const unexpectedConsole = consoleErrors.filter(entry =>
