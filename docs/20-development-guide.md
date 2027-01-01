@@ -168,6 +168,25 @@ Versión compatible con Angular 22.
 
 
 
+### Sincronización de ramas locales
+
+Las ramas locales `Integration`, `Laboratory` y `main` deben ser idénticas a sus
+remotas (mismo código, funcionalidades y archivos) antes de probar o promover.
+
+```bash
+git config core.hooksPath .githooks   # una vez por clon: hook post-merge
+node scripts/sincronizar-ramas.mjs    # o a mano, cuando se quiera
+```
+
+- El script hace `git fetch --prune` y por rama: no hace nada si ya es igual,
+  crea la local si falta, mueve la referencia si solo está atrasada, hace
+  `merge --ff-only` si es la rama actual con árbol limpio, y **avisa sin tocar**
+  si la local tiene commits propios (nunca usa `reset --hard`).
+- Con el hook activo, cada `git merge` local dispara la sincronización
+  (opción C). `--simular` muestra qué haría sin cambiar nada.
+
+
+
 ---
 
 
