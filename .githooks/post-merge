@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+# Sincroniza las ramas locales principales (Integration, Laboratory, main)
+# con origin tras cada merge. Activar una vez por clon:
+#   git config core.hooksPath .githooks
+# Nunca interrumpe el merge: si algo falla, solo se ignora.
+[ -n "$OVA_SINCRONIZANDO" ] && exit 0
+export OVA_SINCRONIZANDO=1
+node scripts/sincronizar-ramas.mjs || true
