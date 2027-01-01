@@ -72,11 +72,13 @@ testem.log
 .DS_Store
 Thumbs.db
 
-# Test artifacts
-.vitest-attachments/
-__screenshots__/
+# Evidencias de pruebas (sanitizadas; runtime)
+/evidencias/
 
 # Informacion de build generada por scripts/generate-build-info.mjs
 src/environments/build-info.ts
 # Configuracion de Supabase generada por scripts/generate-supabase-env.mjs
 src/environments/supabase-env.ts
+
+# Estado interno de las sesiones de opencode (nunca se versiona ni se toca)
+.tsupgrader/

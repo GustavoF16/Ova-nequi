@@ -4,6 +4,122 @@
 
 # Historial de Cambios
 
+## Actualización 29 de diciembre de 2026 (21) — A1 Fase 2: recuperación de contraseña, SELECT propio, CAPTCHA y E2E ampliados
+
+Rama local `feat/a1-fase2` creada desde `origin/Integration` (`5c1fbce`, merge del PR #119) y sin publicar todavía. Incluye el commit de mejora `7781075` (cherry-pick de `1e9cc14`: robustez del E2E offline/APK y resultados de la validación post-despliegue).
+
+Commits de la rama:
+- `7781075` test(e2e): robustez del E2E offline y APK (SW, toast) y documenta validación post-despliegue (cherry-pick de `1e9cc14`)
+- `303a0d3` test(e2e): módulo compartido `e2e-auth-steps` para negativas RLS y resumen de escrituras (web y APK lo importan; `e2e-auth-steps.spec.mjs` con 12 pruebas)
+- `184c493` feat(auth): SELECT de filas propias con RLS (T16) y verificación E2E (`Users select own surveys|simulations|certificates` con `using (auth.uid() = user_id)`, `grant select` a `authenticated`; check `A1/T16` en web y APK con JWT propio)
+- `f3d0a49` feat(auth): recuperación de contraseña por email (A4): `AuthGateway.resetPasswordForEmail` / `SupabaseAuthGateway.resetPasswordForEmail` (`redirectTo <origin>/recuperar`), `AuthRemoteService.solicitarRecuperacionPassword/sesionRemota/cerrarSesionRemota`, página `/recuperar` (`RecuperarPage`), enlace «¿Olvidaste tu contraseña?» en el login y `StorageService.actualizarPasswordLocalTrasRecuperacion` (alinea el hash local si existe). 20+ pruebas nuevas (gateway, auth-remote, login, recuperar, storage)
+- `5da9ef7` feat(auth): soporte opcional de token CAPTCHA en signUp/signIn/reset (item 7): `src/app/utils/captcha.ts` lee `window.__OVA_CAPTCHA_TOKEN__`; el gateway lo envía en `options.captchaToken` si existe (hCaptcha/Turnstile en Supabase Attack Protection). Sin token, comportamiento idéntico
+- `7a47672` test(e2e): `scripts/e2e-auth-password.mjs` — W7–W12 y W18 (C2 tras F5) en web: registro local de la cuenta existente → RESTRINGIDO; login → VINCULADA; W8 timeout en `updateUser` (contexto sin SW para interceptar) → DESCONOCIDO; W10 `probe()` → reconciliación verificada → IDLE; W7 cambio P→P2 y login; W7b restauración P2→P; W9/W18 estados C2 tras F5 (EN_MEMORIA→PERDIDO, PERDIDO persiste, PERSISTIDO→IDLE, REQUIERE_PROMPT y DESCONOCIDO persisten); W11 RESTRINGIDO sin sesión remota
+- `f5bcbec` test(e2e): suite APK ampliada: estados C2 en dispositivo (SecureStorage), cambio de contraseña/probe en dispositivo con restauración, reboot completo opcional (`E2E_APK_REBOOT=1`), modo avión real (`adb cmd connectivity airplane-mode`), catálogo `e2e-auth-steps` actualizado con A-OF1/A-OF2/A-RL1
+
+Validación:
+- `npm test`: **131 pruebas de scripts + 375 de Angular = 506**, exit 0.
+- `npx ng lint`: limpio.
+- `scripts/e2e-auth-password.mjs` ejecutado contra Integration: **7/7 checks OK, `RESULTADO: OK`** (evidencias `%TEMP%\ova-nequi-e2e-password-2026-12-29T11-53-59-076Z`), contraseña E2E restaurada y login verificado.
+- Pendiente de ejecución: `e2e-web-smoke.mjs` (46 checks, añade T16), `e2e-auth-offline.mjs` (5), `e2e-apk-smoke.mjs` (52 checks incl. reboot opcional) — requieren aplicar antes la migración SELECT en Integration y reinstalar/actualizar la APK del commit desplegado.
+- HTTP 429 real: no se provoca a propósito (solo documentado; `over_email_send_rate_limit` observado en la 1.ª corrida de C1 y la lógica cubierta por unitarias/simulación).
+
+## Actualización 28 de diciembre de 2026 (20) — A1: G2 aplicado en Integration, C1 real y E2E web/APK con JWT
+
+Rama `feat/supabase-auth` (local, sin commit todavía; HEAD `bf7ba87`). Continúa la
+entrada (19).
+
+### Base de datos (Integration `veuiarvqulhtufdedbay`)
+- **Pre-check C3** (`evidencias/rls-precheck-integration-2026-12-27.md`): 3 políticas anónimas, `anon`/`authenticated` con `INSERT, REFERENCES, TRIGGER, TRUNCATE`, RLS activa, sin `user_id`. Hallazgo de grants extra → se amplió el SQL.
+- **G2 aplicado** (28/12/2026, aprobación del usuario): SQL 6.1 ampliado en transacción → `Success. No rows returned`.
+- **Post-check verificado** (`evidencias/rls-postcheck-integration-2026-12-28.md`): 3 políticas `Users insert own surveys|simulations|certificates` con `(auth.uid() = user_id)`, 0 anónimas, `anon` sin privilegios, `authenticated` solo `INSERT`, RLS `true`, `user_id uuid` en las 3 tablas, conteo 0/0/0.
+- **`supabase/schema.sql`** alineado con la migración SQL 6.1 ampliada realmente aplicada (`begin; … commit;`, idempotente, con los revokes extra de anon y de `references, trigger, truncate` de authenticated).
+- `has_schema_privilege('authenticated','public','USAGE') = true` verificado antes de G2.
+
+### Captura C1 (Supabase Auth real)
+- 1.ª corrida: `example.com` rechazado (`email_address_invalid`); `invalid_credentials` ambiguo confirmado; `updateUser` sin sesión → «Auth session missing!»; `over_email_send_rate_limit` observado.
+- **Confirm email ON** en Integration (el diseño v10 D4 asumía OFF) → C1 se adaptó a **dos etapas independientes**: `--etapa A` (solo registro; alta en el registro de limpieza antes del signUp; evidencia; detenerse) y `--etapa B` (autenticación sin repetir signUp; `signin-correcto` verifica sesión/correo confirmado y si no hay sesión se detiene).
+- Nuevo mecanismo de cuentas E2E por ambiente (`scripts/lib/e2e-accounts.mjs`): Integration → `ovanequi.integration.e2e@gmail.com`; alias `+usuario2` para el segundo usuario.
+- **Etapa A** (28/12 13:51 UTC): `signup-nuevo` HTTP 200; clasificación `aceptada=true, cuentaExistente=false, usuarioCreado=true, correoConfirmado=false, sesionDisponible=false, utilizable=false`; 9 casos omitidos.
+- Confirmación manual del correo en Gmail: `email_confirmed_at = 2026-12-28 13:55:32.456508+00`.
+- **Etapa B** (28/12 14:05 UTC): `signin-correcto` 200 (sesión); `signin-incorrecto` 400 `invalid_credentials`; `signin-inexistente` 400 `invalid_credentials`; `updateUser-con-sesion` 200; `updateUser-sin-sesion` 400 «Auth session missing!»; `rate-limit-1`/`rate-limit-2` 400 `invalid_credentials` (sin 429).
+- Evidencias: `evidencias/auth-responses-integration-etapa-{a,b}.json`, `evidencias/auth-error-codes-etapa-{a,b}.md`, `evidencias/e2e-auth-users-pending-cleanup.json`.
+
+### Corrección en la app
+- `SupabaseAuthGateway.signUp`: si Supabase devuelve el usuario ofuscado (`identities: []`, Confirm email ON + email existente), devuelve `user_already_exists` para que `altaCuenta()` marque `RESTRINGIDO` en lugar de `VINCULADA` con un UUID falso.
+- Spec nueva `src/app/services/supabase-auth.gateway.spec.ts` (5 pruebas).
+
+### Pruebas E2E web y Android con A1
+- `scripts/lib/e2e-accounts.mjs` (cuentas por ambiente + contraseña por `OVA_E2E_PASSWORD_<AMBIENTE>`), `scripts/lib/e2e-auth-request.mjs` (clasificación del Authorization sin guardar el token), `scripts/lib/e2e-prepare.mjs` (modo `--preparar-segundo-usuario`).
+- `scripts/e2e-web-smoke.mjs`: usa la cuenta confirmada del ambiente, alias `+usuario2`, contraseña por variable de entorno; espera la vinculación remota tras el login (`esperarVinculacionRemota`); añade 4 checks A1 (JWT propio con `user_id = sub = remoteUserId`, negativas RLS anon/`user_id` ajeno, todas las escrituras con JWT propio y 2 identidades, logout sin `sb-*-auth-token`) y auditoría P8 antes de escribir el resumen.
+- `scripts/e2e-apk-smoke.mjs`: mismas adaptaciones (cuenta E2E, alias, contraseña por entorno, espera de vinculación, 4 checks A1, P8 de resumen/logs/logcat). Ampliado después con SELECT autenticado rechazado, check W6, persistencia tras force-stop/relanzamiento y logcat sin fatales (47 checks).
+- `scripts/e2e-auth-offline.mjs` (nuevo): W1–W4, W13 y W18 parcial en web con contexto limpio (registro/login offline, cola con dueño original, logout offline, login online → VINCULADA + flush con JWT propio, F5, logout online) y auditoría P8. Catálogo de cobertura actualizado en `scripts/e2e-auth-steps.mjs` (`cobertura` de W0–W20 y A0–A-T14).
+  - Nueva corrida del E2E web anterior tras añadir W6: **45/45**; APK: **47/47** (pendientes de ejecutar).
+- **E2E web** (28/12 17:46–17:49 UTC): **44/44 checks OK, `RESULTADO: OK`**; 9 POST 201 (surveys 3, simulations 4, certificates 2); 2 identidades; evidencias en `%TEMP%\ova-nequi-e2e-2026-12-28T17-46-13-266Z`.
+  - Una corrida previa falló (7 fallos) por una carrera: `loginFromUi` navegaba antes de que `vincular()` persistiera el `remoteUserId`; se corrigió con `esperarVinculacionRemota` y se re-ejecutó con éxito.
+- **E2E APK en teléfono TECNO KN8** (Android 16): **44/44 checks OK, `RESULTADO: OK`** (237 s); 9 POST 201; evidencias en `%TEMP%\ova-nequi-e2e-2026-12-28T18-07-08-177Z`.
+- **E2E APK en emulador Pixel_6** (Android 17): **44/44 checks OK, `RESULTADO: OK`** (531 s); 9 POST 201; evidencias en `%TEMP%\ova-nequi-e2e-2026-12-28T18-25-26-210Z`.
+- Docs `docs/33-e2e-web-smoke.md` y `docs/35-e2e-apk-smoke.md` actualizados.
+- **Decisión del usuario (28/12/2026)**: la contraseña E2E de Supabase Auth **no se cambia** mientras la aplicación esté en desarrollo; queda documentado en los pendientes de `docs/17`.
+- **Validación adicional `signup-existente`** (28/12/2026, alias ya existente): HTTP 200 con usuario ofuscado (`identities: []`) → `cuentaExistente: true`, `usuarioCreado: false`; no crea usuario nuevo. Evidencia: `evidencias/c1-signup-existente-2026-12-28.md`.
+
+### Validación local
+- `npm test`: **119 pruebas de scripts + 344 de Angular = 463**, exit 0.
+- `npx ng lint`: limpio.
+- `node scripts/simulate-auth-probe.mjs`: 7 escenarios × 10 casos = 70 casos verificados, sin red (`fetch` 0 llamadas), P1–P8 OK.
+- Lista detallada de pendientes para retomar: [36 - A1 (Supabase Auth): pendientes y próximos pasos](./36-pendientes-a1.md).
+
+## Actualización 27 de diciembre de 2026 (19) — A1 Autenticación remota (código, fases 1.1–1.7)
+
+Rama `feat/supabase-auth` (desde `origin/Integration`, `a7fc08c`). Diseño de
+referencia `diseno-a1-supabase-auth-v10.md` (APROBADO Y CERRADO). Commits:
+
+- `cab7dce` feat(auth): servicio remoto con estados (1.1)
+- `5c483b5` feat(auth): registro remoto best-effort (1.2)
+- `f458723` feat(auth): login con vinculacion remota best-effort (1.3)
+- `84d810f` feat(auth): contrasena remota y cola por identidad (1.4)
+- `a964446` feat(auth): escrituras firmadas (1.5)
+- `ff192c6` test(e2e): escenarios de autenticacion remota (1.6)
+- (1.7) docs(auth): diseño v10 — este cambio
+
+### Resumen de lo implementado
+
+- **Servicio remoto** (`auth-remote.service.ts`): vinculación con Supabase Auth
+  (signIn→signUp, RESTRINGIDO sin sobrescribir), `probe()` con identidad
+  (tabla 5.5.3), `cambiarPasswordRemoto()` (red → DESCONOCIDO, respuesta
+  explícita → IDLE), estados de material (PERSISTIDO/EN_MEMORIA/PERDIDO).
+- **Gateway real** (`supabase-auth.gateway.ts`) con supabase-js; clave pública,
+  nunca service key; URL derivada de `SUPABASE_ENV.apiUrl`.
+- **Registro/Login**: vinculación best-effort tras guardar el perfil local
+  (D6: `saveLogin` → `/home` sin esperar Supabase); RESTRINGIDO → aviso no
+  bloqueante.
+- **StorageService**: `RemoteStateStore` real (vínculo en el perfil, estados
+  de contraseña por email), `changePassword` remoto-primero (5.5) con
+  reconciliación por `probe()`, material con reintento automático y prompt 5.5.4.
+- **Cola por identidad (R1–R4)**: sin vínculo no se sincroniza; al vincular
+  sale sola; UUID distinto conserva la cola y pide login correcto
+  (`cuentaRemotaIncorrecta$` → logout suave + `/login`).
+- **Escrituras firmadas (5.3)**: `Authorization: Bearer <JWT>` + `user_id =
+  auth.uid()`; sin sesión → error controlado → cola.
+- **C2**: `EN_MEMORIA` → `PERDIDO` y reintento de `PERSISTIDO` al reabrir.
+- **Scripts E2E**: `e2e-check-projects.mjs` (K1–K5), `auth-probe-capture.mjs`
+  (C1 sanitizado), sanitizador P1–P8 y clasificador K5 (U21–U23); catálogo
+  W/A.
+- **Pruebas**: 372 (Angular 339 + scripts 33), lint limpio.
+- **`supabase/schema.sql`**: esquema objetivo con `user_id uuid`, índices,
+  RLS cerrada por `auth.uid() = user_id`, revoke a anon (aplicación pendiente
+  de aprobación G2).
+- **`docs/17`**: sección A1 con lo implementado y deuda restante.
+
+### Pendiente (no autorizado aún)
+
+- PR manual a Integration (1.8) → Jenkins → 8082.
+- C1 captura sanitizada + C3 pre-check (1.9).
+- SQL 6.1 (G2) con aprobación independiente (1.10).
+- Limpieza inicial opcional (1.11).
+- E2E web/APK (1.12–1.14) y C2 (1.15).
+- Promoción a Laboratory/main (G5).
+
 ## Actualización 26 de diciembre de 2026 (18) — Corrección de carrera en el sondeo de conectividad al recibir offline
 
 Rama local `fix/network-offline-race` sobre `origin/Integration` (`6b82cab`, merge del PR #114).

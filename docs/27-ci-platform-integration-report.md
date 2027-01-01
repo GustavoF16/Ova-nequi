@@ -9,6 +9,15 @@
 **Estado documental:** revisión del 7 de diciembre de 2026; actualización
 del 19 de diciembre de 2026 (ciclo Capacitor 9 / Ionic 9)
 
+> **Actualización 31 de diciembre de 2026:** este informe documenta la etapa
+> en la que Jenkins convivía con GitHub Actions. **Jenkins fue retirado** ese
+> día (`Jenkinsfile` en `legacy/`, 113 builds en `~/Documents/Jenkins`) y el
+> pipeline vigente es solo GitHub Actions (`ci.yml`, `android-apk.yml`,
+> `deploy.yml` y `sonar-local.yml` en el runner `ubuntu-katana`), con
+> SonarQube local (3 ramas) y Cloud (`main`). Las secciones sobre Jenkins de
+> este informe son registro histórico. La versión `.docx` se actualizará
+> aparte.
+
 > **Actualización 19 de diciembre de 2026 — cadena completa desplegada:**
 > la corrección `83692c7` descrita en este informe quedó promovida y
 > validada en ejecuciones reales. Hoy la pipeline de tres ambientes
@@ -75,7 +84,7 @@ No incluye una ejecución real de Travis CI, una ejecución Cloud, el merge a `m
 | Disparo automático, `ff65262` | Jenkins informó que ejecutó por cambios detectados; 19/19 pruebas, cobertura de statements 46,64 %, `ANALYSIS SUCCESSFUL`, build Angular/Docker y Actions [#45](https://github.com/GustavoF16/Ova-nequi/actions/runs/47817450453) exitoso para el mismo SHA | SCM polling detectó el cambio; las validaciones registradas finalizaron correctamente | **No prueba un despliegue automático:** Deploy fue omitido en esa ejecución |
 | Corrección, `83692c7` | El `Jenkinsfile` ya usa `currentBuild.currentResult == 'SUCCESS'` como guard de Deploy. El push de la rama pasó GitHub Actions [#46](https://github.com/GustavoF16/Ova-nequi/actions/runs/47823715247) | La corrección está en el código y el CI alojado del commit pasó | No prueba que Jenkins haya ejecutado el `Jenkinsfile` corregido ni que Docker haya recreado el servicio desde él |
 
-La causa identificada fue depender de `SONAR_ANALYSIS_SUCCESS` entre etapas de Jenkins, aunque ese valor no persistía de forma fiable. El [`Jenkinsfile`](../Jenkinsfile) del cambio `83692c7` toma la decisión desde el resultado actual del build: si Sonar falla tras los reintentos, `catchError` deja la ejecución `UNSTABLE` y Deploy se omite; si falla la espera de Actions o una validación, el build no queda `SUCCESS` y Deploy tampoco se ejecuta. La condición sigue exigiendo la rama `main`.
+La causa identificada fue depender de `SONAR_ANALYSIS_SUCCESS` entre etapas de Jenkins, aunque ese valor no persistía de forma fiable. El [`Jenkinsfile`](../legacy/Jenkinsfile) del cambio `83692c7` (hoy archivado en `legacy/`; el pipeline se migró a GitHub Actions) toma la decisión desde el resultado actual del build: si Sonar falla tras los reintentos, `catchError` deja la ejecución `UNSTABLE` y Deploy se omite; si falla la espera de Actions o una validación, el build no queda `SUCCESS` y Deploy tampoco se ejecuta. La condición sigue exigiendo la rama `main`.
 
 El control de extremo a extremo requiere, en una nueva ejecución de Jenkins con el commit corregido promovido: confirmar el scanner, el run de Actions `push` para el mismo SHA, la ejecución de `docker-compose up -d --no-build --force-recreate` y la respuesta HTTP 2xx del script [`verify-local-deployment.ps1`](../scripts/verify-local-deployment.ps1). El script [`wait-for-github-actions.ps1`](../scripts/wait-for-github-actions.ps1) consulta el workflow `ci.yml` para el SHA exacto y bloquea el despliegue si Actions falla o vence el timeout. Hasta completar esa evidencia, el estado debe presentarse como **corrección implementada; Deploy automático pendiente de revalidación**.
 

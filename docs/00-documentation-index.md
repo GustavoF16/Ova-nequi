@@ -829,7 +829,7 @@ docs/24-ci-cd-strategy.md
 
 
 
-Estado de CI con Jenkins/SonarQube y pendientes de webhook, registry y despliegue.
+Estado de CI con GitHub Actions/SonarQube y pendientes de webhook, registry y despliegue.
 
 ---
 
@@ -889,7 +889,7 @@ docs/31-per-environment-supabase.md
 ```
 
 Mapeo de cada ambiente a su proyecto Supabase y cómo se inyecta la
-configuración en el build (Docker/Jenkins y APK/GitHub Actions) a partir de
+configuración en el build (Docker/GitHub Actions y APK/GitHub Actions) a partir de
 `supabase/environments.json`.
 
 ### 32 - Almacenamiento local y puertos por ambiente
@@ -916,7 +916,7 @@ docs/33-e2e-web-smoke.md
 Prueba de extremo a extremo contra la aplicación desplegada: recorre el curso
 completo en Chrome visible, valida el almacenamiento local por ambiente,
 muestra los logs de la aplicación y verifica las escrituras en Supabase.
-Incluye el resumen del E2E de la APK, que comparte los mismos 40 pasos.
+Incluye el resumen del E2E de la APK, que comparte los mismos 44 checks (40 pasos originales + 4 A1: JWT/`user_id`/RLS/P8).
 
 ### 34 - applicationId por ambiente (flavors de Android)
 
@@ -942,8 +942,21 @@ Detalle completo del E2E sobre la APK debug instalada (teléfono físico o emula
 conexión CDP a la WebView, lectura de SQLite y Secure Storage con los plugins de
 la app, PDF con el selector nativo de documentos, exportación de logs con
 Filesystem, lanzador supervisado `scripts/run-e2e-apk.ps1`, variables de entorno,
-criterio de `RESULTADO: OK`, evidencias, corrida validada 40/40 en TECNO KN8 y
+criterio de `RESULTADO: OK`, evidencias, corridas validadas (40/40 históricas; 44/44 con A1 en TECNO KN8 y emulador) y
 hallazgos pendientes de decisión.
+
+### 36 - A1 (Supabase Auth): pendientes y próximos pasos
+
+```text
+
+docs/36-pendientes-a1.md
+
+```
+
+Lista detallada de pendientes para retomar A1 en otra rama temporal: validación
+de los checks nuevos tras desplegar en Integration, limpieza manual de datos de
+prueba, promoción a Laboratory/main (G5), cobertura E2E aún no automatizada y
+decisiones vigentes (Confirm email ON, contraseña E2E).
 
 ### Evidencias SonarQube local
 

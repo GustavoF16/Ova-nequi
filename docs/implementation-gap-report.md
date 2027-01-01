@@ -69,8 +69,10 @@ Estado actual (implementado)
     `apiUrl`, clave pública y `remoteSyncEnabled`.
   - La aplicación conserva el comportamiento local/offline si no existe
     conectividad.
-  - El esquema está en `supabase/schema.sql`; la autenticación remota todavía
-    no está implementada.
+  - El esquema está en `supabase/schema.sql`. Desde A1 (28/12/2026, Integration)
+    la autenticación remota con Supabase Auth está implementada: las escrituras
+    van firmadas con el JWT de la sesión y `user_id = auth.uid()`, con RLS
+    `auth.uid() = user_id` para `authenticated` y `anon` sin permisos.
 
 - RF12: Pruebas
   - Parcial: No hay suite E2E completa; hay builds unitarias y la app compila en dev/prod.
@@ -83,16 +85,16 @@ Elementos faltantes (priorizados)
    - Resultado: `StorageService` persiste `login` y claves sensibles en Keychain/Keystore en lugar de la tabla SQLite.
 
 2. Validación backend / migración centralizada (ALTA)
-   - Estado: Autenticación es 100% local; no hay servidor de auth ni revocación de tokens.
-   - Recomendación: Implementar API de autenticación y migrar a tokens firmados (JWT) con refresh tokens y revocación.
+   - Estado: autenticación remota implementada en Integration con Supabase Auth (A1, 28/12/2026): JWT de sesión, refresh automático y `signOut`; RLS `auth.uid() = user_id`. La autenticación local (PBKDF2) se conserva para uso offline. Falta recuperación de contraseña (Fase 2).
+   - Recomendación: completar Fase 2 (recuperación de contraseña y lectura por usuario) y promover A1 a Laboratory/main.
 
 3. Manejo de contraseñas y políticas (MEDIO)
    - Estado: Solo hashing client-side y migración. No hay password strength UI ni recovery/reset flows.
    - Recomendación: Añadir validación de contraseña, confirmación, y flujo de recuperación (email o reset mediante backend).
 
 4. Pruebas E2E y automatizadas (MEDIO)
-   - Estado: No hay pruebas integrales.
-   - Recomendación: Añadir Playwright/E2E que cubran: registro, login, migración, logout, offline que encola y flush a reconexión, generación de PDF.
+   - Estado: implementadas. E2E web (Playwright) y E2E APK Android (teléfono y emulador) con 44 checks cada uno, ejecutados OK en Integration el 28/12/2026; 463 pruebas unitarias (ver `docs/33-e2e-web-smoke.md` y `docs/35-e2e-apk-smoke.md`).
+   - Recomendación: mantener las suites y ampliar los escenarios A1 pendientes (cambio de contraseña, modo avión real) cuando se requiera.
 
 5. Pruebas multimedia / VTT (BAJA-MEDIA)
    - Estado: pendiente inspección e integración completa.
@@ -106,18 +108,18 @@ Elementos faltantes (priorizados)
 
 Riesgos críticos
 ----------------
-- Dependencia del plugin de secure storage no instalada (imposibilita protección de tokens en móviles).
-- Autenticación local únicamente: riesgo de control y pérdida de usuarios si el dispositivo se pierde.
+- Secure Storage nativo instalado y operativo (`@aparajita/capacitor-secure-storage` 8.0.1).
+- Autenticación remota A1 implementada en Integration (Supabase Auth); sin recuperación de contraseña (Fase 2).
 - Corregido: el plugin de almacenamiento seguro se importa de forma estática y no se usa `eval('import')`.
 
 
 Siguientes pasos recomendados (acciónable)
 -----------------------------------------
-1. Elegir e instalar el plugin de secure storage compatible con Capacitor en tu entorno y ejecutar `npx cap sync`.
+1. Elegir e instalar el plugin de secure storage compatible con Capacitor en tu entorno y ejecutar `npx cap sync`. (Hecho: `@aparajita/capacitor-secure-storage` 8.0.1)
 2. Ejecutar pruebas manuales (ve sección de pruebas abajo).
-3. Planear migración a autenticación server-side (mínimo: endpoints `/auth/login`, `/auth/register`, `/auth/refresh`).
-4. Añadir pruebas E2E con Playwright o Cypress.
-5. Diseñar autenticación remota, autorización e idempotencia antes de activar Supabase para producción.
+3. Configurar SMTP gratuito (Resend/Brevo) en Supabase Dashboard para la recuperación de contraseña y, si aparece spam, activar hCaptcha/Turnstile (Attack Protection) y publicar el token en `window.__OVA_CAPTCHA_TOKEN__`.
+4. Mantener y ampliar las pruebas E2E (web y APK).
+5. Promover A1 a Laboratory/main (pre-check, aprobación G2, SQL y pruebas propias) y limpiar datos de prueba cuando se autorice.
 
 
 Archivos clave modificados

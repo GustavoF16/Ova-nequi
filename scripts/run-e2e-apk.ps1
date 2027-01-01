@@ -20,6 +20,9 @@
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-e2e-apk.ps1 -Serial <serial>
 
 .EXAMPLE
+  pwsh -NoProfile -File scripts/run-e2e-apk.ps1 -Serial emulator-5554   # Ubuntu (PowerShell 7)
+
+.EXAMPLE
   $env:E2E_APK_SERIAL='emulator-5554'; npm run test:e2e:apk:guard
 
 .PARAMETER ResolveOnly
@@ -48,6 +51,13 @@ $adbPath = $env:ADB_PATH
 if (-not $adbPath -or -not (Test-Path -LiteralPath $adbPath)) {
   $candidate = ''
   if ($env:LOCALAPPDATA) { $candidate = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe' }
+  if (-not $candidate -or -not (Test-Path -LiteralPath $candidate)) {
+    # Linux/macOS: ANDROID_HOME o ANDROID_SDK_ROOT (definidos en .bashrc).
+    $sdkRoot = ''
+    if ($env:ANDROID_HOME) { $sdkRoot = $env:ANDROID_HOME }
+    elseif ($env:ANDROID_SDK_ROOT) { $sdkRoot = $env:ANDROID_SDK_ROOT }
+    if ($sdkRoot) { $candidate = Join-Path $sdkRoot 'platform-tools/adb' }
+  }
   if ($candidate -and (Test-Path -LiteralPath $candidate)) { $adbPath = $candidate } else { $adbPath = 'adb' }
 }
 
@@ -111,7 +121,9 @@ if (-not $SkipScreenCheck) {
 
 if (-not $LogFile) {
   $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-  $LogFile = Join-Path $env:TEMP "e2e-apk-$stamp.log"
+  # $env:TEMP existe solo en Windows; en Linux/macOS usa TMPDIR o /tmp.
+  $tempBase = if ($env:TEMP) { $env:TEMP } else { [System.IO.Path]::GetTempPath() }
+  $LogFile = Join-Path $tempBase "e2e-apk-$stamp.log"
 }
 $logDir = Split-Path -Parent $LogFile
 if ($logDir -and -not (Test-Path -LiteralPath $logDir)) {
@@ -125,8 +137,18 @@ $exitCode = 1
 try {
   "E2E APK | dispositivo: $Serial | paquete: $(if ($Package) { $Package } else { 'automatico' }) | log: $LogFile"
   $psi = New-Object System.Diagnostics.ProcessStartInfo
-  $psi.FileName = 'cmd.exe'
-  $psi.Arguments = '/c node scripts\e2e-apk-smoke.mjs > "' + $LogFile + '" 2>&1'
+  $isWindows = [System.Runtime.InteropServices.RuntimeInformation]::IsOSPlatform([System.Runtime.InteropServices.OSPlatform]::Windows)
+  if ($isWindows) {
+    $psi.FileName = 'cmd.exe'
+    $psi.Arguments = '/c node scripts\e2e-apk-smoke.mjs > "' + $LogFile + '" 2>&1'
+  } else {
+    # Linux/macOS: sh con 'exec' para que la imagen final sea el propio node
+    # (asi $proc.Id apunta a node, no a un intermediario) y setsid abre una
+    # sesion propia: el guardian puede matar todo el arbol con kill al grupo.
+    $psi.FileName = '/bin/sh'
+    $null = $psi.ArgumentList.Add('-c')
+    $null = $psi.ArgumentList.Add("exec setsid node scripts/e2e-apk-smoke.mjs > '$LogFile' 2>&1")
+  }
   $psi.WorkingDirectory = $repoRoot
   $psi.UseShellExecute = $false
   $psi.CreateNoWindow = $true
@@ -173,7 +195,17 @@ try {
   }
 
   if ($state -ne 'TERMINADO') {
-    & taskkill.exe /PID $proc.Id /T /F 2>&1 | Out-Null
+    if ($isWindows) {
+      & taskkill.exe /PID $proc.Id /T /F 2>&1 | Out-Null
+    } else {
+      # Mata el grupo de procesos que setsid abrio (node + descendientes);
+      # si el grupo no existe, detiene al menos el proceso directo.
+      $groupArg = '-' + $proc.Id
+      & /bin/kill -KILL -- $groupArg 2>$null | Out-Null
+      if (-not $proc.HasExited) {
+        try { Stop-Process -Id $proc.Id -Force -ErrorAction Stop } catch {}
+      }
+    }
     Start-Sleep -Seconds 2
     ""
     "ESTADO=$state DURACION_S=$([int]((Get-Date) - $t0).TotalSeconds) LOG=$LogFile"

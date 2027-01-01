@@ -1093,14 +1093,14 @@ El secreto contiene, en Base64, un keystore Android **debug** con alias
 el keystore, el Base64 ni contraseñas al repositorio, ni compartirlos en chats.
 La clave debug es solo para pruebas: no sirve como firma de producción.
 
-En PowerShell, el propietario puede reutilizar su keystore debug local
-`$env:USERPROFILE\.android\debug.keystore`, si es el que firmó el APK instalado.
+En Linux (Ubuntu), el propietario puede reutilizar su keystore debug local
+`~/.android/debug.keystore`, si es el que firmó el APK instalado.
 Si no existe o se prefiere una clave dedicada nueva, puede crear una fuera del
 repositorio con JDK 21:
 
-```powershell
-New-Item -ItemType Directory -Force "$env:USERPROFILE\.android" | Out-Null
-keytool -genkeypair -v -keystore "$env:USERPROFILE\.android\ova-nequi-debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+```bash
+mkdir -p ~/.android
+keytool -genkeypair -v -keystore ~/.android/ova-nequi-debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 ```
 
 No ejecutar el comando si ese archivo ya existe. Conservar una copia privada y

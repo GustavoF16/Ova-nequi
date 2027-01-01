@@ -2,7 +2,7 @@ import type { MockedObject } from "vitest";
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ConfiguracionPage } from './configuracion.page';
-import { StorageService } from '../../services/storage.service';
+import { StorageService, ChangePasswordResult } from '../../services/storage.service';
 import { LoggingService } from '../../services/logging.service';
 
 describe('ConfiguracionPage', () => {
@@ -237,6 +237,34 @@ describe('ConfiguracionPage', () => {
 
     expect(component.mensajeContrasena()).toContain('actual no es correcta');
     expect(component.nuevaContrasena()).toBe('NuevaClave2');
+  });
+
+  it('explica cada resultado remoto del cambio de contraseña (5.5)', async () => {
+    storageService.loadLogin.mockResolvedValue({ email: 'ana@example.com' });
+    component.contrasenaActual.set('Password1');
+    component.nuevaContrasena.set('NuevaClave2');
+    component.confirmarNuevaContrasena.set('NuevaClave2');
+
+    const casos: Array<[ChangePasswordResult, string]> = [
+      ['sin-sesion-remota', 'conexión y sesión activa'],
+      ['verificacion-pendiente', 'se reintentará'],
+      ['reconciliacion-requerida', 'introduce en «contraseña actual»'],
+      ['material-perdido', 'ya cambió en la nube'],
+      ['reconciliacion-verificada', 'repite el cambio'],
+      ['cambio-nube-confirmar', 'repite para confirmarla'],
+      ['cuenta-no-esperada', 'cuenta correcta'],
+      ['remoto-desc-conocido', 'No se pudo confirmar el cambio'],
+      ['remoto-rechazado', 'La nube rechazó el cambio'],
+      ['local-pendiente', 'el guardado local falló']
+    ];
+
+    for (const [resultado, fragmento] of casos) {
+      storageService.changePassword.mockResolvedValue(resultado);
+      await component.cambiarContrasena();
+      expect(component.mensajeContrasena()).toContain(fragmento);
+      // Solo 'ok' limpia los campos: en el resto el usuario puede reintentar.
+      expect(component.contrasenaActual()).toBe('Password1');
+    }
   });
 
   it('pide los campos completos y una sesión activa para cambiar la contraseña', async () => {

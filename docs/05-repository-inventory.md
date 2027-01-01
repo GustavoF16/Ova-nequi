@@ -30,7 +30,6 @@ OVA-NEQUI
 ├── ionic.config.json
 ├── tsconfig.json
 ├── vitest.config.ts
-├── Jenkinsfile
 ├── sonar-project.properties
 ├── .dockerignore
 ├── .gitignore

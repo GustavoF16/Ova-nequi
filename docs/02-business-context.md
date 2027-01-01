@@ -317,7 +317,7 @@ La evolución de OVA Nequi contempla:
 - Mejorar seguridad de identidad, gestión de sesiones y recuperación de
   contraseñas.
 - Completar E2E y validar la instalación PWA en HTTPS.
-- Verificar polling SCM y ejecución SonarQube en Jenkins.
+- Verificar la ejecución de SonarQube (local y Cloud) desde GitHub Actions.
 - Incorporar publicación de imagen y despliegue automatizado (CD).
 - Preparar firma release y distribución Android si el proyecto lo requiere.
 

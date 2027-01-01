@@ -1,0 +1,143 @@
+# Despliegue de contenedores en la laptop (runner self-hosted ubuntu-katana).
+#
+# Reemplaza a Jenkins: espera el CI en la nube (equivalente a la etapa
+# "Wait for GitHub Actions"), construye la imagen con los mismos build-args
+# y ejecuta scripts/deploy-local-environment.ps1, que aplica la regla de un
+# solo ambiente, verifica la punta remota de la rama y hace rollback si la
+# verificación post-deploy falla.
+name: Deploy
+
+on:
+  push:
+    branches: [Integration, Laboratory, main]
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Rama a desplegar en local'
+        required: true
+        type: choice
+        options:
+          - Integration
+          - Laboratory
+          - main
+
+permissions:
+  contents: read
+  actions: read
+
+# Serializa los despliegues: nunca dos a la vez (regla de un solo ambiente).
+concurrency:
+  group: ova-nequi-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Imagen + despliegue local
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout de la rama a desplegar
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.branch || github.sha }}
+
+      - name: Entorno del runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "/snap/bin" >> "$GITHUB_PATH"
+          command -v docker
+          command -v jq
+          command -v pwsh
+
+      - name: Resolver rama, commit, puerto e imagen
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            branch="${{ inputs.branch }}"
+          else
+            branch="${{ github.ref_name }}"
+          fi
+          case "$branch" in
+            Integration) port=8082 ;;
+            Laboratory)  port=8083 ;;
+            main)        port=8080 ;;
+            *) echo "::error::Rama no soportada: $branch"; exit 1 ;;
+          esac
+          sha="$(git rev-parse HEAD)"
+          image="ova-nequi:$(printf '%s' "$branch" | tr '[:upper:]' '[:lower:]')-$sha"
+          {
+            echo "branch=$branch"
+            echo "port=$port"
+            echo "sha=$sha"
+            echo "image=$image"
+          } >> "$GITHUB_OUTPUT"
+          echo "Despliegue de $branch@$sha en el puerto $port con la imagen $image"
+
+      - name: Esperar el CI (gate equivalente a la pipeline previa)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          sha="${{ steps.meta.outputs.sha }}"
+          deadline=$(( $(date +%s) + 1800 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            conclusion="$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${sha}&status=completed&per_page=20" \
+              | jq -r --arg sha "$sha" '[.workflow_runs[] | select(.head_sha == $sha)] | first | .conclusion // empty')"
+            case "$conclusion" in
+              success)
+                echo "CI exitoso para $sha; se procede al despliegue."
+                exit 0
+                ;;
+              failure|cancelled|timed_out|startup_failure)
+                echo "::error::CI terminó en '$conclusion' para $sha; despliegue bloqueado."
+                exit 1
+                ;;
+            esac
+            echo "Esperando el CI de $sha..."
+            sleep 20
+          done
+          echo "::error::Tiempo agotado (30 min) esperando el CI de $sha."
+          exit 1
+
+      - name: Build de la imagen
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build \
+            --build-arg GIT_COMMIT="${{ steps.meta.outputs.sha }}" \
+            --build-arg GIT_BRANCH="${{ steps.meta.outputs.branch }}" \
+            --build-arg OVA_ENVIRONMENT="${{ steps.meta.outputs.branch }}" \
+            --tag "${{ steps.meta.outputs.image }}" .
+
+      - name: Despliegue (un solo ambiente + rollback)
+        shell: bash
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File scripts/deploy-local-environment.ps1 \
+            -Branch "${{ steps.meta.outputs.branch }}" \
+            -CommitSha "${{ steps.meta.outputs.sha }}"
+
+      - name: Verificación post-deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          port="${{ steps.meta.outputs.port }}"
+          for attempt in $(seq 1 30); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${port}/login" || true)"
+            [ "$code" = "200" ] && break
+            sleep 2
+          done
+          echo "/login -> HTTP $code (puerto $port)"
+          test "$code" = "200"
+
+      - name: Estado final de contenedores
+        if: always()
+        shell: bash
+        run: docker ps --filter "name=ova-nequi" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"

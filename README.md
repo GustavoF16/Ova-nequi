@@ -92,13 +92,40 @@ Para activarla:
 5. Ejecuta las pruebas, sincroniza Capacitor y genera nuevamente la APK.
 
 La clave `service_role` nunca debe incluirse en la aplicación. La integración
-sincroniza encuestas, simulaciones y certificados; el login continúa siendo
-local hasta implementar autenticación remota.
-
+sincroniza encuestas, simulaciones y certificados y, desde A1, el registro y el
+login se vinculan con **Supabase Auth** (best-effort: la app sigue funcionando
+offline). Las escrituras se firman con el JWT de la sesión y llevan
+`user_id = auth.uid()`; RLS solo permite insertar filas propias y `anon` no tiene
+permisos sobre las tres tablas. Sin sesión remota, la cola local espera y se
+envía al vincular (reglas R1–R4).
 Cada operación se guarda primero localmente. Los botones se bloquean durante el
 envío y el servicio evita sincronizaciones concurrentes para impedir registros
 duplicados por doble clic, reconexiones simultáneas o eventos repetidos de red.
 - Arquitectura preparada para Secure Storage.
+
+### Autenticación remota (A1)
+- Proveedor: **Supabase Auth** (clave publique/publishable; jamás service key).
+- Registro: alta remota best-effort (`signUp`) sin bloquear el registro local.
+- Login: `signIn` best-effort; si queda en sesión remota (`VINCULADA`) se dispara
+  el vaciado de la cola pendiente. Si no hay red o sesión remota, la cola espera.
+- Escrituras firmadas con `Authorization: Bearer <JWT>` y `user_id = auth.uid()`;
+  RLS en Supabase: `auth.uid() = user_id` para `authenticated` en `INSERT` y `SELECT`
+  (cada usuario lee e inserta solo sus filas).
+- Cambio de contraseña remoto-primero con reconciliación (`probe()`); en
+  Integration la confirmación de correo está activada, por lo que la validación
+  de C1 se ejecuta en dos etapas (registro → confirmar correo → autenticación).
+- **Recuperación de contraseña (A4)**: enlace «¿Olvidaste tu contraseña?» en el
+  login y página `/recuperar`. Supabase Auth envía el correo de recuperación
+  (SMTP configurable en Supabase Dashboard); al abrir el enlace, la app pide la
+  nueva contraseña, la actualiza en Supabase (`updateUser`), alinea el hash local
+  si existe y cierra la sesión. El enlace se redirige a `<origen>/recuperar`.
+- **CAPTCHA opcional**: si se activa hCaptcha/Turnstile en Supabase (Attack
+  Protection) y el widget publica el token en `window.__OVA_CAPTCHA_TOKEN__`, el
+  gateway lo envía en `options.captchaToken` en `signUp`/`signIn`/`reset`; sin
+  token el comportamiento es idéntico.
+- Detalle: [docs/17-known-issues-and-tech-debt.md](docs/17-known-issues-and-tech-debt.md)
+  (sección A1), [docs/36-pendientes-a1.md](docs/36-pendientes-a1.md),
+  [docs/31-per-environment-supabase.md](docs/31-per-environment-supabase.md).
 
 ## Offline First
 
@@ -151,9 +178,9 @@ duplicados por doble clic, reconexiones simultáneas o eventos repetidos de red.
 - Vitest
 - Playwright (Chrome)
 - Angular TestBed
-- 249 pruebas; cobertura de líneas 95.97 % y de sentencias 95.11 %
-- E2E del curso: `npm run test:e2e` (Chrome visible; requiere la app desplegada)
-- E2E de la APK Android: `npm run test:e2e:apk` (APK debug instalada en teléfono o emulador conectado por `adb`; WebView por CDP, SQLite/Secure Storage y selector nativo del PDF; ver [docs/35-e2e-apk-smoke.md](docs/35-e2e-apk-smoke.md))
+- **507 pruebas** (132 de scripts + 375 de Angular); cobertura de líneas superior al 93 %
+- E2E del curso: `npm run test:e2e` (Chrome visible; requiere la app desplegada en Integration y la variable `OVA_E2E_PASSWORD_INTEGRATION` con la contraseña vigente de la cuenta E2E; ver [docs/33-e2e-web-smoke.md](docs/33-e2e-web-smoke.md))
+- E2E de la APK Android: `npm run test:e2e:apk` (APK debug instalada en teléfono o emulador conectado por `adb`; WebView por CDP, SQLite/Secure Storage y selector nativo del PDF; requiere `OVA_E2E_PASSWORD_<AMBIENTE>` y `E2E_APK_SERIAL` si hay varios dispositivos; ver [docs/35-e2e-apk-smoke.md](docs/35-e2e-apk-smoke.md))
 - Lanzador supervisado del E2E de la APK: `npm run test:e2e:apk:guard -- -Serial <serial>` (`scripts/run-e2e-apk.ps1`, con guardián de suspensión si no hay salida en el primer minuto)
 
 ---
@@ -432,13 +459,13 @@ Para compilar la APK de un ambiente (cada flavor es una app distinta en el dispo
 ng build --configuration production
 npx cap sync android
 cd android
-./gradlew.bat assembleProductionDebug     # main   -> ova-nequi:...ovanequi
-./gradlew.bat assembleIntegrationDebug    # Integration -> ...ovanequi.integration
-./gradlew.bat assembleLaboratoryDebug     # Laboratory  -> ...ovanequi.laboratory
+./gradlew assembleProductionDebug     # main   -> ova-nequi:...ovanequi
+./gradlew assembleIntegrationDebug    # Integration -> ...ovanequi.integration
+./gradlew assembleLaboratoryDebug     # Laboratory  -> ...ovanequi.laboratory
 ```
 
 La APK queda en `android/app/build/outputs/apk/<flavor>/debug/app-<flavor>-debug.apk`.
-En Windows también se puede abrir el proyecto con `npx cap open android`. Detalle en
+También se puede abrir el proyecto con `npx cap open android` (requiere Android Studio). Detalle en
 [`docs/34-android-application-id.md`](docs/34-android-application-id.md).
 
 ---
@@ -491,11 +518,12 @@ En Windows también se puede abrir el proyecto con `npx cap open android`. Detal
 
 ✅ PWA habilitada en build de producción
 
-✅ Pipeline Jenkins de tres ambientes (Integration → Laboratory → main) validada de extremo a extremo.
+✅ Pipeline de tres ambientes (Integration → Laboratory → main) validada de extremo a extremo; migrada de Jenkins a GitHub Actions (runner self-hosted `ubuntu-katana`).
 
-✅ SonarQube analizado en cada build con Quality Gate informativo; el servidor se apaga al final de la pipeline.
+✅ SonarQube analizado en cada build con Quality Gate informativo; el servidor se apaga al final de la pipeline (local en las 3 ramas + Cloud en `main`).
 
-⚠️ Pruebas E2E
+✅ Pruebas E2E
+- E2E web y APK (A1) ejecutados en Integration el 28/12/2026: **44/44 checks OK** en web, teléfono Android y emulador (ver [docs/33-e2e-web-smoke.md](docs/33-e2e-web-smoke.md) y [docs/35-e2e-apk-smoke.md](docs/35-e2e-apk-smoke.md))
 
 ✅ Proyecto Supabase Free configurado y validado
 
@@ -507,15 +535,22 @@ En Windows también se puede abrir el proyecto con `npx cap open android`. Detal
 
 ## CI/CD vigente
 
-Jenkins ejecuta en cada rama (`Integration`, `Laboratory` y `main`) lint,
-pruebas con generación LCOV, análisis SonarQube (encendido y apagado
-automáticos con bloqueo compartido), build Angular y build Docker. Antes de
-desplegar espera que GitHub Actions (CI y APK) termine exitosamente para el
-mismo commit, actualiza Docker Compose y verifica la aplicación en el puerto
-8080 (main), 8082 (Integration) o 8083 (Laboratory) según el ambiente. Solo un ambiente web permanece activo a la vez y la promoción entre
-ramas es manual por Pull Request. El ciclo se validó de extremo a extremo en
-los tres ambientes. No se publica una imagen en un registry y el Quality Gate
-de SonarQube es informativo.
+GitHub Actions reemplaza a Jenkins. El CI en la nube (`ci.yml`) ejecuta en
+cada PR y push lint, pruebas con generación LCOV, build Angular de producción,
+validación Compose, build Docker y smoke test HTTP; `android-apk.yml` construye
+la APK. El despliegue (`deploy.yml`) y el análisis SonarQube local
+(`sonar-local.yml`) corren en el runner self-hosted `ubuntu-katana` de esta
+laptop: el despliegue espera el CI en la nube para el mismo commit, construye
+la imagen `ova-nequi:<rama>-<SHA>`, invoca `deploy-local-environment.ps1`
+(regla de un solo ambiente, verificación de la punta remota y rollback) y
+verifica `/login` en el puerto 8080 (main), 8082 (Integration) o 8083
+(Laboratory); el análisis SonarQube local enciende los contenedores
+existentes, analiza las tres ramas, exporta los reportes a
+`SonarQube-Reportes/` y los apaga al final (nunca crea ni elimina
+contenedores, imágenes o volúmenes). La promoción entre ramas es manual por
+Pull Request. No se publica una imagen en un registry y el Quality Gate de
+SonarQube es informativo. El histórico de builds de Jenkins (113 ejecuciones)
+se conserva en `~/Documents/Jenkins` y el `Jenkinsfile` en `legacy/`.
 
 # Autor
 

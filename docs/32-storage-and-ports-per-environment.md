@@ -15,7 +15,7 @@ a la vez** por recursos de la máquina.
 | URL, clave y namespace de Supabase | [`supabase/environments.json`](../supabase/environments.json) |
 | Puerto local por ambiente | [`scripts/environment-ports.ps1`](../scripts/environment-ports.ps1) |
 
-Ambos los consume el build mediante `OVA_ENVIRONMENT` (la rama en Jenkins o
+Ambos los consume el build mediante `OVA_ENVIRONMENT` (la rama en el despliegue o
 `github.head_ref || github.ref_name` en GitHub Actions).
 
 ## Mapa vigente
@@ -28,8 +28,8 @@ Ambos los consume el build mediante `OVA_ENVIRONMENT` (la rama en Jenkins o
 
 En el navegador (Chrome) cada ambiente tiene además su URL:
 `http://main.localhost:8080`, `http://integration.localhost:8082` y
-`http://laboratory.localhost:8083` (`*.localhost` resuelve a 127.0.0.1;
-PowerShell/.NET en Windows no lo resuelve).
+`http://laboratory.localhost:8083` (`*.localhost` resuelve a 127.0.0.1; los
+scripts comprueban `127.0.0.1:<puerto>`).
 
 El helper nginx usa el 8081.
 

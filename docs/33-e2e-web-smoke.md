@@ -15,6 +15,15 @@ reenvía ni en petición HTTP.
 Existen dos ejecutores que comparten los **mismos 40 pasos** y los mismos
 criterios funcionales:
 
+> **A1 (28/12/2026)**: desde la autenticación remota con Supabase Auth las
+> suites ejecutan los 40 pasos originales + los checks A1 (JWT propio con
+> `user_id = sub = remoteUserId`, negativas RLS incluido SELECT autenticado,
+> todas las escrituras con JWT propio y 2 identidades, cambio de usuario W6,
+> logout sin `sb-*-auth-token`). En la corrida validada del 28/12 fueron **44
+> checks**; después se añadieron el check explícito W6 (45), el SELECT de filas
+> propias T16 (46) y los scripts `scripts/e2e-auth-offline.mjs` (W1–W4, W13,
+> W18) y `scripts/e2e-auth-password.mjs` (W7–W12, W18). Ver «Notas».
+
 - `scripts/e2e-web-smoke.mjs` (`npm run test:e2e`): contra la **aplicación web
   desplegada** en Chrome/Chromium visible (`http://<ambiente>.localhost:<puerto>`).
   Es el que describe el cuerpo principal de este documento.
@@ -238,7 +247,7 @@ está cómo borrar de forma selectiva solo los de una corrida concreta.
 
 ## Validación contra un build local
 
-Para probar un cambio antes de que Jenkins lo despliegue se puede servir el
+Para probar un cambio antes de que `deploy.yml` lo despliegue se puede servir el
 build de producción del ambiente en un puerto local y apuntar el E2E allí
 (mismo Supabase y mismo prefijo local del ambiente):
 
@@ -272,12 +281,36 @@ Desktop/WSL2 o reutilización de keep-alive), no en la aplicación.
 
 ## Notas
 
-- Cada corrida completa crea dos usuarios de prueba locales y datos ficticios
-  en Supabase (Integration en las corridas registradas): 3 filas en `surveys`
-  (usuario A `si/si`, usuario A `no/no` y usuario B `si/si`), 4 en
-  `simulations` (dos de 50000 y dos de 25000, historial) y 2 en `certificates`
-  (certificado original y certificado con nombre/fecha editados). Se pueden
-  borrar desde el dashboard.
+- Cada corrida completa usa la cuenta Gmail E2E del ambiente definida en
+  `scripts/lib/e2e-accounts.mjs` (`ovanequi.integration.e2e@gmail.com` en
+  Integration) y su alias `+usuario2` para el segundo usuario local. La
+  contraseña vigente de Supabase Auth se suministra por la variable de entorno
+  `OVA_E2E_PASSWORD_<AMBIENTE>` (p. ej. `OVA_E2E_PASSWORD_INTEGRATION`) y nunca
+  se guarda en el repo ni en evidencias. En Supabase Integration crea datos
+  ficticios: 3 filas en `surveys` (usuario A `si/si`, usuario A `no/no` y
+  usuario B `si/si`), 4 en `simulations` (dos de 50000 y dos de 25000,
+  historial) y 2 en `certificates` (certificado original y certificado con
+  nombre/fecha editados). La limpieza es manual y posterior.
+- Checks A1 añadidos (además de los 40 originales): cada `POST /rest/v1/...`
+  debe llevar `Authorization: Bearer <JWT>` (no la clave publishable) y
+  `user_id` del body = `sub` del JWT = `remoteUserId`; negativas RLS (INSERT y
+  SELECT anónimos rechazados; SELECT autenticado rechazado; INSERT autenticado
+  con `user_id` ajeno rechazado); todas las escrituras con JWT propio y 2
+  identidades distintas; cambio de usuario con `auth: sesion-anterior-cerrada`
+  y sesión activa del nuevo usuario (W6); tras el logout no queda
+  `sb-*-auth-token`. Antes de escribir `resumen.json` y `logs-aplicacion.json` se
+  verifica P8 (sin contraseña, clave publishable, JWT ni tokens).
+- **`scripts/e2e-auth-offline.mjs`** (W1–W4, W13 y W18 parcial, web): en un
+  contexto limpio, con `E2E_ENVIRONMENT` y `OVA_E2E_PASSWORD_<AMBIENTE>`:
+  1. Con red: carga `/register`; luego `context.setOffline(true)`.
+  2. Registro offline → perfil local `PENDIENTE` sin `remoteUserId`; login offline OK;
+     encuesta guardada en cola local (`userEmail` = cuenta E2E) sin intentar POST.
+  3. Logout sin red → limpia `login` y vuelve a `/login` sin errores.
+  4. `context.setOffline(false)` + login → `signIn` real → `VINCULADA` con
+     `remoteUserId` real → vaciado de la cola (R2) → POST con Bearer JWT y
+     `user_id = sub = auth.uid()` (R4).
+  5. F5 → la vinculación persiste.
+  6. Logout con red → sin `sb-*-auth-token`.
 - Los pasos de duplicados cuentan intentos de `POST` y respuestas `2xx` a
   `/rest/v1/surveys|simulations|certificates`, y verifican el registro
   `syncedOps` y el log `Envío omitido, ya sincronizado`; requieren un build
@@ -302,7 +335,7 @@ Desktop/WSL2 o reutilización de keep-alive), no en la aplicación.
 - Los cortes de red transitorios (`ERR_CONNECTION_RESET`) se reportan como
   incidencias de entorno y no como fallo, siempre que ningún paso de la prueba
   falle: si un módulo no cargara, su paso correspondiente fallaría igualmente.
-- El script está pensado para ejecutarse manualmente o desde Jenkins con
+- El script está pensado para ejecutarse manualmente o desde GitHub Actions con
   `E2E_HEADLESS=1`; no se ejecuta en cada build para no escribir filas de
   prueba en cada corrida.
 - Para la **APK** (`npm run test:e2e:apk`) se aplican las mismas exclusiones del

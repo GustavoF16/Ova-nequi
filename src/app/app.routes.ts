@@ -12,6 +12,10 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/login/login.page').then(m => m.LoginPage)
   },
   {
+    path: 'recuperar',
+    loadComponent: () => import('./pages/recuperar/recuperar.page').then(m => m.RecuperarPage)
+  },
+  {
     path: 'home',
     canActivate: [authGuard],
     loadComponent: () => import('./home/home.page').then(m => m.HomePage)

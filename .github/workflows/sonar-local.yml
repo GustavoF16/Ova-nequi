@@ -1,0 +1,204 @@
+# Análisis SonarQube local (servidor en esta laptop, puerto 9000).
+#
+# Reproduce las etapas de Jenkins (Start SonarQube → Analysis → Quality Gate
+# informativo → Export SonarQube Report → Pause SonarQube) para las 3 ramas:
+#   1. start de los contenedores existentes (nunca los crea ni los borra)
+#   2. npm ci + npm test con coverage (insumo de SonarQube)
+#   3. sonar-scanner en contenedor contra http://localhost:9000
+#   4. espera de la tarea + Quality Gate (informativo, no bloquea)
+#   5. export de hallazgos a SonarQube-Reportes/<fecha>_<rama>_<sha>
+#   6. stop de SonarQube (regla: se apaga al final del pipeline)
+#
+# Requiere el secret del repo SONAR_LOCAL_TOKEN (token de análisis de
+# SonarQube local) y los contenedores creados una vez con:
+#   docker compose -f sonarqube/docker-compose.yml up -d
+name: SonarQube Local
+
+on:
+  push:
+    branches: [Integration, Laboratory, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Nunca cancelar un análisis a medias.
+concurrency:
+  group: ova-nequi-sonar-local
+  cancel-in-progress: false
+
+env:
+  SONAR_URL: http://localhost:9000
+
+jobs:
+  analyze:
+    name: start → análisis → export → stop
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Entorno del runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "/snap/bin" >> "$GITHUB_PATH"
+          command -v docker
+          command -v jq
+
+      - name: Levantar SonarQube (start de contenedores existentes)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! docker start sonarqube-db sonarqube; then
+            echo "::error::Contenedores SonarQube no existen. Crearlos una vez con: docker compose -f sonarqube/docker-compose.yml up -d"
+            exit 1
+          fi
+          for attempt in $(seq 1 60); do
+            status="$(curl -fsS "$SONAR_URL/api/system/status" 2>/dev/null | jq -r '.status' || true)"
+            if [ "$status" = "UP" ]; then
+              echo "SonarQube UP tras $((attempt * 15)) s."
+              exit 0
+            fi
+            echo "Esperando SonarQube... (estado: ${status:-sin-respuesta})"
+            sleep 15
+          done
+          echo "::error::SonarQube no respondió UP en 15 minutos."
+          exit 1
+
+      - name: Node.js 24 con caché de npm
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: npm ci
+        shell: bash
+        run: npm ci
+
+      - name: Tests unitarios con coverage
+        shell: bash
+        run: npm test
+
+      - name: Proyecto SonarQube por rama
+        id: sonar
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Community 9.9 no soporta análisis por rama: el historial separado
+          # se logra con una project key por rama (como en Jenkins).
+          case "$GITHUB_REF_NAME" in
+            Integration) project=OVA-Nequi-Integration ;;
+            Laboratory)  project=OVA-Nequi-Laboratory ;;
+            main)        project=OVA-Nequi ;;
+            *) echo "::error::Rama no soportada: $GITHUB_REF_NAME"; exit 1 ;;
+          esac
+          echo "project=$project" >> "$GITHUB_OUTPUT"
+          echo "Proyecto SonarQube: $project"
+
+      - name: Análisis con sonar-scanner
+        shell: bash
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_LOCAL_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SONAR_TOKEN:-}" ]; then
+            echo "::error::Falta el secret SONAR_LOCAL_TOKEN (token de análisis de SonarQube local)."
+            exit 1
+          fi
+          # El servidor local es SonarQube 9.9: valida el token antes de analizar
+          # para distinguir un secret revocado de un fallo del análisis.
+          if [ "$(curl -fsS -u "$SONAR_TOKEN:" "$SONAR_URL/api/authentication/validate" | jq -r '.valid')" != "true" ]; then
+            echo "::error::SONAR_LOCAL_TOKEN no es válido (revocado o expirado). Genera uno nuevo en SonarQube → My Account → Security y actualiza el secret."
+            exit 1
+          fi
+          # Limpia restos de análisis anteriores y corre el scanner como el
+          # usuario del runner para que .scannerwork no quede con dueño root.
+          # SONAR_USER_HOME=/tmp deja el metadata fuera del proyecto montado si
+          # no se fija metadataFilePath: el paso siguiente lee report-task.txt.
+          rm -rf .scannerwork
+          docker run --rm --network host \
+            --user "$(id -u):$(id -g)" \
+            --volume "$PWD:/usr/src" \
+            --workdir /usr/src \
+            --env HOME=/tmp \
+            --env SONAR_USER_HOME=/tmp/.sonar \
+            sonarsource/sonar-scanner-cli \
+            -Dsonar.projectKey="${{ steps.sonar.outputs.project }}" \
+            -Dsonar.projectName="${{ steps.sonar.outputs.project }}" \
+            -Dsonar.projectVersion="$GITHUB_SHA" \
+            -Dsonar.host.url="$SONAR_URL" \
+            -Dsonar.login="$SONAR_TOKEN" \
+            -Dsonar.scanner.metadataFilePath=/usr/src/.scannerwork/report-task.txt
+
+      - name: Esperar tarea y Quality Gate (informativo)
+        shell: bash
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_LOCAL_TOKEN }}
+        run: |
+          set -euo pipefail
+          report=".scannerwork/report-task.txt"
+          if [ ! -f "$report" ]; then
+            echo "::error::El scanner no generó .scannerwork/report-task.txt"
+            exit 1
+          fi
+          taskId="$(sed -n 's/^ceTaskId=//p' "$report")"
+          if [ -z "$taskId" ]; then
+            echo "::error::ceTaskId inválido en report-task.txt"
+            exit 1
+          fi
+          analysisId=""
+          deadline=$(( $(date +%s) + 1800 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            body="$(curl -fsS -u "$SONAR_TOKEN:" "$SONAR_URL/api/ce/task?id=$taskId")"
+            status="$(jq -r '.task.status' <<<"$body")"
+            case "$status" in
+              SUCCESS)
+                analysisId="$(jq -r '.task.analysisId' <<<"$body")"
+                echo "Tarea $taskId completada (análisis $analysisId)."
+                break
+                ;;
+              FAILED|CANCELED)
+                echo "::error::Tarea SonarQube $taskId: $status"
+                exit 1
+                ;;
+            esac
+            echo "Tarea $taskId: $status"
+            sleep 15
+          done
+          if [ -z "$analysisId" ]; then
+            echo "::error::Tiempo agotado esperando la tarea $taskId."
+            exit 1
+          fi
+          # Como en Jenkins, el resultado es informativo y no bloquea.
+          qs="$(curl -fsS -u "$SONAR_TOKEN:" "$SONAR_URL/api/qualitygates/project_status?analysisId=$analysisId")"
+          echo "Quality Gate (informativo): $(jq -r '.projectStatus.status' <<<"$qs")"
+          jq -c '.projectStatus.conditions[]? | {status, metricKey, actualValue}' <<<"$qs"
+
+      - name: Exportar hallazgos a SonarQube-Reportes
+        shell: bash
+        env:
+          SONAR_AUTH_TOKEN: ${{ secrets.SONAR_LOCAL_TOKEN }}
+        run: |
+          set -euo pipefail
+          home="$(getent passwd "$(id -u)" | cut -d: -f6)"
+          reportsRoot="$home/Documents/Politecnico Gran Colombiano Gustavo Forero/OVA NEQUI/SonarQube-Reportes"
+          pwsh -NoProfile -File scripts/export-sonarqube-report.ps1 \
+            -ServerUrl "$SONAR_URL" \
+            -ProjectKey "${{ steps.sonar.outputs.project }}" \
+            -Branch "$GITHUB_REF_NAME" \
+            -CommitSha "$GITHUB_SHA" \
+            -OutputRoot "$reportsRoot" \
+            -TaskReport ".scannerwork/report-task.txt"
+          echo "Reportes en: $reportsRoot"
+
+      - name: "Apagar SonarQube (regla: al final del pipeline)"
+        if: always()
+        shell: bash
+        run: |
+          docker stop sonarqube sonarqube-db || echo "Contenedores ya detenidos."
+          docker ps -a --filter "name=sonarqube" --format "table {{.Names}}\t{{.Status}}"

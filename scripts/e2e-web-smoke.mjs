@@ -1,6 +1,12 @@
 // Prueba E2E completa del curso con navegador visible.
 // Uso: node scripts/e2e-web-smoke.mjs
-// Variables opcionales: E2E_BASE_URL, E2E_STORAGE_PREFIX, E2E_SUPABASE_HOST.
+//        node scripts/e2e-web-smoke.mjs --preparar-segundo-usuario   (solo crea el alias +usuario2, sin navegador)
+// Variables opcionales: E2E_BASE_URL, E2E_STORAGE_PREFIX, E2E_SUPABASE_HOST,
+// E2E_ENVIRONMENT (obligatoria en --preparar-segundo-usuario).
+// Variable OBLIGATORIA: OVA_E2E_PASSWORD_<AMBIENTE> (p. ej.
+// OVA_E2E_PASSWORD_INTEGRATION) con la contraseña vigente de la cuenta Gmail E2E
+// del ambiente (scripts/lib/e2e-accounts.mjs). Nunca se guarda en el repo ni en
+// evidencias.
 //
 // Recorrido: carga, guards, registro, login, los cinco módulos obligatorios
 // (enviar dinero, recibir pagos, pagar servicios, simulación y encuesta),
@@ -15,6 +21,17 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { freemem, totalmem } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import {
+  CUENTAS_E2E,
+  aliasE2E,
+  aliasSegundoUsuario,
+  resolverPasswordE2E,
+  vinculacionCompletaEnPerfil
+} from './lib/e2e-accounts.mjs';
+import { resumirAutorizacion } from './lib/e2e-auth-request.mjs';
+import { ejecutarNegativasRls, ejecutarLecturaPropia, resumirEscriturasA1 } from './e2e-auth-steps.mjs';
+import { construirResumenPreparacion } from './lib/e2e-prepare.mjs';
+import { verificarEvidencias, TIPO_SECRETO } from './lib/auth-sanitize.mjs';
 
 // Configuración por ambiente desde el repo (fuente única): Supabase en
 // supabase/environments.json y puertos en scripts/environment-ports.ps1.
@@ -44,6 +61,12 @@ const probeEnvironment = async port => {
     return false;
   }
 };
+
+const prepararSegundoUsuario = process.argv.includes('--preparar-segundo-usuario');
+if (prepararSegundoUsuario && !process.env.E2E_ENVIRONMENT) {
+  console.error('Para --preparar-segundo-usuario indica el ambiente explícitamente: E2E_ENVIRONMENT=Integration');
+  process.exit(1);
+}
 
 // El ambiente se puede forzar (E2E_ENVIRONMENT), deducir de E2E_BASE_URL o
 // detectar automáticamente: solo hay un ambiente encendido a la vez.
@@ -83,12 +106,56 @@ const slowMo = Number(process.env.E2E_SLOWMO ?? (headless ? 0 : 350));
 const logTail = Number(process.env.E2E_LOG_TAIL ?? 100);
 
 const stamp = Date.now();
-const testEmail = `e2e.${stamp}@example.com`;
-const testPassword = 'Clave1234';
+// Identidad E2E del ambiente (scripts/lib/e2e-accounts.mjs): una cuenta Gmail
+// por ambiente. La contraseña vigente se suministra por la variable de entorno
+// OVA_E2E_PASSWORD_<AMBIENTE> y nunca se escribe en el repo ni en evidencias.
+const testEmail = CUENTAS_E2E[environmentKey];
+if (!testEmail) {
+  throw new Error(`No hay cuenta E2E configurada para el ambiente ${environmentKey} (scripts/lib/e2e-accounts.mjs).`);
+}
+let testPassword;
+try {
+  testPassword = resolverPasswordE2E(environmentKey);
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
 const testCedula = String(10000000 + (stamp % 89999999));
-// Segundo usuario de prueba: mismo contenido que el primero, otro correo.
-const testEmailB = `e2e.${stamp}.b@example.com`;
+// Segundo usuario de prueba: alias +usuario2 de la misma cuenta Gmail (identidad
+// distinta en Supabase, mismo buzón; hay que confirmar su correo una vez).
+const testEmailB = aliasSegundoUsuario(testEmail);
 const testCedulaB = String(20000000 + (stamp % 79999999));
+// Contraseña incorrecta DISTINTA de la real (para el caso de login fallido).
+const wrongTestPassword = testPassword === 'Clave9999' ? 'Clave8888' : 'Clave9999';
+// Tokens/secretos que nunca deben aparecer en la evidencia
+const secretosE2E = [
+  { valor: testPassword, tipo: TIPO_SECRETO.PASSWORD },
+  { valor: environmentEntry.anonKey, tipo: TIPO_SECRETO.CLAVE_SUPABASE }
+];
+
+// Modo de preparación del segundo usuario (alias +usuario2): ejecuta SOLO el
+// signUp del alias contra Supabase Auth del ambiente, imprime la clasificación
+// y termina SIN abrir el navegador ni ejecutar el E2E. Después hay que confirmar
+// el correo del alias desde el buzón antes de correr el E2E completo.
+if (prepararSegundoUsuario) {
+  const { createClient } = await import('@supabase/supabase-js');
+  const client = createClient(environmentEntry.url, environmentEntry.anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+
+  console.log(`Preparando segundo usuario (${testEmailB}) en ${environmentKey} (${environmentEntry.url})…`);
+  const { data, error } = await client.auth.signUp({ email: testEmailB, password: testPassword });
+  const resumen = construirResumenPreparacion({
+    ambiente: environmentKey,
+    url: environmentEntry.url,
+    email: testEmailB,
+    data,
+    error
+  });
+
+  console.log(JSON.stringify(resumen, null, 2));
+  process.exit(resumen.codigoSalida);
+}
 
 const evidenceDir = join(tmpdir(), `ova-nequi-e2e-${new Date().toISOString().replace(/[:.]/g, '-')}`);
 mkdirSync(evidenceDir, { recursive: true });
@@ -111,6 +178,12 @@ const apiWrites = [];
 // Intentos de POST a las tablas de escritura (respondan o no): sirven para
 // demostrar que un duplicado omitido no sale ni siquiera como petición.
 const apiRequests = [];
+// Último access token observado en una escritura legítima (solo en memoria para
+// las pruebas negativas de RLS; NUNCA se imprime ni se escribe en la evidencia).
+let ultimoAccessToken = '';
+// Tokens por uid SOLO en memoria (para la comprobación T16 de lectura propia);
+// nunca se escriben en el resumen ni en la evidencia.
+const tokensPorUid = new Map();
 let appLogEntries = [];
 // Operaciones de la primera encuesta en línea, usadas por los escenarios de duplicados.
 let firstSurveyId = '';
@@ -186,7 +259,22 @@ page.on('request', request => {
     const url = new URL(request.url());
     if (url.hostname.endsWith('supabase.co')) supabaseHosts.add(url.hostname);
     if (request.method() === 'POST' && /^\/rest\/v1\/(surveys|simulations|certificates)$/.test(url.pathname)) {
-      apiRequests.push({ table: url.pathname.split('/').pop(), at: iso() });
+      let body = null;
+      try {
+        body = request.postDataJSON();
+      } catch {
+        body = null;
+      }
+      const authorization = request.headers()['authorization'] || '';
+      // Solo se guarda la clasificación (¿Bearer?, ¿JWT?, ¿clave anon?, sub, user_id);
+      // el token completo nunca entra en el resumen ni en la evidencia.
+      const firma = resumirAutorizacion({ authorization, body, anonKey: environmentEntry.anonKey });
+      apiRequests.push({ table: url.pathname.split('/').pop(), at: iso(), ...firma });
+      if (firma.esJwt && !firma.esClaveAnon && authorization.startsWith('Bearer ')) {
+        const token = authorization.slice('Bearer '.length).trim();
+        ultimoAccessToken = token;
+        if (firma.jwtSub) tokensPorUid.set(firma.jwtSub, token);
+      }
     }
   } catch {
     // URL no parseable: no es relevante.
@@ -237,6 +325,29 @@ const waitForCondition = async (description, fn, timeout = 30000, interval = 500
   throw new Error(`Timeout esperando: ${description}`);
 };
 
+// Clave de sesión de supabase-js: sb-<ref>-auth-token (ref = subdominio).
+const supabaseSessionKey = `sb-${new URL(environmentEntry.url).hostname.split('.')[0]}-auth-token`;
+const readSupabaseSessionUserId = async () => {
+  const raw = await readLocal(supabaseSessionKey);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw)?.user?.id ?? null;
+  } catch {
+    return null;
+  }
+};
+// El login NO espera a Supabase (D6): al llegar a /home la vinculación remota
+// (signIn + guardar remoteUserId en el perfil) sigue en curso. Antes de navegar
+// a la siguiente página se espera a que el perfil quede VINCULADA con el mismo
+// uid que la sesión de supabase-js (evita la anomalía R3 por UUID falso).
+const esperarVinculacionRemota = async (email, timeout = 30000) => {
+  await waitForCondition(`vinculación remota de ${email}`, async () => {
+    const perfil = await readJsonLocal(`${expectedPrefix}user:${email}`);
+    const sesionUid = await readSupabaseSessionUserId();
+    return vinculacionCompletaEnPerfil(perfil, sesionUid);
+  }, timeout, 250);
+};
+
 // Registro por la UI reutilizable (cuenta principal y segundo usuario).
 const registerFromUi = async (email, cedula, options = {}) => {
   await openPage(`${baseUrl}/register`, { waitUntil: 'domcontentloaded' });
@@ -270,6 +381,7 @@ const loginFromUi = async email => {
   await login.locator('#password').fill(testPassword);
   await login.getByRole('button', { name: 'Iniciar sesión' }).click();
   await page.waitForURL('**/home', { timeout: 20000 });
+  await esperarVinculacionRemota(email);
 };
 
 console.log(`Ambiente en prueba: ${environmentName} (${baseUrl})`);
@@ -374,7 +486,7 @@ await check('Registro: validaciones de campos', async () => {
 
   // 4) Cédula inválida: 5 dígitos (mínimo 6) y 11 dígitos (máximo 10)
   await register.locator('#cedula').fill('12345');
-  await register.locator('#email').fill(`e2e.${stamp}.validaciones@example.com`);
+  await register.locator('#email').fill(aliasE2E(testEmail, 'validaciones'));
   await submit();
   const badCedula = await expectMessage('La cédula debe tener entre 6 y 10 dígitos');
   await register.locator('#cedula').fill('12345678901');
@@ -465,16 +577,16 @@ await check('Inicio de sesión: validaciones, usuario inexistente y contraseña 
   await note.filter({ hasText: 'Ingresa un correo electrónico válido' }).waitFor();
   const badEmail = ((await note.textContent())?.trim() || '').replace('⚠️ ', '');
 
-  // Usuario inexistente
-  await login.locator('#email').fill(`no-existe.${stamp}@example.com`);
+  // Usuario inexistente (comprobación LOCAL del perfil; no llega a Supabase)
+  await login.locator('#email').fill(aliasE2E(testEmail, `no-existe-${stamp}`));
   await login.locator('#password').fill(testPassword);
   await submit();
   await note.filter({ hasText: 'Usuario no encontrado' }).waitFor();
   const unknown = ((await note.textContent())?.trim() || '').replace('⚠️ ', '');
 
-  // Contraseña incorrecta
+  // Contraseña incorrecta (validada contra el hash local, distinta de la real)
   await login.locator('#email').fill(testEmail);
-  await login.locator('#password').fill('Clave9999');
+  await login.locator('#password').fill(wrongTestPassword);
   await submit();
   await note.filter({ hasText: 'Contraseña incorrecta' }).waitFor();
   const wrongPassword = ((await note.textContent())?.trim() || '').replace('⚠️ ', '');
@@ -489,6 +601,7 @@ await check('Inicio de sesión con la cuenta creada (correo en mayúsculas)', as
   await login.locator('#password').fill(testPassword);
   await login.getByRole('button', { name: 'Iniciar sesión' }).click();
   await page.waitForURL('**/home', { timeout: 20000 });
+  await esperarVinculacionRemota(testEmail);
   const stored = await readJsonLocal(`${expectedPrefix}login`);
   assert(stored?.email === testEmail, `el correo debería normalizarse a minúsculas: ${stored?.email}`);
   await page.screenshot({ path: join(evidenceDir, '04-home.png') });
@@ -859,6 +972,42 @@ await check('Módulo encuesta: validaciones, envío y persistencia', async () =>
 
   await page.screenshot({ path: join(evidenceDir, '09-encuesta-enviada.png') });
   return `${text} (surveys: ${before.surveys} → ${writeCount('surveys')}); respuestas precargadas al volver`;
+});
+
+await check('A1: escrituras firmadas con el JWT del usuario (user_id = sub = auth.uid())', async () => {
+  const perfil = await readJsonLocal(`${expectedPrefix}user:${testEmail}`);
+  const uid = perfil?.remoteUserId || null;
+  assert(perfil?.vinculacion === 'VINCULADA', `vinculación no VINCULADA: ${perfil?.vinculacion}`);
+  assert(uid, 'el perfil no tiene remoteUserId');
+
+  const escrituras = apiRequests.filter(item => item.table === 'simulations' || item.table === 'surveys');
+  assert(escrituras.length >= 2, `se esperaban al menos 2 POSTs (simulación + encuesta), hubo ${escrituras.length}`);
+
+  for (const item of escrituras) {
+    assert(item.bearer, `POST /${item.table} sin Bearer`);
+    assert(item.esJwt, `POST /${item.table} sin JWT de sesión`);
+    assert(!item.esClaveAnon, `POST /${item.table} firmado con la clave anon`);
+    assert(item.jwtSub === uid, `sub del JWT (${item.jwtSub}) ≠ remoteUserId (${uid})`);
+    assert(item.bodyUserId === uid, `user_id del body (${item.bodyUserId}) ≠ auth.uid() (${uid})`);
+  }
+
+  return `${escrituras.length} POSTs con Bearer JWT, sub=user_id=remoteUserId=${uid}`;
+});
+
+await check('A1: negativas RLS — anon y user_id ajeno son rechazados', async () => {
+  const uid = (await readJsonLocal(`${expectedPrefix}user:${testEmail}`))?.remoteUserId;
+  assert(uid, 'el perfil no tiene remoteUserId');
+  assert(ultimoAccessToken, 'no se capturó el JWT de una escritura anterior');
+
+  const resultado = await ejecutarNegativasRls({
+    restUrl: `${environmentEntry.url.replace(/\/$/, '')}/rest/v1`,
+    anonKey: environmentEntry.anonKey,
+    accessToken: ultimoAccessToken,
+    uid,
+    email: testEmail
+  });
+
+  return resultado.detalle;
 });
 
 await check('Encuesta duplicada con red: no se inserta de nuevo', async () => {
@@ -1316,6 +1465,23 @@ await check('Usuario nuevo: preferencias propias y progreso aislado (0 %)', asyn
   return `preferencias propias (oscuro/grande) sin tocar las del primero; progreso ${percent} y 0/7 bloques completados; vista previa edita nombre/fecha; certificado bloqueado (sin POST ni descarga)`;
 }, 1500);
 
+await check('A1/W6: el cambio de usuario cierra la sesión remota anterior y abre la del nuevo', async () => {
+  const logs = await readAppLogs();
+  const cerrada = logs.some(entry =>
+    entry.source === 'auth' && entry.message === 'sesion-anterior-cerrada' && entry.details?.motivo === 'cambio-de-cuenta'
+  );
+  assert(cerrada, 'no se registró auth: sesion-anterior-cerrada (motivo cambio-de-cuenta)');
+
+  const sesionUid = await readSupabaseSessionUserId();
+  const perfilB = await readJsonLocal(`${expectedPrefix}user:${testEmailB}`);
+  const perfilA = await readJsonLocal(`${expectedPrefix}user:${testEmail}`);
+  assert(sesionUid, 'no hay sesión remota de Supabase tras el login del segundo usuario');
+  assert(perfilB?.remoteUserId === sesionUid, `remoteUserId de B (${perfilB?.remoteUserId}) ≠ sesión (${sesionUid})`);
+  assert(perfilA?.remoteUserId && perfilA.remoteUserId !== sesionUid, 'la sesión remota debería ser la del usuario B, no la de A');
+
+  return `sesion-anterior-cerrada registrada; sesión activa del usuario B (${sesionUid})`;
+});
+
 await check('Otro usuario con el mismo contenido sí se envía (huella por usuario)', async () => {
   const before = snapshotWrites();
   const attemptsBefore = postAttempts('surveys');
@@ -1338,6 +1504,37 @@ await check('Otro usuario con el mismo contenido sí se envía (huella por usuar
   await page.screenshot({ path: join(evidenceDir, '12f-segundo-usuario-encuesta.png') });
   return `mismo contenido con ${testEmailB}: surveys ${before.surveys} → ${writeCount('surveys')}; huellas fp:survey=${surveyFingerprints.length}`;
 }, 1500);
+
+await check('A1/T16: cada usuario lee solo sus filas (SELECT con JWT propio)', async () => {
+  const uidA = (await readJsonLocal(`${expectedPrefix}user:${testEmail}`))?.remoteUserId;
+  const uidB = (await readJsonLocal(`${expectedPrefix}user:${testEmailB}`))?.remoteUserId;
+  assert(uidA && uidB && uidA !== uidB, 'se esperaban dos UIDs distintos (A y B)');
+  const tokenA = tokensPorUid.get(uidA);
+  const tokenB = tokensPorUid.get(uidB);
+  assert(tokenA && tokenB, 'faltan JWT capturados de A o de B');
+
+  const restUrl = `${environmentEntry.url.replace(/\/$/, '')}/rest/v1`;
+  const lecturaA = await ejecutarLecturaPropia({
+    restUrl, anonKey: environmentEntry.anonKey, accessToken: tokenA, uid: uidA
+  });
+  const lecturaB = await ejecutarLecturaPropia({
+    restUrl, anonKey: environmentEntry.anonKey, accessToken: tokenB, uid: uidB
+  });
+  assert(lecturaA.filas > 0, 'el usuario A debería ver sus filas');
+  assert(lecturaB.filas > 0, 'el usuario B debería ver sus filas');
+
+  return `A: ${lecturaA.detalle} | B: ${lecturaB.detalle}`;
+});
+
+await check('A1: todas las escrituras usaron JWT propio (sin Bearer anon) y user_id = sub', async () => {
+  assert(apiRequests.length > 0, 'no hubo intentos de escritura registrados');
+
+  const { malFirmadas, uids } = resumirEscriturasA1(apiRequests);
+  assert(malFirmadas.length === 0, `escrituras mal firmadas: ${JSON.stringify(malFirmadas)}`);
+  assert(uids.length === 2, `se esperaban 2 identidades (usuario A y usuario B), hubo ${uids.length}: ${uids.join(', ')}`);
+
+  return `${apiRequests.length} POSTs, todos con Bearer JWT y user_id = sub; 2 identidades distintas`;
+});
 
 await check('Monitoreo de 22 s sin errores de página', async () => {
   await page.waitForTimeout(22000);
@@ -1418,6 +1615,14 @@ await check('Cerrar sesión: cancelar mantiene la sesión y confirmar redirige a
   return 'cancelar conservó la sesión; confirmar dejó login vacío, mostró "Sesión cerrada" y redirigió a /login';
 });
 
+await check('A1: tras cerrar sesión no queda la sesión remota de Supabase en el navegador', async () => {
+  const restantes = await page.evaluate(() =>
+    Object.keys(localStorage).filter(key => /^sb-.*-auth-token(\.\d+)?$/.test(key))
+  );
+  assert(restantes.length === 0, `quedan claves de sesión de Supabase: ${restantes.join(', ')}`);
+  return 'sin claves sb-*-auth-token tras el logout (signOut best-effort ejecutado)';
+});
+
 await check('Sesión expirada (24 h): se cierra y se pide login', async () => {
   const loginKey = `${expectedPrefix}login`;
   const expireStoredLogin = async () => {
@@ -1432,14 +1637,19 @@ await check('Sesión expirada (24 h): se cierra y se pide login', async () => {
     return message.includes('Sesión expirada');
   }, 10000);
 
-  // 1) Sesión vencida al recargar una ruta privada: la guarda redirige al login
+  // 1) Sesión vencida al recargar una ruta privada: la guarda redirige al login.
+  // El toast dura 2 s: se observa desde antes de disparar la recarga.
   await loginFromUi(testEmailB);
   await expireStoredLogin();
-  await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded' });
-  await page.waitForURL('**/login', { timeout: 15000 });
+  await Promise.all([
+    waitForExpiredToast(),
+    (async () => {
+      await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded' });
+      await page.waitForURL('**/login', { timeout: 15000 });
+    })()
+  ]);
   const loginAfter = await readLocal(loginKey);
   assert(!loginAfter || loginAfter === '' || loginAfter === '""', `la clave login debería quedar vacía tras expirar: ${loginAfter}`);
-  await waitForExpiredToast();
 
   // 2) Con la página ya abierta (sin navegar): un interruptor de Configuración consulta
   //    la sesión, la app la cierra y debe volver sola al login con el aviso.
@@ -1447,11 +1657,15 @@ await check('Sesión expirada (24 h): se cierra y se pide login', async () => {
   await openPage(`${baseUrl}/configuracion`, { waitUntil: 'domcontentloaded' });
   await page.locator('app-configuracion').getByRole('heading', { name: 'Opciones de accesibilidad' }).waitFor({ timeout: 15000 });
   await expireStoredLogin();
-  await page.locator('ion-toggle[aria-label="Activar modo oscuro"]').click();
-  await page.waitForURL('**/login', { timeout: 15000 });
+  await Promise.all([
+    waitForExpiredToast(),
+    (async () => {
+      await page.locator('ion-toggle[aria-label="Activar modo oscuro"]').click();
+      await page.waitForURL('**/login', { timeout: 15000 });
+    })()
+  ]);
   const loginAfterOpenPage = await readLocal(loginKey);
   assert(!loginAfterOpenPage || loginAfterOpenPage === '' || loginAfterOpenPage === '""', `la clave login debería quedar vacía tras expirar con la página abierta: ${loginAfterOpenPage}`);
-  await waitForExpiredToast();
 
   return 'sesión con expires vencido → login vacío y redirección a /login (también en página abierta) con aviso "Sesión expirada"';
 });
@@ -1480,8 +1694,19 @@ const summary = {
   failedRequests,
   httpErrors
 };
-writeFileSync(join(evidenceDir, 'resumen.json'), JSON.stringify(summary, null, 2));
-writeFileSync(join(evidenceDir, 'logs-aplicacion.json'), JSON.stringify(appLogEntries, null, 2));
+const resumenJson = JSON.stringify(summary, null, 2);
+const logsJson = JSON.stringify(appLogEntries, null, 2);
+
+// P1–P8: antes de escribir, comprobar que las evidencias no contienen la
+// contraseña E2E, la clave publishable completa, JWT ni tokens.
+const p8 = verificarEvidencias({ resumen: resumenJson, logs: logsJson }, secretosE2E);
+if (!p8.ok) {
+  console.error('P8 FALLÓ — no se escriben las evidencias del E2E:', p8.hallazgos.join('; '));
+  process.exit(2);
+}
+
+writeFileSync(join(evidenceDir, 'resumen.json'), resumenJson);
+writeFileSync(join(evidenceDir, 'logs-aplicacion.json'), logsJson);
 
 console.log('\n===== RESUMEN =====');
 console.log(`URL: ${baseUrl}`);

@@ -512,6 +512,40 @@ npm audit fix
 
 
 
+## Uso de disco
+
+Ver qué ocupa (no borra nada):
+
+```bash
+
+docker system df
+
+```
+
+
+
+## Limpieza segura
+
+Política de retención: se conservan las **3 últimas imágenes por rama** y todo lo
+de los **últimos 10 días**, y **nunca** la imagen en uso por un contenedor (la
+necesita el rollback del despliegue). Primero se simula y luego se aplica:
+
+```bash
+
+node scripts/limpiar-docker.mjs            # simulación (no borra)
+node scripts/limpiar-docker.mjs --aplicar  # borra lo decidido + caché de build > 7 días
+
+```
+
+Opciones: `--dias 5 --conservar 2`.
+
+Nunca ejecutar `docker system prune -a` ni `docker volume prune`: borran las
+imágenes para volver atrás y los contenedores detenidos de SonarQube (que se
+apagan a propósito al final de cada análisis), así que el pipeline dejaría de
+funcionar hasta recrearlos.
+
+
+
 ## Reconstrucción
 
 
@@ -548,9 +582,13 @@ docker compose up -d
 
 
 
+Solo la caché de build de más de 7 días (seguro; no toca imágenes ni volúmenes):
+
+
+
 ```bash
 
-docker system prune -a
+docker builder prune --filter until=168h
 
 ```
 
@@ -1039,13 +1077,27 @@ Parcial.
 
 
 
-## Jenkins
+## CI/CD (GitHub Actions)
 
+CI/CD configurado en GitHub Actions con lint, pruebas, cobertura, análisis
+SonarQube (local y Cloud), build Angular, APK, smoke Docker y despliegue local
+por ambiente en el runner `ubuntu-katana`. La publicación de la imagen en un
+registry sigue pendiente.
 
+## SonarQube local
 
-CI configurada en Jenkins con lint, pruebas, cobertura, análisis SonarQube,
-build Angular y build Docker. Verificar polling y ejecución del scanner;
-publicación y despliegue automatizados siguen pendientes.
+- Servidor: `http://localhost:9000` (compose en `sonarqube/docker-compose.yml`;
+  el volumen `sonar_postgres_data` conserva el historial y no se borra).
+- Credenciales del administrador: `~/.config/sonarqube-local-credentials.txt`
+  (permisos 600, fuera del repositorio: nunca se commitean).
+- Token de análisis que usa GitHub Actions: secret `SONAR_LOCAL_TOKEN` del
+  repositorio (independiente de la contraseña del administrador).
+- El servidor se apaga al final de cada análisis (`sonar-local.yml`). Para
+  administrarlo a mano: `docker start sonarqube-db sonarqube` y, al terminar,
+  `docker stop sonarqube sonarqube-db`.
+- La contraseña del administrador se rotó el 31/12/2026 tras una exposición
+  accidental en una conversación; el valor vigente solo está en el archivo
+  local.
 
 
 
@@ -1100,6 +1152,32 @@ npx cap sync
 docker compose build --no-cache
 
 ```
+
+
+
+---
+
+
+
+# Respaldos
+
+
+
+## Historial de CI antiguo (Jenkins/SonarQube)
+
+El historial de la era Jenkins se respaldó comprimido el 31/12/2026:
+
+| Dato | Valor |
+| --- | --- |
+| Archivo | `~/Backups/OVA-Nequi/Jenkins-y-SonarQube-2026-12-31.tar.gz` |
+| Tamaño | 1.1 GB (permisos 600) |
+| Contenido | `~/Documents/Jenkins` (113 builds) y `~/Documents/SonarQube` (scanner, compose) |
+| SHA-256 | `4f8c017a9f9111cbe1d0e6226c9a591a6e151edd73aebcf2a8c15c94bb34e294` |
+
+Verificar con `sha256sum -c` antes de restaurar. **No se commitea al
+repositorio**: puede contener credenciales, claves y datos del historial;
+guardarlo fuera del repo y copiarlo a otro medio para tener un respaldo
+real.
 
 
 

@@ -1,0 +1,60 @@
+# SonarQube local para las 3 ramas (main, Integration, Laboratory).
+#
+# Historial: la base de datos vive en el volumen sonar_postgres_data y los
+# hallazgos se exportan por rama/commit a SonarQube-Reportes/ (fuera del repo,
+# en Documents/OVA NEQUI). Uso:
+#
+#   Creación única (nunca más):  docker compose -f sonarqube/docker-compose.yml up -d
+#   Los workflows y scripts solo hacen start/stop de estos contenedores; nunca
+#   crean ni eliminan contenedores, imágenes o volúmenes.
+#
+# Requisito del host: vm.max_map_count >= 262144 (en Ubuntu 26.04 ya viene en
+# 1048576; verificar con `sysctl vm.max_map_count`).
+services:
+  sonarqube-db:
+    image: postgres:16
+    container_name: sonarqube-db
+    environment:
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: sonar
+      POSTGRES_DB: sonar
+    volumes:
+      - sonar_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U sonar -d sonar']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: 'no'
+
+  sonarqube:
+    image: sonarqube:lts-community
+    container_name: sonarqube
+    depends_on:
+      sonarqube-db:
+        condition: service_healthy
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonarqube-db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: sonar
+      # Memoria acotada para convivir con Docker, el emulador y el IDE.
+      # Elasticsearch exige Xms == Xmx (bootstrap check) y nofile >= 65535.
+      SONAR_WEB_JAVAOPTS: -Xms512m -Xmx2048m
+      SONAR_SEARCH_JAVAOPTS: -Xms1536m -Xmx1536m
+    ports:
+      - '9000:9000'
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+      - sonarqube_logs:/opt/sonarqube/logs
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    restart: 'no'
+
+volumes:
+  sonar_postgres_data:
+  sonarqube_data:
+  sonarqube_extensions:
+  sonarqube_logs:

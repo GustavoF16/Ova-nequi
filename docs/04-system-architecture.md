@@ -518,15 +518,13 @@ El proyecto utiliza dos flujos independientes:
 
 - **GitHub Actions:** pipeline alojado que valida lint, pruebas con cobertura,
   análisis SonarQube Cloud en `main`, build Angular, Compose, build Docker y
-  smoke test de `/login`. El análisis Cloud está configurado, pero requiere
-  variables/secreto de GitHub y una primera ejecución para verificarse.
-  Los runs 47579271233, 47580627707 y 47581742602 finalizaron correctamente
-  antes de añadir el paso Cloud.
-- **Jenkins + SonarQube Community local:** el `Jenkinsfile` conserva el scanner
-  apuntando a `http://localhost:9000`. Las capturas compartidas muestran un
-  análisis local con Quality Gate Passed, cobertura de 33,6 % y hallazgos
-  abiertos. Las capturas no demuestran por sí mismas que el análisis se haya
-  iniciado desde Jenkins.
+  smoke test de `/login`. El análisis Cloud usa el secreto `SONAR_TOKEN`
+  configurado en GitHub.
+- **SonarQube Community local (GitHub Actions):** `sonar-local.yml` corre en el
+  runner self-hosted `ubuntu-katana`, enciende el SonarQube local (docker
+  compose propio en el puerto 9000), analiza las tres ramas y lo apaga al
+  final. Jenkins fue retirado el 31/12/2026: el `Jenkinsfile` está archivado en
+  `legacy/` y sus 113 builds históricos se conservan en `~/Documents/Jenkins`.
 - **SonarQube Cloud Free:** el workflow analiza `main` después de que el CI
   genera cobertura. Requiere importar el proyecto y configurar `SONAR_TOKEN`,
   `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY` en GitHub. Free no publica el
@@ -557,13 +555,13 @@ La arquitectura de OVA Nequi se basa en:
 - Despliegue Docker.
 - Compatibilidad Android.
 
-La solución cuenta con CI configurada en Jenkins y GitHub Actions, además de
+La solución cuenta con CI configurada en GitHub Actions, además de
 sincronización de encuestas, simulaciones y certificados mediante Supabase
-REST. el `Jenkinsfile` contiene un stage SonarQube local, pero debe confirmarse
-con un build reciente. Las capturas prueban un análisis local aprobado. El
-workflow Cloud está configurado, pero todavía no hay una ejecución Cloud
-verificada.
+REST. El análisis SonarQube local corre en `sonar-local.yml` (3 ramas) y el
+Cloud en `main`, ambos con Quality Gate informativo.
 
-Permanecen pendientes la autenticación y autorización remotas, la verificación
-del polling SCM/webhooks, las pruebas E2E y CD (publicar la imagen en un
-registry y desplegarla).
+La autenticación remota (Supabase Auth, A1) y la autorización por identidad
+(`auth.uid() = user_id` con RLS) están implementadas y validadas en Integration
+(28/12/2026). Permanecen pendientes: recuperación de contraseña (Fase 2), la
+verificación de webhooks y CD (publicar la imagen en un registry y
+desplegarla).
