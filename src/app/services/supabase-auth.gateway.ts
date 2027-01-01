@@ -31,6 +31,27 @@ export class SupabaseAuthGateway implements AuthGateway {
     });
   }
 
+  // URL a la que Supabase redirige tras el resetPasswordForEmail.
+  // En web va a /recuperar del mismo origen; en la APK (WebView en https://localhost)
+  // no sirve, así que se usa un esquema propio capturado por un intent-filter.
+  static redirectUrlDeRecuperacion(): string {
+    const isNative = (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } })
+      .Capacitor?.isNativePlatform?.() ?? false;
+    return isNative ? 'ovanequi://recuperar' : `${globalThis.location.origin}/recuperar`;
+  }
+
+  // Extrae el access_token, refresh_token y type de la URL de retorno de Supabase.
+  // Función pura: parseable en tests. Devuelve null si no hay tokens.
+  static parsearUrlDeRecuperacion(url: string): { accessToken: string; refreshToken: string; type: string } | null {
+    const fragmento = url.includes('#') ? url.slice(url.indexOf('#') + 1) : '';
+    const params = new URLSearchParams(fragmento || url);
+    const accessToken = params.get('access_token');
+    const refreshToken = params.get('refresh_token') ?? '';
+    const type = params.get('type') ?? '';
+    if (!accessToken) return null;
+    return { accessToken, refreshToken, type };
+  }
+
   async signUp(email: string, password: string): Promise<AuthGatewayResult> {
     const captchaToken = leerCaptchaToken();
     const { data, error } = await this.client.auth.signUp({
@@ -94,24 +115,31 @@ export class SupabaseAuthGateway implements AuthGateway {
 
   /** A4: envía el correo de recuperación; el enlace vuelve a /recuperar. */
   async resetPasswordForEmail(email: string): Promise<AuthGatewayResult> {
-    const redirectTo = typeof globalThis.location !== 'undefined'
-      ? `${globalThis.location.origin}/recuperar`
-      : undefined;
+    const redirectTo = SupabaseAuthGateway.redirectUrlDeRecuperacion();
     const captchaToken = leerCaptchaToken();
     const opciones = {
-      ...(redirectTo ? { redirectTo } : {}),
+      redirectTo,
       ...(captchaToken ? { captchaToken } : {})
     };
-    const { error } = await this.client.auth.resetPasswordForEmail(
-      email,
-      Object.keys(opciones).length > 0 ? opciones : undefined
-    );
+    const { error } = await this.client.auth.resetPasswordForEmail(email, opciones);
 
     if (error) {
       return { ok: false, error: { code: error.code, message: error.message } };
     }
 
     return { ok: true };
+  }
+
+  // A4 / deep link: captura la URL de retorno de Supabase (ovanequi://recuperar#access_token=…)
+  // y la convierte en sesión de recuperación antes de navegar a /recuperar.
+  async consumirUrlDeRecuperacion(url: string): Promise<boolean> {
+    const parsed = SupabaseAuthGateway.parsearUrlDeRecuperacion(url);
+    if (!parsed || parsed.type !== 'recovery') return false;
+    const { error } = await this.client.auth.setSession({
+      access_token: parsed.accessToken,
+      refresh_token: parsed.refreshToken
+    });
+    return !error;
   }
 
   async getSessionUserId(): Promise<string | null> {

@@ -1,5 +1,5 @@
 import { bootstrapApplication } from '@angular/platform-browser';
-import { RouteReuseStrategy, provideRouter, withPreloading, PreloadAllModules } from '@angular/router';
+import { RouteReuseStrategy, provideRouter, withPreloading, PreloadAllModules, Router } from '@angular/router';
 import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { IonicRouteStrategy, provideIonicAngular } from '@ionic/angular';
 
@@ -12,6 +12,7 @@ import { loggingInterceptor } from './app/interceptors/logging.interceptor';
 import { provideSupabaseAuthGateway } from './app/services/supabase-auth.gateway';
 import { StorageService } from './app/services/storage.service';
 import { AUTH_LOGGER, REMOTE_STATE_STORE } from './app/services/auth-remote.service';
+import { registrarRecuperacionDeepLink } from './app/utils/recuperacion-deep-link';
 
 bootstrapApplication(AppComponent, {
   providers: [
@@ -20,9 +21,7 @@ bootstrapApplication(AppComponent, {
     provideIonicAngular(),
     provideHttpClient(withXhr(), withInterceptors([loggingInterceptor])),
     provideSupabaseAuthGateway(),
-    // 1.4: StorageService ES el almacén real de estados remotos (C2).
     { provide: REMOTE_STATE_STORE, useExisting: StorageService },
-    // Log técnico de auth sin datos sensibles (5.7/C1).
     {
       provide: AUTH_LOGGER,
       useFactory: (logging: LoggingService) =>
@@ -35,4 +34,7 @@ bootstrapApplication(AppComponent, {
             registrationStrategy: 'registerWhenStable:30000'
           }),
   ],
+}).then(app => {
+  const router = app.injector.get(Router);
+  registrarRecuperacionDeepLink(router);
 }).catch(error => console.error('No se pudo iniciar la aplicación', error));
