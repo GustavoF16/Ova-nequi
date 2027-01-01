@@ -45,17 +45,23 @@ A diferencia de las pruebas unitarias (`npm test`, Vitest), esta prueba:
 
 ## Uso
 
-```powershell
+```bash
 npm run test:e2e
 # o directamente
 node scripts/e2e-web-smoke.mjs
 
+# elegir navegador del E2E web: chrome (por defecto), edge o firefox
+E2E_BROWSER=firefox npm run test:e2e
+
+# compatibilidad en los 3 navegadores (solo carga /login, no escribe datos)
+node scripts/e2e-navegadores.mjs
+
 # para la APK instalada en un teléfono o emulador (ver sección siguiente):
-$env:E2E_APK_SERIAL='<serial>'
-npm run test:e2e:apk
+E2E_APK_SERIAL='<serial>' npm run test:e2e:apk
 ```
 
-Requisitos del E2E web: la aplicación del ambiente desplegada y Chrome instalado.
+Requisitos del E2E web: la aplicación del ambiente desplegada y el navegador
+instalado (Chrome, Edge o Firefox; para Firefox, `npx playwright install firefox`).
 Para el E2E de la APK no hace falta ambiente desplegado (usa el servidor local de
 Capacitor `https://localhost`), solo `adb`, una APK **debug** instalada y el
 teléfono con la depuración USB autorizada y la pantalla desbloqueada.
