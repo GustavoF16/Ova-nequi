@@ -66,7 +66,8 @@ const secretosE2E = [
 ];
 
 const headless = process.env.E2E_HEADLESS === '1';
-const slowMo = Number(process.env.E2E_SLOWMO ?? (headless ? 0 : 250));
+const slowMo = Number(process.env.E2E_SLOWMO ?? (headless ? 0
+  : (String(process.env.E2E_BROWSER).toLowerCase() === 'firefox' ? 800 : 250)));
 const iso = () => new Date().toISOString();
 const evidenceDir = join(tmpdir(), `ova-nequi-e2e-offline-${new Date().toISOString().replace(/[:.]/g, '-')}`);
 mkdirSync(evidenceDir, { recursive: true });
