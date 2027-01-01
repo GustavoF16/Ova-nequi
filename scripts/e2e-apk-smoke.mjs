@@ -114,6 +114,11 @@ const packageCandidates = [
   'io.github.gustavof16.ovanequi.laboratory',
   'io.github.gustavof16.ovanequi'
 ];
+const PAQUETES_POR_AMBIENTE = {
+  Integration: 'io.github.gustavof16.ovanequi.integration',
+  Laboratory: 'io.github.gustavof16.ovanequi.laboratory',
+  main: 'io.github.gustavof16.ovanequi'
+};
 
 if (process.env.E2E_APK_PATH) {
   console.log(`Instalando APK: ${process.env.E2E_APK_PATH}`);
@@ -127,13 +132,30 @@ const installedPackages = adbShell('pm list packages io.github.gustavof16.ovaneq
 
 const installedCandidates = packageCandidates.filter(candidate => installedPackages.includes(candidate));
 const requestedPackage = process.env.E2E_APK_PACKAGE;
-if (!requestedPackage && installedCandidates.length > 1) {
+const ambienteSolicitado = process.env.E2E_ENVIRONMENT
+  ? Object.keys(PAQUETES_POR_AMBIENTE).find(nombre => nombre.toLowerCase() === process.env.E2E_ENVIRONMENT.toLowerCase())
+  : undefined;
+if (process.env.E2E_ENVIRONMENT && !ambienteSolicitado) {
+  throw new Error(`E2E_ENVIRONMENT no soportado: ${process.env.E2E_ENVIRONMENT} (usa Integration, Laboratory o main).`);
+}
+const pkgDelAmbiente = ambienteSolicitado ? PAQUETES_POR_AMBIENTE[ambienteSolicitado] : undefined;
+if (requestedPackage && pkgDelAmbiente && requestedPackage !== pkgDelAmbiente) {
   throw new Error(
-    `Hay varias APK de OVA Nequi instaladas (${installedCandidates.join(', ')}). Define E2E_APK_PACKAGE con la que quieras probar.`
+    `E2E_APK_PACKAGE (${requestedPackage}) no corresponde al ambiente ${ambienteSolicitado} (${pkgDelAmbiente}).`
+  );
+}
+if (pkgDelAmbiente && !installedPackages.includes(pkgDelAmbiente)) {
+  throw new Error(
+    `La APK del ambiente ${ambienteSolicitado} (${pkgDelAmbiente}) no está instalada (instaladas: ${installedPackages.join(', ') || 'ninguna'}).`
+  );
+}
+if (!requestedPackage && !pkgDelAmbiente && installedCandidates.length > 1) {
+  throw new Error(
+    `Hay varias APK de OVA Nequi instaladas (${installedCandidates.join(', ')}). Define E2E_APK_PACKAGE o E2E_ENVIRONMENT.`
   );
 }
 
-const pkg = requestedPackage || installedCandidates[0];
+const pkg = requestedPackage || pkgDelAmbiente || installedCandidates[0];
 if (!pkg || !installedPackages.includes(pkg)) {
   throw new Error(
     requestedPackage
