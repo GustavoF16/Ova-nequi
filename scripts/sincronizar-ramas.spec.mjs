@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planificarSincronizacion, RAMAS } from './sincronizar-ramas.mjs';
+import { argsUpdateRef, planificarSincronizacion, RAMAS } from './sincronizar-ramas.mjs';
 
 const rama = (extra = {}) => ({
   nombre: 'Integration',
@@ -45,5 +45,14 @@ describe('planificarSincronizacion', () => {
   it('nunca toca una rama con commits locales únicos (divergida)', () => {
     expect(accion({ local: 'aaa111', remota: 'bbb222', esAncestro: false })).toBe('advertir');
     expect(accion({ local: 'aaa111', remota: 'bbb222', esAncestro: false, esActual: true })).toBe('advertir');
+  });
+
+  it('no toca una rama activa en otro worktree', () => {
+    expect(accion({ local: 'aaa111', remota: 'bbb222', enOtroWorktree: true })).toBe('advertir');
+  });
+
+  it('mueve la referencia de forma atómica y condicionada al SHA local esperado', () => {
+    expect(argsUpdateRef({ nombre: 'Integration', local: 'aaa111', remota: 'bbb222' }))
+      .toEqual(['update-ref', 'refs/heads/Integration', 'bbb222', 'aaa111']);
   });
 });

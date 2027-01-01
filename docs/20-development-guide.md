@@ -183,7 +183,8 @@ node scripts/sincronizar-ramas.mjs    # o a mano, cuando se quiera
   `merge --ff-only` si es la rama actual con árbol limpio, y **avisa sin tocar**
   si la local tiene commits propios (nunca usa `reset --hard`).
 - Con el hook activo, cada `git merge` local dispara la sincronización
-  (opción C). `--simular` muestra qué haría sin cambiar nada.
+  (opción C). `--simular` muestra qué haría sin cambiar nada: no ejecuta
+  `fetch` y usa las referencias remotas ya disponibles localmente.
 
 
 
