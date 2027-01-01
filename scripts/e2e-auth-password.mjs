@@ -529,7 +529,7 @@ const expectedHttp = entry => /^\d{3} .*\/(?:rest\/v1\/|storage\/v1\/version)\?p
 const unexpectedHttp = httpErrors.filter(entry => !expectedHttp(entry));
 const transientNet = /net::ERR_CONNECTION_RESET|net::ERR_CONNECTION_REFUSED|net::ERR_EMPTY_RESPONSE|net::ERR_INTERNET_DISCONNECTED|net::ERR_SOCKET_NOT_CONNECTED/;
 const transientConsole = consoleErrors.filter(entry => transientNet.test(entry));
-const unexpectedFailed = failedRequests.filter(entry => !entry.includes('net::ERR_ABORTED') && !transientNet.test(entry));
+const unexpectedFailed = failedRequests.filter(entry => !/ERR_ABORTED|NS_BINDING_ABORTED/.test(entry) && !transientNet.test(entry));
 const unexpectedConsole = consoleErrors.filter(entry =>
   !/Failed to load resource: the server responded with a status of (401|504)/.test(entry) &&
   !transientNet.test(entry)
