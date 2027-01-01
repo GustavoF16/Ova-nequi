@@ -26,7 +26,7 @@ import { chromium } from 'playwright';
 import { traerEmuladorAlFrente } from './lib/e2e-browser.mjs';
 import { execFileSync } from 'node:child_process';
 import { pbkdf2Sync, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { freemem, totalmem } from 'node:os';
@@ -120,8 +120,31 @@ const PAQUETES_POR_AMBIENTE = {
   main: 'io.github.gustavof16.ovanequi'
 };
 
+// applicationId del .apk indicado (aapt de build-tools), para no instalar y
+// probar por error una APK de otro ambiente.
+function paqueteDelApk(ruta) {
+  const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
+  const buildTools = sdk ? join(sdk, 'build-tools') : '';
+  const aapt = existsSync(buildTools)
+    ? readdirSync(buildTools).sort().reverse().map(v => join(buildTools, v, 'aapt')).find(existsSync)
+    : undefined;
+  if (!aapt) return undefined;
+  const badging = execFileSync(aapt, ['dump', 'badging', ruta], { encoding: 'utf8' });
+  return /package: name='([^']+)'/.exec(badging)?.[1];
+}
+
 if (process.env.E2E_APK_PATH) {
-  console.log(`Instalando APK: ${process.env.E2E_APK_PATH}`);
+  const ambienteDelArchivo = process.env.E2E_ENVIRONMENT
+    ? Object.keys(PAQUETES_POR_AMBIENTE).find(n => n.toLowerCase() === process.env.E2E_ENVIRONMENT.toLowerCase())
+    : undefined;
+  const esperado = ambienteDelArchivo ? PAQUETES_POR_AMBIENTE[ambienteDelArchivo] : undefined;
+  const delArchivo = paqueteDelApk(process.env.E2E_APK_PATH);
+  if (esperado && delArchivo && delArchivo !== esperado) {
+    throw new Error(
+      `E2E_APK_PATH es de ${delArchivo}, pero el ambiente ${ambienteDelArchivo} usa ${esperado}.`
+    );
+  }
+  console.log(`Instalando APK: ${process.env.E2E_APK_PATH}${delArchivo ? ` (${delArchivo})` : ''}`);
   console.log(adb(['install', '-r', process.env.E2E_APK_PATH], { timeout: 300000 }).trim());
 }
 
