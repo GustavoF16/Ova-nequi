@@ -67,15 +67,28 @@ E2E_APK_SERIAL='<serial>' npm run test:e2e:apk
 Requisitos del E2E web: la aplicación del ambiente desplegada y el navegador
 instalado (Chrome, Edge o Firefox; para Firefox, `npx playwright install firefox`).
 
-### Compatibilidad de navegadores (31/12/2026)
+### Compatibilidad de navegadores
 
 - **Chrome y Edge:** las 3 suites web pasan completas.
-- **Firefox:** la app carga y funciona; el suite web smoke pasa 46/46 (con
-  `slowMo` de 800 ms por defecto en Firefox visible) y el de cambio de
-  contraseña pasa sus 7 checks. El suite **auth offline** no es
-  representativo en Firefox: Playwright no cambia `navigator.onLine` al
-  emular "offline", así que la app no detecta el modo sin red (limitación
-  del entorno, no de la aplicación).
+- **Firefox:** `context.setOffline(true)` cambia `navigator.onLine`, pero no
+  garantiza por sí solo el bloqueo de las peticiones del Service Worker. Las
+  suites smoke y auth offline ejecutan Firefox en un namespace de red aislado y
+  cortan su proxy al simular la desconexión, manteniendo el Service Worker
+  activo y el acceso al servidor local de la aplicación. No alteran la red
+  del equipo. Requieren Linux con `unshare`, `ip` y namespaces de usuario
+  habilitados; la URL de la aplicación debe ser HTTP en `localhost`,
+  `*.localhost` o `127.0.0.1`. Si faltan estos requisitos, la prueba falla
+  explícitamente en vez de simular un aislamiento incompleto. La prueba
+  específica del aislamiento se ejecuta con
+  `E2E_FIREFOX_ISOLATION_TEST=1 npx vitest run --config vitest.scripts.config.mts scripts/lib/e2e-firefox-network.spec.mjs`.
+- El cambio de contraseña reconoce el error de red provocado por W8 solo cuando
+  corresponde al PUT abortado; los demás errores CORS siguen siendo fallos.
+- Firefox puede cerrar un canal de video con `NS_ERROR_PARSED_DATA_CACHED`
+  al abandonar el recurso. El smoke conserva la incidencia en la evidencia y
+  solo la clasifica como esperada si el video realmente se reprodujo; el
+  mensaje del Service Worker debe corresponder al mismo recurso y a una
+  cancelación cercana. Los demás errores siguen contando como fallos. Véase
+  [ChannelMediaResource.cpp de Firefox](https://searchfox.org/firefox-main/source/dom/media/ChannelMediaResource.cpp).
 - **APK:** el E2E corre en el emulador/dispositivo (WebView), independiente
   del navegador. La ventana del emulador se trae al frente automáticamente
   si existen `wmctrl`/`xdotool`.
@@ -177,7 +190,7 @@ en Supabase, comandos de limpieza y solución de problemas) está en
 13. La sesión persiste tras recargar la página.
 14. PWA: service worker (`ngsw-worker.js`) controlando la página y `manifest.webmanifest` con iconos.
 15. Menú principal: las seis tarjetas navegan a su sección (`/simulaciones`, `/encuestas`, `/configuracion`, `/progreso`, `/certificados`, `/modulos`).
-16. Módulos educativos: video, subtítulos VTT propios, rechazo de archivo no VTT y los 3 enlaces de módulo navegan a su lección.
+16. Módulos educativos: reproducción del video, subtítulos VTT propios, rechazo de archivo no VTT y los 3 enlaces de módulo navegan a su lección.
 17. Módulo enviar dinero: sin respuestas, respuesta parcial (1 de 3), intento fallido (0 %) y 3 respuestas correctas (100 %).
 18. Módulo recibir pagos: sin selección, dos opciones incorrectas (50 %) y opción correcta (100 %, historial de 3 intentos).
 19. Módulo pagar servicios: crucigrama 75 % → 100 %, sopa de letras 2/4 (con desmarcar y volver a marcar) → 4/4 e historial de 4 intentos.
@@ -326,14 +339,16 @@ Desktop/WSL2 o reutilización de keep-alive), no en la aplicación.
   verifica P8 (sin contraseña, clave publishable, JWT ni tokens).
 - **`scripts/e2e-auth-offline.mjs`** (W1–W4, W13 y W18 parcial, web): en un
   contexto limpio, con `E2E_ENVIRONMENT` y `OVA_E2E_PASSWORD_<AMBIENTE>`:
-  1. Con red: carga `/register`; luego `context.setOffline(true)`.
+  1. Con red: carga `/register`, espera el precache del Service Worker y
+     solicita el favicon para incorporarlo a su caché diferida. Después simula
+     la desconexión; en Firefox además corta el proxy aislado.
   2. Registro offline → perfil local `PENDIENTE` sin `remoteUserId`; login offline OK;
      encuesta guardada en cola local (`userEmail` = cuenta E2E) sin intentar POST.
   3. Logout sin red → limpia `login` y vuelve a `/login` sin errores.
   4. `context.setOffline(false)` + login → `signIn` real → `VINCULADA` con
      `remoteUserId` real → vaciado de la cola (R2) → POST con Bearer JWT y
-     `user_id = sub = auth.uid()` (R4).
-  5. F5 → la vinculación persiste.
+     `user_id = sub = auth.uid()` (R4). Se exige exactamente un POST exitoso.
+  5. F5 → la vinculación persiste y la encuesta no se reenvía.
   6. Logout con red → sin `sb-*-auth-token`.
 - Los pasos de duplicados cuentan intentos de `POST` y respuestas `2xx` a
   `/rest/v1/surveys|simulations|certificates`, y verifican el registro

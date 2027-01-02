@@ -31,6 +31,7 @@ import {
   vinculacionCompletaEnPerfil
 } from './lib/e2e-accounts.mjs';
 import { verificarEvidencias, TIPO_SECRETO } from './lib/auth-sanitize.mjs';
+import { clasificarConsolaAbortos } from './lib/e2e-abort-console.mjs';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 const environmentsConfig = JSON.parse(readFileSync(join(repoRoot, 'supabase', 'environments.json'), 'utf8'));
@@ -83,7 +84,8 @@ const evidenceDir = join(tmpdir(), `ova-nequi-e2e-password-${new Date().toISOStr
 mkdirSync(evidenceDir, { recursive: true });
 
 const results = [];
-const consoleErrors = [];
+let consoleErrors = [];
+const consoleErrorEvents = [];
 const pageErrors = [];
 const failedRequests = [];
 const httpErrors = [];
@@ -91,7 +93,8 @@ const httpErrors = [];
 // interceptar la petición de updateUser en W8.
 const expectedConsole = [];
 const expectedFailedRequests = [];
-let abortandoUpdateUser = false;
+const requestsAbortadas = new Set();
+const abortosUpdateUser = [];
 
 const esRuidoSwBloqueado = text =>
   /Service Worker registration blocked by Playwright|No se pudo registrar el Service Worker|NG05604/.test(text);
@@ -112,10 +115,10 @@ page.on('console', message => {
   const type = message.type();
   const text = message.text();
   if (type === 'error') {
-    if ((abortandoUpdateUser && /Failed to load resource/.test(text)) || esRuidoSwBloqueado(text)) {
+    if (esRuidoSwBloqueado(text)) {
       expectedConsole.push(`${text} @ ${iso()}`);
     } else {
-      consoleErrors.push(`${text} @ ${iso()}`);
+      consoleErrorEvents.push({ text, url: message.location().url, at: Date.now() });
     }
   }
   const preview = text.length > 180 ? `${text.slice(0, 180)}…` : text;
@@ -124,7 +127,7 @@ page.on('console', message => {
 page.on('pageerror', error => pageErrors.push(`${error.message} @ ${iso()}`));
 page.on('requestfailed', request => {
   const entrada = `${request.method()} ${request.url()} :: ${request.failure()?.errorText} @ ${iso()}`;
-  if (abortandoUpdateUser && request.url().includes('/auth/v1/user')) {
+  if (requestsAbortadas.has(request)) {
     expectedFailedRequests.push(entrada);
   } else {
     failedRequests.push(entrada);
@@ -295,18 +298,23 @@ await check('W8: timeout en updateUser → DESCONOCIDO con el hash local intacto
   await irAConfiguracion();
 
   const patron = '**/auth/v1/user**';
-  await page.route(patron, route =>
-    route.request().method() === 'PUT' ? route.abort('failed') : route.continue()
-  );
-  abortandoUpdateUser = true;
+  await page.route(patron, route => {
+    const request = route.request();
+    if (request.method() !== 'PUT' || new URL(request.url()).origin !== new URL(environmentEntry.url).origin) {
+      return route.continue();
+    }
+    requestsAbortadas.add(request);
+    abortosUpdateUser.push({ url: request.url(), at: Date.now() });
+    return route.abort('failed');
+  });
   try {
     await enviarCambioPassword(testPassword, testPasswordNueva, testPasswordNueva);
     await esperarMensajeContrasena('No se pudo confirmar el cambio en la nube');
   } finally {
-    abortandoUpdateUser = false;
     await page.unroute(patron);
   }
 
+  assert(abortosUpdateUser.length === 1, `se esperaba abortar un PUT updateUser: ${abortosUpdateUser.length}`);
   assert((await readLocal(claveEstado)) === 'DESCONOCIDO', `estado esperado DESCONOCIDO: ${await readLocal(claveEstado)}`);
   assert((await readLocal(claveMaterial)) === null, 'no debe haber material tras un timeout remoto');
   const perfilDespues = await readJsonLocal(clavePerfil);
@@ -484,6 +492,10 @@ await check('W11: RESTRINGIDO sin sesión remota al intentar entrar con contrase
 // ---------------------------------------------------------------------------
 // Evidencia y resultado
 // ---------------------------------------------------------------------------
+const clasificacionConsola = clasificarConsolaAbortos(consoleErrorEvents, abortosUpdateUser);
+const formatearConsola = entry => `${entry.text} @ ${new Date(entry.at).toISOString()}`;
+expectedConsole.push(...clasificacionConsola.esperados.map(formatearConsola));
+consoleErrors = clasificacionConsola.inesperados.map(formatearConsola);
 const logs = JSON.parse(await readLocal(`${expectedPrefix}ova-nequi-diagnostic-logs`) || '[]');
 const summary = {
   ambiente,

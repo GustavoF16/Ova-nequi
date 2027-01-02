@@ -15,7 +15,10 @@
 // sincronización (con y sin conexión, en cola y tras recargar) y revisión de
 // logs internos. Cada paso se ejecuta lento y se registra; guarda capturas y
 // un resumen JSON en la carpeta de evidencias.
-import { lanzarNavegador } from './lib/e2e-browser.mjs';
+import { lanzarNavegador, resolverNavegador } from './lib/e2e-browser.mjs';
+import { crearRedFirefoxAislada } from './lib/e2e-firefox-network.mjs';
+import { esperarCacheServiceWorker, precachearRecursoOffline } from './lib/e2e-service-worker.mjs';
+import { clasificarCancelacionesVideo } from './lib/e2e-firefox-video.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -173,6 +176,8 @@ const consoleErrors = [];
 const consoleWarnings = [];
 const pageErrors = [];
 const failedRequests = [];
+const requestEvents = [];
+const consoleErrorEvents = [];
 const httpErrors = [];
 const supabaseHosts = new Set();
 const apiWrites = [];
@@ -210,12 +215,25 @@ const check = async (name, fn, pauseMs = 900) => {
 };
 
 // Navegador del E2E: chrome (por defecto), edge o firefox (E2E_BROWSER).
-const { browser, navegador: navegadorElegido } = await lanzarNavegador({ headless, slowMo });
+const redFirefox = resolverNavegador().nombre === 'firefox' ? await crearRedFirefoxAislada(baseUrl) : null;
+let browser;
+let navegadorElegido;
+try {
+  ({ browser, navegador: navegadorElegido } = await lanzarNavegador({
+    headless, slowMo, opcionesAdicionales: redFirefox?.opciones
+  }));
+} catch (error) {
+  if (redFirefox) await redFirefox.close();
+  throw error;
+}
 const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true, reducedMotion: 'reduce' });
 const page = await context.newPage();
+const setOffline = async value => {
+  redFirefox?.setOffline(value);
+  await context.setOffline(value);
+};
 // Firefox es más lento en este equipo: más margen para acciones y esperas.
-if (navegadorElegido === 'firefox') page.setDefaultTimeout(45000);
-page.setDefaultTimeout(20000);
+page.setDefaultTimeout(navegadorElegido === 'firefox' ? 45000 : 20000);
 
 // Reintenta una navegación si el contenedor reinició o la red tuvo un corte.
 const openPage = async (url, options = {}) => {
@@ -235,7 +253,10 @@ const openPage = async (url, options = {}) => {
 page.on('console', message => {
   const type = message.type();
   const text = message.text();
-  if (type === 'error') consoleErrors.push(`${text} @ ${iso()}`);
+  if (type === 'error') {
+    consoleErrorEvents.push({ index: consoleErrors.length, text, at: Date.now() });
+    consoleErrors.push(`${text} @ ${iso()}`);
+  }
   if (type === 'warning') consoleWarnings.push(`${text} @ ${iso()}`);
   const preview = text.length > 180 ? `${text.slice(0, 180)}…` : text;
   console.log(`  [consola:${type}] ${preview}`);
@@ -244,9 +265,13 @@ page.on('pageerror', error => pageErrors.push(`${error.message} @ ${iso()}`));
 page.on('download', () => {
   downloadsCount += 1;
 });
-page.on('requestfailed', request =>
-  failedRequests.push(`${request.method()} ${request.url()} :: ${request.failure()?.errorText} @ ${iso()}`)
-);
+page.on('requestfailed', request => {
+  requestEvents.push({
+    index: failedRequests.length, method: request.method(), url: request.url(),
+    error: request.failure()?.errorText, at: Date.now()
+  });
+  failedRequests.push(`${request.method()} ${request.url()} :: ${request.failure()?.errorText} @ ${iso()}`);
+});
 page.on('response', response => {
   const request = response.request();
   if (request.method() === 'POST' && /\/rest\/v1\/(surveys|simulations|certificates)/.test(response.url())) {
@@ -431,14 +456,18 @@ await check(`Supabase apunta solo a ${environmentName}`, async () => {
 });
 
 await check('El guard protege /home sin sesión', async () => {
-  await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded', timeout: 8000 }).catch(() => undefined);
+  await openPage(`${baseUrl}/home`, { waitUntil: 'domcontentloaded', timeout: 8000 });
   await page.waitForURL('**/login', { timeout: 20000 });
+  await page.locator('app-login #email').waitFor();
+  await page.waitForLoadState('networkidle');
   return page.url();
 });
 
 await check('El guard protege /certificados sin sesión', async () => {
-  await openPage(`${baseUrl}/certificados`, { waitUntil: 'domcontentloaded', timeout: 8000 }).catch(() => undefined);
+  await openPage(`${baseUrl}/certificados`, { waitUntil: 'domcontentloaded', timeout: 8000 });
   await page.waitForURL('**/login', { timeout: 20000 });
+  await page.locator('app-login #email').waitFor();
+  await page.waitForLoadState('networkidle');
   return page.url();
 });
 
@@ -454,8 +483,10 @@ await check('El guard protege todas las rutas privadas sin sesión', async () =>
     '/progreso'
   ];
   for (const route of protectedRoutes) {
-    await openPage(`${baseUrl}${route}`, { waitUntil: 'domcontentloaded', timeout: 8000 }).catch(() => undefined);
+    await openPage(`${baseUrl}${route}`, { waitUntil: 'domcontentloaded', timeout: 8000 });
     await page.waitForURL('**/login', { timeout: 20000 });
+    await page.locator('app-login #email').waitFor();
+    await page.waitForLoadState('networkidle');
   }
   return `${protectedRoutes.length} rutas redirigen a /login: ${protectedRoutes.join(', ')}`;
 }, 300);
@@ -634,8 +665,8 @@ await check('La sesión persiste tras recargar la página', async () => {
 });
 
 await check('PWA: service worker activo y manifest válido', async () => {
-  await waitForCondition('service worker controlando la página', async () =>
-    await page.evaluate(() => Boolean(navigator.serviceWorker?.controller)), 30000);
+  const cacheados = await esperarCacheServiceWorker(page);
+  await precachearRecursoOffline(page, '/assets/icon/favicon.png');
   const scriptUrl = await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL || '');
   assert(scriptUrl.endsWith('/ngsw-worker.js'), `service worker inesperado: ${scriptUrl}`);
   const manifest = await page.evaluate(async () => {
@@ -645,7 +676,7 @@ await check('PWA: service worker activo y manifest válido', async () => {
     return response.ok ? response.json() : null;
   });
   assert(manifest && Array.isArray(manifest.icons) && manifest.icons.length > 0, 'manifest.webmanifest inválido o sin iconos');
-  return `SW=${scriptUrl}; manifest con ${manifest.icons.length} iconos`;
+  return `SW=${scriptUrl}; ${cacheados.total}/${cacheados.esperadas} assets precacheados; manifest con ${manifest.icons.length} iconos`;
 });
 
 await check('Menú principal: las seis tarjetas navegan a su sección', async () => {
@@ -667,6 +698,7 @@ await check('Menú principal: las seis tarjetas navegan a su sección', async ()
     assert(titles.length === 6, `se esperaban 6 tarjetas: ${titles.join(', ')}`);
     await home.locator('ion-card.feature-card', { hasText: section.title }).first().click();
     await page.waitForURL(`**${section.path}`, { timeout: 15000 });
+    await page.locator(`app-${section.path.slice(1)}`).waitFor({ state: 'visible' });
   }
 
   const modulos = page.locator('app-modulos');
@@ -678,14 +710,26 @@ await check('Menú principal: las seis tarjetas navegan a su sección', async ()
   ]) {
     await modulos.locator(`[aria-label="${label}"]`).waitFor();
   }
+  await page.waitForLoadState('networkidle');
   await page.screenshot({ path: join(evidenceDir, '04b-modulos.png') });
   return `6 tarjetas (${titles.join(', ')}) navegan a su sección; última: ${page.url()}`;
 });
 
 await check('Módulos educativos: video, subtítulos VTT y rechazo de archivo no VTT', async () => {
   const modulos = page.locator('app-modulos');
-  await modulos.locator('video').waitFor();
-  const trackSrc = await modulos.locator('video track').evaluate(track => track.getAttribute('src') || '');
+  const video = modulos.locator('video');
+  await video.waitFor();
+  await video.evaluate(async element => {
+    element.muted = true;
+    await Promise.race([
+      element.play(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout al reproducir el video')), 15000))
+    ]);
+  });
+  await waitForCondition('reproducción del video educativo', async () =>
+    video.evaluate(element => element.currentTime > 0 && !element.error), 15000);
+  await video.evaluate(element => element.pause());
+  const trackSrc = await video.locator('track').evaluate(track => track.getAttribute('src') || '');
   assert(trackSrc.includes('assets/spanish-subtitles.vtt'), `pista de subtítulos inesperada: ${trackSrc}`);
   await modulos.getByText('Subtítulos en español cargados automáticamente.').waitFor();
 
@@ -711,10 +755,12 @@ await check('Módulos educativos: video, subtítulos VTT y rechazo de archivo no
     await openPage(`${baseUrl}/modulos`, { waitUntil: 'domcontentloaded' });
     const scope = page.locator('app-modulos');
     await scope.locator(`[aria-label="${link.label}"]`).waitFor();
+    await page.waitForLoadState('networkidle');
     await scope.locator(`[aria-label="${link.label}"]`).click();
     await page.waitForURL(`**${link.path}`, { timeout: 15000 });
+    await page.locator(`app-${link.path.slice(1)}`).waitFor({ state: 'visible' });
   }
-  return `pista=${trackSrc}; archivo no VTT rechazado y VTT propio cargado; 3 enlaces de módulo navegan (último: ${page.url()})`;
+  return `video reproducido; pista=${trackSrc}; archivo no VTT rechazado y VTT propio cargado; 3 enlaces de módulo navegan (último: ${page.url()})`;
 });
 
 await check('Módulo enviar dinero: validación, intento fallido y 3 respuestas correctas', async () => {
@@ -1089,7 +1135,8 @@ await check('Modo sin conexión: acciones duplicadas en cola y sincronizadas al 
   const queueBefore = await readQueue();
   assert(queueBefore.length === 0, `la cola debía estar vacía antes: ${queueBefore.length}`);
 
-  await context.setOffline(true);
+  await page.waitForLoadState('networkidle');
+  await setOffline(true);
   try {
     // 1) Encuesta dos veces: dos elementos con el mismo contenido y distinto
     //    ID; al reconectar solo debe insertarse uno.
@@ -1107,6 +1154,7 @@ await check('Modo sin conexión: acciones duplicadas en cola y sincronizadas al 
       await encuestas.getByText('guardada localmente').waitFor();
       await waitForCondition(`cola con ${expected} encuesta(s)`, async () => (await readQueue()).length === expected, 15000);
     }
+    await page.waitForLoadState('networkidle');
 
     // La página de progreso sigue funcionando sin conexión, lo avisa y muestra
     // el avance guardado localmente (5 de 6 bloques: 83 %).
@@ -1116,6 +1164,7 @@ await check('Modo sin conexión: acciones duplicadas en cola y sincronizadas al 
     await progresoOffline.getByText('Estás sin conexión. El progreso mostrado se basa en datos guardados localmente').waitFor();
     const offlinePercent = (((await progresoOffline.locator('.progress-value').textContent()) || '').trim());
     assert(offlinePercent === '83%', `el progreso sin conexión debería ser 83%: ${offlinePercent}`);
+    await page.waitForLoadState('networkidle');
 
     // 2) Simulación dos veces: son historial; se encolan y se envían ambas.
     await openPage(`${baseUrl}/simulaciones`);
@@ -1127,6 +1176,7 @@ await check('Modo sin conexión: acciones duplicadas en cola y sincronizadas al 
       await simulaciones.getByText('Dinero enviado correctamente').waitFor();
       await waitForCondition(`cola con ${expected} elemento(s)`, async () => (await readQueue()).length === expected, 15000);
     }
+    await page.waitForLoadState('networkidle');
 
     // 3) Certificado dos veces: dos elementos con el mismo contenido y
     //    distinto ID; al reconectar solo debe insertarse uno.
@@ -1163,9 +1213,10 @@ await check('Modo sin conexión: acciones duplicadas en cola y sincronizadas al 
       JSON.stringify(snapshotWrites()) === JSON.stringify(postsBefore),
       'se registraron escrituras en Supabase estando sin conexión'
     );
+    await page.waitForLoadState('networkidle');
     await page.screenshot({ path: join(evidenceDir, '10a-offline-encolado.png') });
   } finally {
-    await context.setOffline(false);
+    await setOffline(false);
   }
 
   await waitForCondition('sincronización de la cola pendiente', async () => (await readQueue()).length === 0, 60000);
@@ -1677,7 +1728,17 @@ await check('Sesión expirada (24 h): se cierra y se pide login', async () => {
 await page.screenshot({ path: join(evidenceDir, '13-final.png') });
 await context.close();
 await browser.close();
+if (redFirefox) await redFirefox.close();
 
+// Firefox cierra canales multimedia con este código al abandonar el video:
+// https://searchfox.org/firefox-main/source/dom/media/ChannelMediaResource.cpp
+const cancelacionesVideo = clasificarCancelacionesVideo({
+  navegador: navegadorElegido,
+  reproducido: results.some(result => result.name === 'Módulos educativos: video, subtítulos VTT y rechazo de archivo no VTT' && result.ok),
+  url: new URL('/assets/video/video-educativo.mp4', baseUrl).href,
+  requests: requestEvents,
+  consoles: consoleErrorEvents
+});
 const summary = {
   baseUrl,
   expectedPrefix,
@@ -1696,7 +1757,8 @@ const summary = {
   consoleWarnings,
   pageErrors,
   failedRequests,
-  httpErrors
+  httpErrors,
+  cancelacionesVideo
 };
 const resumenJson = JSON.stringify(summary, null, 2);
 const logsJson = JSON.stringify(appLogEntries, null, 2);
@@ -1750,16 +1812,19 @@ const unexpectedHttp = httpErrors.filter(entry => !expectedHttp(entry));
 const transientNet = /net::ERR_CONNECTION_RESET|net::ERR_CONNECTION_REFUSED|net::ERR_EMPTY_RESPONSE|net::ERR_INTERNET_DISCONNECTED|net::ERR_SOCKET_NOT_CONNECTED/;
 const environmentNetIssues = failedRequests.filter(entry => transientNet.test(entry));
 const transientConsole = consoleErrors.filter(entry => transientNet.test(entry));
-const unexpectedFailed = failedRequests.filter(entry => !/ERR_ABORTED|NS_BINDING_ABORTED/.test(entry) && !transientNet.test(entry));
+const unexpectedFailed = failedRequests.filter((entry, index) =>
+  !cancelacionesVideo.requests.includes(index) && !/ERR_ABORTED|NS_BINDING_ABORTED/.test(entry) && !transientNet.test(entry));
 // El sondeo de conectividad usa la raíz de Supabase, que responde 401/504 según el gateway.
 const probeConsole = consoleErrors.filter(entry => /Failed to load resource: the server responded with a status of (401|504)/.test(entry));
-const unexpectedConsole = consoleErrors.filter(entry =>
+const unexpectedConsole = consoleErrors.filter((entry, index) =>
+  !cancelacionesVideo.consoles.includes(index) &&
   !/Failed to load resource: the server responded with a status of (401|504)/.test(entry) &&
   !transientNet.test(entry)
 );
 
 console.log(`\nIncidencias de red transitorias (no cuentan como fallo): ${environmentNetIssues.length + transientConsole.length}.`);
 console.log(`Mensajes de consola del sondeo de conectividad (esperados): ${probeConsole.length}.`);
+console.log(`Cancelaciones multimedia de Firefox verificadas: ${cancelacionesVideo.requests.length}; mensajes de consola correlacionados: ${cancelacionesVideo.consoles.length}.`);
 
 const failures =
   results.filter(result => !result.ok).length +
