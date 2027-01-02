@@ -16,7 +16,9 @@
 // Requiere la app desplegada en el ambiente (p. ej. http://integration.localhost:8082)
 // y la cuenta Gmail E2E confirmada del ambiente (scripts/lib/e2e-accounts.mjs).
 // Usa un contexto de navegador limpio y escribe evidencias en %TEMP%.
-import { lanzarNavegador } from './lib/e2e-browser.mjs';
+import { lanzarNavegador, resolverNavegador } from './lib/e2e-browser.mjs';
+import { crearRedFirefoxAislada } from './lib/e2e-firefox-network.mjs';
+import { esperarCacheServiceWorker, precachearRecursoOffline } from './lib/e2e-service-worker.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -89,10 +91,21 @@ const assert = (condition, message) => {
   if (!condition) throw new Error(message);
 };
 
-const { browser } = await lanzarNavegador({ headless, slowMo });
+const redFirefox = resolverNavegador().nombre === 'firefox' ? await crearRedFirefoxAislada(baseUrl) : null;
+let browser;
+try {
+  ({ browser } = await lanzarNavegador({ headless, slowMo, opcionesAdicionales: redFirefox?.opciones }));
+} catch (error) {
+  if (redFirefox) await redFirefox.close();
+  throw error;
+}
 const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
 const page = await context.newPage();
 page.setDefaultTimeout(20000);
+const setOffline = async value => {
+  redFirefox?.setOffline(value);
+  await context.setOffline(value);
+};
 
 const check = async (name, fn, pauseMs = 500) => {
   console.log(`\n▶ PASO: ${name}`);
@@ -175,49 +188,6 @@ const readSupabaseSessionUserId = async () => {
   }
 };
 
-// Espera a que el Service Worker controle la página y termine de precachear los
-// assets (incluidos los chunks diferidos), para poder navegar dentro de la SPA
-// sin red. El SW se registra al estabilizarse la app y precachea `/*.js`: se
-// espera a tener al menos las URLs del grupo `app` publicadas en `ngsw.json`.
-const waitForServiceWorkerCache = async (timeout = 90000) => {
-  const esperadas = await page.evaluate(async () => {
-    const response = await fetch('/ngsw.json', { cache: 'no-store' });
-    if (!response.ok) return 0;
-    const ngsw = await response.json();
-    return ngsw?.assetGroups?.find(g => g.name === 'app')?.urls?.length ?? 0;
-  });
-  if (esperadas === 0) {
-    throw new Error('ngsw.json no publica el grupo de assets app; no se puede validar el precacheado');
-  }
-
-  await page.waitForFunction(
-    () => Boolean(navigator.serviceWorker && navigator.serviceWorker.controller),
-    null,
-    { timeout }
-  );
-
-  const deadline = Date.now() + timeout;
-  let total = 0;
-
-  while (Date.now() < deadline) {
-    total = await page.evaluate(async () => {
-      let count = 0;
-      for (const key of await caches.keys()) {
-        if (!key.includes(':assets:app:cache')) continue;
-        const cache = await caches.open(key);
-        count += (await cache.keys()).length;
-      }
-      return count;
-    });
-
-    if (total >= esperadas) {
-      return { total, esperadas };
-    }
-    await page.waitForTimeout(500);
-  }
-  throw new Error(`Timeout esperando el precacheado del Service Worker: ${total}/${esperadas}`);
-};
-
 page.on('console', message => {
   const type = message.type();
   const text = message.text();
@@ -276,9 +246,10 @@ await check('W1/W2: registro y login SIN RED → perfil local, sin vínculo remo
   await openPage(`${baseUrl}/register`, { waitUntil: 'domcontentloaded' });
   // Espera a que el Service Worker precachee los chunks diferidos: después se
   // navega dentro de la SPA sin red (pushState).
-  const cacheados = await waitForServiceWorkerCache();
+  const cacheados = await esperarCacheServiceWorker(page);
+  await precachearRecursoOffline(page, '/assets/icon/favicon.png');
   faseOffline = true;
-  await context.setOffline(true);
+  await setOffline(true);
 
   const register = page.locator('app-register');
   await register.locator('#nombre').fill('Usuario');
@@ -351,7 +322,7 @@ await check('W13: logout SIN RED limpia la sesión local sin romper la app', asy
 // W3 / W4
 // ---------------------------------------------------------------------------
 await check('W3/W4: login CON RED → VINCULADA y vaciado de la cola con JWT propio (user_id = sub)', async () => {
-  await context.setOffline(false);
+  await setOffline(false);
   faseOffline = false;
   await page.waitForTimeout(500);
 
@@ -363,6 +334,8 @@ await check('W3/W4: login CON RED → VINCULADA y vaciado de la cola con JWT pro
 
   await waitForCondition('vaciado de la cola pendiente al vincular (R2)', async () => (await readQueue()).length === 0, 30000);
   await waitForCondition('POST de la encuesta con JWT', () => writeCount('surveys') >= 1, 30000);
+  assert(postAttempts('surveys') === 1 && writeCount('surveys') === 1,
+    `se esperaba exactamente un POST exitoso de encuesta: ${postAttempts('surveys')} intentos, ${writeCount('surveys')} éxitos`);
 
   const perfil = await readJsonLocal(`${expectedPrefix}user:${testEmail}`);
   const sesionUid = await readSupabaseSessionUserId();
@@ -396,6 +369,7 @@ await check('W18 (parcial): la vinculación persiste tras recargar la página (F
   assert(despues?.vinculacion === 'VINCULADA', `tras F5 la vinculación debería ser VINCULADA: ${despues?.vinculacion}`);
   assert(despues?.remoteUserId === antes?.remoteUserId, `remoteUserId cambió tras F5: ${antes?.remoteUserId} → ${despues?.remoteUserId}`);
   assert(sesionUid === despues?.remoteUserId, `la sesión de Supabase no coincide tras F5: ${sesionUid}`);
+  assert(postAttempts('surveys') === 1 && writeCount('surveys') === 1, 'la encuesta se reenvió después de F5');
 
   return `tras F5: VINCULADA y remoteUserId=${sesionUid} persistido`;
 });
@@ -414,6 +388,7 @@ await check('W13b: logout CON RED cierra la sesión remota (sin sb-*-auth-token)
     Object.keys(localStorage).filter(key => /^sb-.*-auth-token(\.\d+)?$/.test(key))
   );
   assert(restantes.length === 0, `quedan claves sb-*-auth-token: ${restantes.join(', ')}`);
+  assert(postAttempts('surveys') === 1 && writeCount('surveys') === 1, 'la encuesta se reenvió después de la sincronización');
 
   return 'sin claves sb-*-auth-token; sesión remota cerrada';
 });
@@ -452,6 +427,7 @@ writeFileSync(join(evidenceDir, 'logs-aplicacion.json'), logsJson);
 
 await context.close();
 await browser.close();
+if (redFirefox) await redFirefox.close();
 
 console.log('\n===== RESUMEN =====');
 console.log(`Ambiente: ${ambiente} (${baseUrl})`);

@@ -14,9 +14,9 @@ export function resolverNavegador(valor = process.env.E2E_BROWSER ?? 'chrome') {
   throw new Error(`E2E_BROWSER no soportado: ${nombre} (usa ${NAVEGADORES_E2E.join(', ')})`);
 }
 
-export async function lanzarNavegador({ headless, slowMo }) {
+export async function lanzarNavegador({ headless, slowMo, opcionesAdicionales = {} }) {
   const { nombre, motor, opciones } = resolverNavegador();
-  return { navegador: nombre, browser: await motor.launch({ ...opciones, headless, slowMo }) };
+  return { navegador: nombre, browser: await motor.launch({ ...opciones, ...opcionesAdicionales, headless, slowMo }) };
 }
 
 // En Linux trae la ventana del emulador al frente (si wmctrl/xdotool existen).
